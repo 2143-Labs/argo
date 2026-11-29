@@ -1,4 +1,12 @@
 ---
+# The LAN-only entry point answers 302 to the same path on the hostname
+# oauth2-proxy fronts, instead of serving the dashboard itself. The sidecar
+# authorises mutations from the proxy session (it asks the proxy about the
+# browser's cookie), and a session cookie cannot span 2143.me and
+# john2143.com, so the login has to happen on the proxied name. 302 rather than
+# 301 so a later move does not stick in browsers. A pure RequestRedirect is
+# what scripts/validate-route-gates.sh accepts for a .ts.2143.me name, and it
+# exposes nothing: only the redirect leaves the cluster.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -16,19 +24,11 @@ spec:
             type: PathPrefix
             value: /
       filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: auth-security-headers
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: lan-only
-      backendRefs:
-        - name: frigate-genai-dashboard
-          port: 9090
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            hostname: cameras.john2143.com
+            statusCode: 302
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
