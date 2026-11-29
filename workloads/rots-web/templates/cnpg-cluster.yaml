@@ -22,16 +22,15 @@ spec:
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
     nodeAffinity:
-      # Kept off: arch (its Longhorn disk is below the 25% floor and cannot
-      # provision a volume), nas (its RAM is reserved for ZFS/NFS and the
-      # storage pods that cannot run anywhere else), pite (arm64 and tiny),
-      # office (wifi taint; the validating policy denies storage-backed pods).
+      # Kept off: nas (its RAM is reserved for ZFS/NFS and the storage pods
+      # that cannot run anywhere else), pite (arm64 and tiny), office (wifi
+      # taint; the validating policy denies storage-backed pods).
       requiredDuringSchedulingIgnoredDuringExecution:
         nodeSelectorTerms:
           - matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
-                values: [arch, nas, pite, office]
+                values: [nas, pite, office]
       # Preferred only: a required rule would stop the operator from recreating
       # a lost instance on the remaining node.
       preferredDuringSchedulingIgnoredDuringExecution:
