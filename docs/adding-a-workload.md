@@ -222,10 +222,11 @@ Notes:
 | seaweedfs-s3-lan (S3 8333, WireGuard/LAN) | 192.168.6.31 | fd00:6::31 |
 | rots-prod gameserver UDP (slot `k` on `36000 + k`; 1,000 slots so `36000-36999` of the forwarded `36000-37999` is in use, and one Service per slot shares the VIP via `allow-shared-ip: rots-prod`) | 192.168.6.32 | fd00:6::32 |
 | rots-preview gameservers UDP (31000-34999; every `rots-pr-*` shares it via `allow-shared-ip: rots-preview`) | 192.168.6.33 | fd00:6::33 |
+| typesense-lan (8108, WireGuard/LAN) | 192.168.6.34 | fd00:6::34 |
 | kubernetes-api (control-plane VIP) | 192.168.5.10 | v4-only by design |
 
-**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.27` and `192.168.6.34–.200` (`.201–.254` reserved
-headroom); v6 `fd00:6::11`, `::12`, `::14`, `::20`, `::21`, `::27`, `::2a–::2f`, `::34–::ff`. Never
+**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.27` and `192.168.6.35–.200` (`.201–.254` reserved
+headroom); v6 `fd00:6::11`, `::12`, `::14`, `::20`, `::21`, `::27`, `::2a–::2f`, `::35–::ff`. Never
 reuse an in-use address; a collision surfaces as `AllocationFailed: address also
 in use by <ns>/<svc>`.
 
