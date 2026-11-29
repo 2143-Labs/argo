@@ -26,8 +26,8 @@ spec:
           upgradeVersionCheck: true
         defaultSettings:
           # Default disk path on labeled nodes. Both closet and arch have
-          # /mnt/longhorn pre-prepared (see arch-hardware-configuration.nix
-          # for arch's mount; closet uses the existing /mnt/sda1).
+          # /mnt/longhorn pre-prepared (see dotfiles nixos/modules/disko_arch.nix
+          # for arch's LV; closet uses the existing /mnt/sda1).
           # Nas uses /var/lib/longhorn (ext4 on /dev/sda6) — set via
           # Longhorn node CRD after boot.
           defaultDataPath: /mnt/longhorn

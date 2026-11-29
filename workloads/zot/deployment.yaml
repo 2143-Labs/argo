@@ -21,7 +21,6 @@ spec:
             nodeSelectorTerms:
               - matchExpressions:
                   - {key: workload-type, operator: In, values: [general]}
-                  - {key: kubernetes.io/hostname, operator: NotIn, values: [arch]}
       containers:
         - name: zot
           image: ghcr.io/project-zot/zot-linux-amd64:v2.1.23
