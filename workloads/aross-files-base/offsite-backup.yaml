@@ -56,7 +56,7 @@ spec:
                 sizeLimit: 1Gi
           initContainers:
             - name: dump
-              image: mariadb:11.4   # same tag as the server, so the client matches
+              image: mariadb:11.8   # same tag as the server, so the client matches
               command: ["/bin/bash", "-c"]
               args:
                 - |

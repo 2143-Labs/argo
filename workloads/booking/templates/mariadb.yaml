@@ -36,7 +36,7 @@ spec:
       enableServiceLinks: false
       containers:
       - name: mariadb
-        image: mariadb:11.4
+        image: mariadb:11.8
         env:
         - name: MYSQL_ROOT_PASSWORD
           valueFrom:
