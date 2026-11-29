@@ -58,7 +58,7 @@
 # Common ingress sources:
 #   1. The cluster SNAT gateways, one ipBlock per node for both addresses
 #      (10.42.<n>.0/32 and 10.42.<n>.1/32). Currently 0=closet 1=office 2=pite
-#      3=nas 4=big 6=arch.
+#      3=nas 4=big 5=arch.
 #      MAINTENANCE: this list must be regenerated when the node set changes, or
 #      LB/NodePort access to the covered namespaces breaks silently with a
 #      "connection refused" from the node that used to be listed:
