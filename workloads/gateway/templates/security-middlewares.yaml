@@ -99,6 +99,11 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      # A blocked client gets the page from the closet mount (HelmChartConfig
+      # traefik-config) instead of a bare 403 that reads as "the site is down".
+      # The plugin parses this path in New() and abortOnPluginFailure is true, so
+      # the mount must exist on every node before this lands.
+      banFilePath: /etc/traefik/ban-page/ban.html
       # Home, tailnet, and cluster clients must not trigger or receive CrowdSec bans.
       # The WAN IP remains explicit because hairpin NAT presents LAN clients as public.
       clientTrustedIps:
@@ -131,6 +136,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
@@ -163,6 +169,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
@@ -202,6 +209,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
