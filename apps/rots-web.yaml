@@ -72,13 +72,14 @@ spec:
         - { name: settings.url, value: http://rots-settings:8100 }
         - { name: settings.offsiteBackup, value: 'true' }
         # The item server (templates/items.yaml, items-db.yaml): the ledger behind every item -
-        # serials, budgets, checkout leases, the custody log - and its own database cluster. It
-        # must be running before the rots4 commit that calls it deploys, which is why it lands
-        # first: the rots4 deploy rewrites the item server's tag here and fails unless exactly
-        # one such line exists.
-        # items.secretKey is the OpenBao path seeded by hand; until it exists the authserver and
-        # rots-items wait in CreateContainerConfigError. Rollback: items.enabled 'false'.
-        - { name: items.enabled, value: 'true' }
+        # serials, budgets, checkout leases, the custody log - and its own database cluster. The
+        # rots4 deploy rewrites the item server's tag here and fails unless exactly one such line
+        # exists, so this block lands before any rots4 commit that carries the item server.
+        # Off until items.secretKey names the OpenBao path seeded by hand: enabled with no secret,
+        # the authserver's new pods wait in CreateContainerConfigError, its old pods have no
+        # credential route, and every new game instance waits for a credential forever. Off,
+        # every instance runs unsigned. Turn on: set items.secretKey, then items.enabled 'true'.
+        - { name: items.enabled, value: 'false' }
         - { name: items.tag, value: items-0000000 }
         - { name: items.secretKey, value: '<path goes here at H1>' }
         - { name: sync.replicas, value: '2' }
