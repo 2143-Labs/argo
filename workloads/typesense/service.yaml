@@ -1,3 +1,5 @@
+# In-cluster clients: the home john2143-com pod (TYPESENSE_URL
+# http://typesense.default.svc.cluster.local:8108).
 apiVersion: v1
 kind: Service
 metadata:
@@ -7,7 +9,8 @@ spec:
   selector: {app: typesense}
   ports: [{name: http, port: 8108, targetPort: 8108}]
 ---
-# Plain HTTP for the DO cluster over WireGuard (router rule "wg: doks -> typesense").
+# Plain HTTP for the DO cluster over WireGuard (router rule "wg: doks -> typesense"),
+# reached there through home-tunnel-proxy:8108 (2143-k8s base/home-tunnel-proxy.yaml).
 # The API key authenticates; WireGuard encrypts.
 apiVersion: v1
 kind: Service

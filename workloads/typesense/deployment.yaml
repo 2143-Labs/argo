@@ -33,6 +33,8 @@ spec:
                     values: [general]
       containers:
         - name: typesense
+          # Pinned: juush filename search (john2143.com src/juush/search.ts) was built and
+          # load-tested against 30.2. After a bump, run a logged-in search on john2143.com.
           image: docker.io/typesense/typesense:30.2
           imagePullPolicy: IfNotPresent
           securityContext:
@@ -51,6 +53,9 @@ spec:
           volumeMounts:
             - name: data
               mountPath: /data
+          # Typesense keeps the whole index in memory. Sized from a 200k-row load test
+          # (248 MB) and production (337Mi at ~80k uploads, 2026-11-30); raise the limit
+          # before usage nears 1Gi.
           resources:
             requests: { cpu: 100m, memory: 256Mi }
             limits: { cpu: "2", memory: 1Gi }
