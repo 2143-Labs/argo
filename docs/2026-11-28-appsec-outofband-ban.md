@@ -57,6 +57,17 @@ path prefix. Removing the out-of-band pass is the fix that ends the class.
   in-band only, and that a detector may create a ban only after a 7-day back-test, an external probe, and an
   alert that names the client.
 
+### Ban lengths are fixed tiers, not a count
+
+`profiles.yaml` gives a first ban one minute and a repeat one hour. The escalation this replaces —
+`Sprintf('%dh', GetDecisionsSinceCount(Alert.GetValue(), "30d"))` — counted the community blocklist's
+decisions too, and CAPI refreshes those constantly, so the number described the world's opinion of an
+address rather than this edge's experience of it. Measured on 2026-11-29: it returned 62 for a Google Cloud
+address whose first local alert was minutes old, and that address got a 62-hour ban (alert 58215, decision
+19146384), while the edge's other local bans that day ran 2–26 h. That is the same class of harm as the ban
+this document is about, so the duration is now a constant: a local ban only has to stop the burst in front of
+the bouncer, and the community list already escalates the addresses that keep earning it.
+
 ## Verification
 
 - `cscli alerts list --scenario crowdsecurity/crowdsec-appsec-outofband --since 24h` is empty after the
