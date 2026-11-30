@@ -44,12 +44,18 @@ spec:
             - "--client-id=$(OAUTH2_PROXY_CLIENT_ID)"
             - "--client-secret=$(OAUTH2_PROXY_CLIENT_SECRET)"
             - "--cookie-secret=$(OAUTH2_PROXY_COOKIE_SECRET)"
-            - "--redirect-url=https://cameras.john2143.com/oauth2/callback"
+            - "--redirect-url=https://cameras.ts.2143.me/oauth2/callback"
             - "--reverse-proxy=true"
+            # Machine callers (analyze_jobs.py, the README's curls) send the app's
+            # own bearer token and hold no session cookie; /api/ therefore reaches
+            # the app unauthenticated and worker.py's _authorized() gates it. The
+            # HTML page below /api/ still needs the pocket-id session. v7.15.6
+            # carries the fix for GHSA-63jm-59jj-478j (skip-auth path parsing).
+            - "--skip-auth-route=^/api/"
             - "--http-address=0.0.0.0:4180"
             - "--upstream=http://frigate-genai-dashboard.default.svc.cluster.local:9090"
             - "--email-domain=*"
-            - "--cookie-domain=cameras.john2143.com"
+            - "--cookie-domain=cameras.ts.2143.me"
             - "--cookie-secure=true"
             - "--cookie-httponly=true"
             - "--cookie-samesite=lax"
