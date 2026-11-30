@@ -74,14 +74,16 @@ spec:
         # The item server (templates/items.yaml, items-db.yaml): the ledger behind every item -
         # serials, budgets, checkout leases, the custody log - and its own database cluster. The
         # rots4 deploy rewrites the item server's tag here and fails unless exactly one such line
-        # exists, so this block lands before any rots4 commit that carries the item server.
-        # Off until items.secretKey names the OpenBao path seeded by hand: enabled with no secret,
-        # the authserver's new pods wait in CreateContainerConfigError, its old pods have no
-        # credential route, and every new game instance waits for a credential forever. Off,
-        # every instance runs unsigned. Turn on: set items.secretKey, then items.enabled 'true'.
-        - { name: items.enabled, value: 'false' }
+        # exists.
+        # items.secretKey is the OpenBao path holding ITEMS_COORDINATOR_TOKEN, ITEMS_ADMIN_TOKEN and
+        # ITEMS_VERIFIER_TOKEN; the authserver reads ITEMS_COORDINATOR_TOKEN from the same Secret.
+        # On, a join needs the item server (checkout ticket): while rots-items is down, joins into
+        # new instances answer 503. Rollback: items.enabled 'false' - the authserver loses ITEMS_URL
+        # and new instances run unsigned; instances already credentialed can no longer report, so
+        # their tutorial items are lost at close and town items go home.
+        - { name: items.enabled, value: 'true' }
         - { name: items.tag, value: items-f8b24e7 }
-        - { name: items.secretKey, value: '<path goes here at H1>' }
+        - { name: items.secretKey, value: john2143-com/rots-prod/rots-items-secret }
         - { name: sync.replicas, value: '2' }
         - { name: gameserver.tag, value: gameserver-f8b24e7 }
         # Managed mode: no standing servers; the authserver spawns one instance per
