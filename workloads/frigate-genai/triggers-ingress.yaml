@@ -1,12 +1,10 @@
 ---
-# The LAN-only entry point answers 302 to the same path on the hostname
-# oauth2-proxy fronts, instead of serving the dashboard itself. The sidecar
-# authorises mutations from the proxy session (it asks the proxy about the
-# browser's cookie), and a session cookie cannot span 2143.me and
-# john2143.com, so the login has to happen on the proxied name. 302 rather than
-# 301 so a later move does not stick in browsers. A pure RequestRedirect is
-# what scripts/validate-route-gates.sh accepts for a .ts.2143.me name, and it
-# exposes nothing: only the redirect leaves the cluster.
+# One page, one name that is not public. `cameras.ts.2143.me` is the only host
+# that serves the dashboard: the .ts listener plus lan-only keeps it to the LAN
+# and the tailnet, and oauth2-proxy-cameras in front of it authorises the session.
+# The dashboard pod asks that same proxy about the browser's cookie
+# (OAUTH2_AUTH_URL), so it never trusts an X-Auth-Request-* header.
+# `cameras.john2143.com` survives as a bookmark: a pure 302, serving nothing.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -24,11 +22,19 @@ spec:
             type: PathPrefix
             value: /
       filters:
-        - type: RequestRedirect
-          requestRedirect:
-            scheme: https
-            hostname: cameras.john2143.com
-            statusCode: 302
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: auth-security-headers
+      backendRefs:
+        - name: oauth2-proxy-cameras
+          port: 4180
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -47,21 +53,8 @@ spec:
             type: PathPrefix
             value: /
       filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: public-rate-limit
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: public-inflight-limit
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: crowdsec-bouncer
-      backendRefs:
-        - name: oauth2-proxy-cameras
-          port: 4180
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            hostname: cameras.ts.2143.me
+            statusCode: 302
