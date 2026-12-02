@@ -1,0 +1,28 @@
+# cloud-tenants: the home side of the cloud platform's tenant onboarding. A
+# CronJob reads the tenant list (tenants/*.yaml on 2143-Labs/cloud-argo main)
+# and converges what needs credentials that must never reach the cloud cluster:
+# Pocket ID groups (each tenant's group and the shared tenant-members), the
+# deSEC policy and wildcard record for *.<tenant>.cloud.2143.me, and the
+# 2143-Labs/tenant-<tenant> repository from tenant-template. It never deletes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloud-tenants
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/cloud-tenants
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cloud-tenants
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
