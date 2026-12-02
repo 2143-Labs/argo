@@ -1,0 +1,5 @@
+apiVersion: v2
+name: cloud-tenants
+description: Home-side reconciler for cloud platform tenants (Pocket ID groups, deSEC, GitHub repositories)
+type: application
+version: 0.1.0
