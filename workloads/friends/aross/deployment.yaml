@@ -26,7 +26,7 @@ spec:
                       - general
       containers:
         - name: aross-studio
-          image: ghcr.io/amandistry/aross.studio:49
+          image: ghcr.io/amandistry/aross.studio:50
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 101
