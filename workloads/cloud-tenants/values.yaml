@@ -1,4 +1,8 @@
 image: docker.io/library/python:3.13.18-alpine3.24
+# Kept at */5 on purpose (2026-12-02): every run makes ~6 deSEC GETs, and
+# deSEC rate-limits. With cloud Argo CD on GitHub push webhooks, this interval
+# plus DNS-01 is what a new tenant waits (~5-10 min); don't tighten it without
+# capping the deSEC calls first.
 schedule: "*/5 * * * *"
 # true: print every write instead of sending it.
 dryRun: false
