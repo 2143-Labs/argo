@@ -1,7 +1,7 @@
 image: docker.io/library/python:3.13.18-alpine3.24
 schedule: "*/5 * * * *"
 # true: print every write instead of sending it.
-dryRun: true
+dryRun: false
 env:
   TENANTS_TARBALL: https://codeload.github.com/2143-Labs/cloud-argo/tar.gz/refs/heads/main
   POCKET_ID_URL: http://pocket-id.pocket-id.svc.cluster.local
