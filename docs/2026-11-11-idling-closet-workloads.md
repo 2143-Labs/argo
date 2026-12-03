@@ -15,6 +15,9 @@ workload back is an edit to `replicas`, never a cluster action.
 > now mints credentials for those. There is no `replicas` to set and no `workloads/coturn/`
 > to restore, and the VIPs `.6.14` and `.6.21` went back to the free pool. Every other row
 > in this document still describes real zero-replica workloads.
+>
+> **Update 2026-12-03.** s2 was dropped; TURN and DERP now run on s1 only
+> (`s1.edge.2143.me:3478`, DERP region 901).
 
 ## What runs at zero
 
