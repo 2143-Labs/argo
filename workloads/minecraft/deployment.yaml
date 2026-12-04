@@ -56,7 +56,8 @@ metadata:
   labels:
     app: minecraft
 spec:
-  replicas: 1
+  # Idled 2026-12-04 to free closet for terraria; PVC kept. Set 1 to bring back.
+  replicas: 0
   revisionHistoryLimit: 3
   # RWO volume, single replica: a rolling update would deadlock two pods on one
   # PVC. Same reasoning as factorio and seaweedfs.

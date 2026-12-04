@@ -3,6 +3,12 @@ kind: Cluster
 metadata:
   name: pelican-db
   namespace: default
+  annotations:
+    # No running pods, PVCs retained. The Pelican panel is at replicas: 0, so
+    # this was hibernated 2026-12-04 to free closet for terraria. The operator
+    # only honours this once the Cluster reports Ready (see mattermost-db).
+    # Rehydrate by setting this to "off".
+    cnpg.io/hibernation: "on"
 spec:
   instances: 2
   primaryUpdateMethod: switchover
