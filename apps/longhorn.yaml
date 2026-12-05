@@ -50,6 +50,16 @@ spec:
           # this cluster had been hand-set to 10 through the UI). Only affects
           # replicated volumes — longhorn-cnpg runs one copy and never rebuilds.
           concurrentReplicaRebuildPerNodeLimit: 5
+          # Delete orphaned replica directories, not just their Orphan CRs. With
+          # this unset, the 2026-11-28 nas incident left 13 orphan directories
+          # (421.9 GiB) on disk until nas's Longhorn disks stopped scheduling, and
+          # big's 2026-12-02 crash left 4 more (~61 GiB). Only replica-data: every
+          # orphan seen so far has been a replica. Longhorn never auto-deletes
+          # orphans on a failed or unknown node, so a dead node's data survives.
+          orphanResourceAutoDeletion: replica-data
+          # One hour, not the 300 s default: an orphan directory can be the last
+          # salvage copy of a volume, and this leaves time to look before it goes.
+          orphanResourceAutoDeletionGracePeriod: 3600
           # Hash snapshot files every day after the nightly backup, instead of
           # weekly. nightly-backup (03:00 local = 08:00Z EST / 07:00Z EDT) folds
           # each volume into one new snapshot file, and a new file has no
