@@ -48,6 +48,7 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | LiveKit WebRTC TCP (TCP only) — **dark, kept** | 7881 | `livekit webrtc tcp (tcp/7881) -> .6.22` (rule present, no Verizon forward) | `.6.22` | matrix/livekit-server-rtc, Deployment `0/0` |
 | factorio | 34197 | `factorio (udp/34197) -> .6.28` | `.6.28` | factorio-game |
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
+| (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
 | rots prod | 36000-37999 | `rots prod gameservers (udp/36000-37999) -> .6.32` (MikroTik 2026-11-10, Verizon `36000-37999 -> 192.168.0.2` added 2026-11-11) | `.6.32` | `rots-prod/rots-gs-<i>-udp`, 1000 slots in use (`36000 + i`) |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
