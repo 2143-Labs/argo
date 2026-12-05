@@ -19,6 +19,8 @@ A tModLoader dedicated server, deployed by `apps/terraria.yaml` from `workloads/
 
 Removing a key from the ConfigMap deletes that file from the PVC on the next start, which disables those mods.
 
+Mods that generate terrain (Calamity's biomes, for example) only do so when a world is created. When adding one, also point `world=` in `serverconfig.txt` at a new file name: the server creates that world on the next start, and the old world file stays on the PVC.
+
 - Each restart pulls the **newest** workshop version of every listed mod; workshop items cannot be version-pinned.
 - A restart disconnects everyone. Merge mod changes when no one is playing.
 
@@ -46,7 +48,7 @@ kubectl exec -n default deploy/terraria -c tmodloader -- console kick <name>
 - **Stop:** set `replicas: 0` in `workloads/terraria/deployment.yaml`. The pod gets SIGTERM, the server saves and exits. **Never** delete `apps/terraria.yaml` or `workloads/terraria/pvc.yaml` to stop it: the Application finalizer prunes the PVC. The PV is Retain, but rebinding it is manual.
 - **World files:** `/tModLoader/Worlds/<world>.wld` and `.twld` (world path in `workloads/terraria/configmap.yaml`).
 - **Backups:** the two `longhorn-2` replicas, plus the weekly offsite mirror enabled by the `offsite.backup/enabled` annotation on the PVC ([offsite-data.md](offsite-data.md)).
-- **Copy out:** `kubectl cp default/<pod>:/tModLoader/Worlds/feeling_worthy.wld ./feeling_worthy.wld -c tmodloader`, and the same for `.twld`. Run `console save` first.
+- **Copy out:** `kubectl cp default/<pod>:/tModLoader/Worlds/<world>.wld ./<world>.wld -c tmodloader`, and the same for `.twld`. Run `console save` first.
 
 ## Freed capacity on closet
 
