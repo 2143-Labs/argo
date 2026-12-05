@@ -1,0 +1,129 @@
+# tModLoader (modded Terraria) dedicated server, official image built from
+# workloads/terraria/image (docs/terraria.md).
+#
+# The world "feeling worthy" is auto-created on first boot from the ConfigMap's
+# serverconfig.txt. Mods are the ConfigMap's install.txt / enabled.json keys;
+# SteamCMD downloads them on every start.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: terraria
+  namespace: default
+  labels:
+    app: terraria
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # RWO volume, single replica: a rolling update would deadlock two pods on one
+  # PVC.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: terraria
+  template:
+    metadata:
+      labels:
+        app: terraria
+      annotations:
+        # Restart on terraria-config changes (server config, mod list).
+        reloader.stakater.com/auto: "true"
+    spec:
+      # Hard-pinned to closet, the gaming PC, like minecraft: a busy or
+      # rebooting closet leaves the pod Pending rather than moving it.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values:
+                      - closet
+      # The k3s node resolv.conf carries a ts.2143.me search path that breaks
+      # external hostnames (commit e8d1717); SteamCMD and the management script
+      # reach the internet on start, so pin DNS to CoreDNS as minecraft does.
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.43.0.10
+        searches:
+          - default.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        runAsNonRoot: true
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+      # SIGTERM makes the entrypoint type `exit` into the console, which saves
+      # the world before quitting.
+      terminationGracePeriodSeconds: 120
+      initContainers:
+        # git is the source of truth for config and mods: copy the ConfigMap
+        # onto the PVC on every start.
+        - name: seed-config
+          image: busybox:1.38.0
+          imagePullPolicy: IfNotPresent
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits:   {cpu: 100m, memory: 64Mi}
+          command: ["/bin/sh", "-c"]
+          args:
+            - |
+              set -eu
+              mkdir -p /tModLoader/Mods /tModLoader/Worlds
+              cp /config/serverconfig.txt /tModLoader/serverconfig.txt
+              # git is the source of truth for mods: a key removed from the ConfigMap disables its file.
+              for f in install.txt enabled.json; do
+                if [ -f "/config/$f" ]; then cp "/config/$f" "/tModLoader/Mods/$f"; else rm -f "/tModLoader/Mods/$f"; fi
+              done
+          volumeMounts:
+            - mountPath: /tModLoader
+              name: data
+            - mountPath: /config
+              name: config
+              readOnly: true
+      containers:
+        - name: tmodloader
+          # sha-<commit> from .github/workflows/terraria-image.yml.
+          image: ghcr.io/2143-labs/tmodloader:sha-44059b535d50021ac09dcfa1369d8fda598d5c39
+          imagePullPolicy: IfNotPresent
+          # No tty/stdin: tmux inside the image owns the console
+          # (`kubectl exec ... -- console <cmd>`).
+          ports:
+            - containerPort: 7777
+              protocol: TCP
+              name: game
+          volumeMounts:
+            - mountPath: /tModLoader
+              name: data
+          resources:
+            # Guaranteed, like minecraft: request == limit.
+            requests:
+              cpu: "2"
+              memory: 6Gi
+            limits:
+              cpu: "2"
+              memory: 6Gi
+          # First boot generates the world, which takes minutes.
+          startupProbe:
+            tcpSocket:
+              port: game
+            periodSeconds: 10
+            failureThreshold: 60
+          readinessProbe:
+            tcpSocket:
+              port: game
+            periodSeconds: 15
+            failureThreshold: 4
+          # No livenessProbe on purpose: an autosave or a big mod load can stall
+          # the server, and killing the pod mid-save is worse than a stall.
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: terraria-data-lh
+        - name: config
+          configMap:
+            name: terraria-config

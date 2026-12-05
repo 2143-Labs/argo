@@ -1,0 +1,26 @@
+# tModLoader server config, copied onto the PVC by the seed-config init container
+# on every start (docs/terraria.md). Reloader restarts the pod when this changes.
+#
+# priority=3 is Normal: High needs CAP_SYS_NICE. No password= line: the server is
+# deliberately open.
+#
+# Mods: add keys install.txt (workshop IDs, one per line) and enabled.json (mod
+# names), both exported from the tModLoader client via Workshop -> Mod Packs ->
+# "Save Enabled as New Mod Pack". Removing a key disables its file on the PVC.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: terraria-config
+  namespace: default
+data:
+  serverconfig.txt: |
+    world=/tModLoader/Worlds/feeling_worthy.wld
+    autocreate=2
+    worldname=feeling worthy
+    seed=for the worthy
+    difficulty=1
+    maxplayers=8
+    port=7777
+    upnp=0
+    priority=3
+    banlist=/tModLoader/banlist.txt

@@ -1,0 +1,16 @@
+# World, mods (steamapps/) and server config for tModLoader. longhorn-2 = 2
+# replicas, reclaim Retain; the world is held in RAM and written only on save.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: terraria-data-lh
+  namespace: default
+  annotations:
+    # Mirrored weekly to B2 by offsite-volumes on the NAS (docs/offsite-data.md).
+    offsite.backup/enabled: "true"
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-2
+  resources:
+    requests:
+      storage: 10Gi
