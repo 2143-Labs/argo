@@ -63,7 +63,7 @@ spec:
                       - general
       containers:
         - name: wkd
-          image: node:22-alpine
+          image: node:26-alpine
           command: ["node", "/app/server.mjs"]
           securityContext:
             allowPrivilegeEscalation: false
