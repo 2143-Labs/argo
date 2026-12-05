@@ -33,7 +33,7 @@ spec:
                       - general
       containers:
         - name: headscale
-          image: docker.io/headscale/headscale:0.29.7
+          image: docker.io/headscale/headscale:v0.29.8
           envFrom:
             - secretRef:
                 name: headscale-oidc
