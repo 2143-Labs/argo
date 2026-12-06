@@ -32,6 +32,13 @@ spec:
         - "-port=8080"
         - "-dir=/data"
         - "-index=leveldb"
+        # Explicit slot cap. Without it the server derives max volumes from
+        # disk / volumeSizeLimitMB (30GB), which undercounts when volumes are
+        # only part-filled: on 2026-12-06 the node held 424 volumes against a
+        # 424 cap, so a new collection could not allocate one at all while
+        # 10.9TB of 11.5TB was free. 800 leaves headroom for new collections;
+        # SeaweedFS still refuses writes once the disk itself is full.
+        - "-max=800"
         ports: [{containerPort: 8080}]
         resources:
           requests: {memory: "4Gi", cpu: "1000m"}
