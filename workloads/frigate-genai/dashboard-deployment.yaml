@@ -19,7 +19,7 @@ spec:
       serviceAccountName: frigate-genai
       containers:
         - name: dashboard
-          image: ghcr.io/john2143/frigate-genai-genai:v352
+          image: ghcr.io/john2143/frigate-genai-genai:v383
           args: ["--mode=dashboard"]
           envFrom:
             - secretRef: {name: frigate-genai-worker-creds}
@@ -30,6 +30,12 @@ spec:
             - {name: FRIGATE_BASE_URL, valueFrom: {configMapKeyRef: {name: frigate-genai-config, key: FRIGATE_BASE_URL}}}
             - {name: HTTP_HOST, value: "0.0.0.0"}
             - {name: HTTP_PORT, value: "8080"}
+            # Mutations accept an oauth2-proxy session as well as the bearer
+            # token: the sidecar forwards the browser's cookie here and trusts
+            # only the proxy's answer. Set GENAI_ADMIN_USERS (comma-separated
+            # emails) to restrict that door to named pocket-id accounts; the pod
+            # logs "HTTP sso authorized: <email>" for every session it accepts.
+            - {name: OAUTH2_AUTH_URL, value: "http://oauth2-proxy-cameras.default.svc.cluster.local:4180/oauth2/auth"}
           resources:
             requests: {cpu: "100m", memory: "128Mi"}
             limits: {cpu: "250m", memory: "256Mi"}

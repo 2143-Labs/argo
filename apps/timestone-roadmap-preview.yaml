@@ -1,0 +1,80 @@
+# One Application per open PR in 2143-Labs/timestone-roadmap, rendered from the
+# PR's own commit and served at https://roadmap-{N}.john2143.com.
+#
+# No image build: the chart turns site/index.html and data/board.json into
+# ConfigMaps, so a preview is exactly the page the PR commits, rebuilt from
+# Vikunja every 15 minutes by the same `refresh` sidecar. Closing the PR prunes
+# the namespace, the route and the page.
+#
+# The host is under john2143.com, not b.hero.rehab, because a route only
+# attaches to a listener whose hostname covers it: b.hero.rehab has a
+# single-name certificate (a wildcard needs DNS-01, which has no zone selector
+# for that domain), while shared-gateway already carries *.john2143.com with
+# john2143-com-wildcard-tls. That listener accepts routes from `default` only,
+# which is where the chart puts its HTTPRoute anyway.
+#
+# Anubis is off so looking at a PR costs no proof-of-work; the route then points
+# straight at the page Service. The vikunja share key is the production
+# read-only link share (the ExternalSecret is namespace-local; the store is a
+# ClusterSecretStore with one service account, so it works in any namespace).
+# Pattern copied from status-design-preview.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: timestone-roadmap-preview
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        github:
+          owner: 2143-Labs
+          repo: timestone-roadmap
+          tokenRef: { secretName: github-token, key: token }
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: 'timestone-pr-{{.number}}'
+      labels:
+        2143.me/tracker: game
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/2143-Labs/timestone-roadmap.git
+        targetRevision: '{{.head_sha}}'
+        path: .
+        helm:
+          parameters:
+            - { name: namespace, value: 'timestone-pr-{{.number}}' }
+            - { name: host, value: 'roadmap-{{.number}}.john2143.com' }
+            - { name: routeName, value: 'timestone-pr-{{.number}}' }
+            - { name: listener, value: john2143-wildcard-https }
+            - { name: vikunja.shareKey, value: john2143-com/timestone-roadmap/vikunja-link-share }
+            - { name: anubis.enabled, value: 'false' }
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'timestone-pr-{{.number}}'
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Gateway API defaulting (see apps/timestone-roadmap.yaml).
+          jqPathExpressions:
+            - .spec.parentRefs[].group
+            - .spec.parentRefs[].kind
+            - .spec.rules[].backendRefs[].group
+            - .spec.rules[].backendRefs[].kind
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          # A preview page is up to ~150 KB, too large for client-side apply's
+          # last-applied annotation (same reason as status-design-preview).
+          - ServerSideApply=true

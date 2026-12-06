@@ -52,7 +52,7 @@ KNOWN_BUCKETS = (
     "edge-tofu-state", "frigate-genai", "history-old", "imagehost-files",
     "litellm-spend-logs", "loki-admin", "loki-chunks", "loki-ruler",
     "mimir-alertmanager", "mimir-blocks", "mimir-rules", "rots4-releases", "rots4-replays",
-    "tempo-blocks",
+    "tempo-blocks", "penpot-assets",
 )
 
 CONSUMERS = {
@@ -80,6 +80,9 @@ CONSUMERS = {
     "rots-sync": [dict(kind="bao", path="john2143-com/rots-prod/rots-authserver-secret",
                        keys=("ROTS_S3_ACCESS_KEY", "ROTS_S3_SECRET_KEY"),
                        es=("rots-prod", "rots-authserver-secret"))],
+    "penpot": [dict(kind="bao", path="john2143-com/default/penpot-s3",
+                      keys=("S3_ACCESS_KEY", "S3_SECRET_KEY"),
+                      es=("default", "penpot-s3"))],
     "john2143-worker-doks": [dict(kind="bao", path="doks/default/seaweedfs-credentials",
                                   keys=("SEAWEEDFS_ACCESS_KEY", "SEAWEEDFS_SECRET_KEY"),
                                   es=("default", "seaweedfs-credentials"), es_context="2143prod"),
@@ -97,6 +100,7 @@ SCOPES = {
     "rots-sync": ["rots4-replays"],
     "rots-render": ["rots4-replays"],
     "edge-tofu": ["edge-tofu-state"],
+    "penpot": ["penpot-assets"],
     "john2143-worker-doks": ["imagehost-files"],
 }
 

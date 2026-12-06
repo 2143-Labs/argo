@@ -1,0 +1,3 @@
+#!/bin/bash
+# Types one command into the server console: console say hello | console save | console exit
+exec tmux send-keys -t tml "$*" Enter

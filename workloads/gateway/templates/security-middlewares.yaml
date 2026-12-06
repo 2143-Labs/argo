@@ -86,6 +86,12 @@ spec:
     bouncer:
       enabled: true
       crowdsecMode: stream
+      # Fail open on a LAPI blip. The plugin's default (0) flips a package-global
+      # health flag on the first failed 60 s stream poll, after which every
+      # stream-gated host answers 403 to every client until a poll succeeds
+      # (measured 2026-11-27 08:36-08:42: ~77 requests denied on three hosts).
+      # -1 disables that: cached bans still apply, new decisions arrive on recovery.
+      updateMaxFailure: -1
       crowdsecLapiScheme: http
       crowdsecLapiHost: crowdsec-service.crowdsec.svc:8080
       crowdsecLapiKeyFile: /etc/traefik/secrets/crowdsec-bouncer-key
@@ -93,6 +99,11 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      # A blocked client gets the page from the closet mount (HelmChartConfig
+      # traefik-config) instead of a bare 403 that reads as "the site is down".
+      # The plugin parses this path in New() and abortOnPluginFailure is true, so
+      # the mount must exist on every node before this lands.
+      banFilePath: /etc/traefik/ban-page/ban.html
       # Home, tailnet, and cluster clients must not trigger or receive CrowdSec bans.
       # The WAN IP remains explicit because hairpin NAT presents LAN clients as public.
       clientTrustedIps:
@@ -117,6 +128,7 @@ spec:
     bouncer:
       enabled: true
       crowdsecMode: stream
+      updateMaxFailure: -1
       crowdsecLapiScheme: http
       crowdsecLapiHost: crowdsec-service.crowdsec.svc:8080
       crowdsecLapiKeyFile: /etc/traefik/secrets/crowdsec-bouncer-key
@@ -124,6 +136,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
@@ -148,6 +161,7 @@ spec:
     bouncer:
       enabled: true
       crowdsecMode: stream
+      updateMaxFailure: -1
       crowdsecLapiScheme: http
       crowdsecLapiHost: crowdsec-service.crowdsec.svc:8080
       crowdsecLapiKeyFile: /etc/traefik/secrets/crowdsec-bouncer-key
@@ -155,6 +169,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
@@ -186,6 +201,7 @@ spec:
     bouncer:
       enabled: true
       crowdsecMode: appsec
+      updateMaxFailure: -1
       crowdsecLapiScheme: http
       crowdsecLapiHost: crowdsec-service.crowdsec.svc:8080
       crowdsecLapiKeyFile: /etc/traefik/secrets/crowdsec-bouncer-key
@@ -193,6 +209,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8

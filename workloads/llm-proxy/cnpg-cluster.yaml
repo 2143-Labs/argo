@@ -12,16 +12,15 @@ spec:
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
     # Same placement policy as the rots/odoo clusters: never on nas (its RAM is
-    # reserved for the host and the storage pods only it can run), arch (no new
-    # Longhorn volumes, disk below the 25% floor), pite (arm64) or office (wifi
-    # taint; the validating policy denies storage-backed pods).
+    # reserved for the host and the storage pods only it can run), pite (arm64)
+    # or office (wifi taint; the validating policy denies storage-backed pods).
     nodeAffinity:
       requiredDuringSchedulingIgnoredDuringExecution:
         nodeSelectorTerms:
           - matchExpressions:
               - key: kubernetes.io/hostname
                 operator: NotIn
-                values: [arch, nas, pite, office]
+                values: [nas, pite, office]
       preferredDuringSchedulingIgnoredDuringExecution:
         - weight: 100
           preference:

@@ -23,6 +23,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [k3s store paths: why GC must not break a node](k3s-store-paths.md)
 - [Multi-cluster: prod + bigp nonprod, ApplicationSet cutover](multi-cluster.md)
 - [Games tracker: ArgoCD status scrape, tracker label, PR token](games-tracker.md)
+- [Terraria (tModLoader) server: mods, version bumps, console, backups](terraria.md)
 
 ## Plans
 

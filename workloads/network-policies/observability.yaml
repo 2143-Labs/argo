@@ -80,8 +80,8 @@ spec:
         - ipBlock: {cidr: 10.42.3.1/32}
         - ipBlock: {cidr: 10.42.4.0/32}
         - ipBlock: {cidr: 10.42.4.1/32}
-        - ipBlock: {cidr: 10.42.6.0/32}
-        - ipBlock: {cidr: 10.42.6.1/32}
+        - ipBlock: {cidr: 10.42.5.0/32}
+        - ipBlock: {cidr: 10.42.5.1/32}
     - from:
         - podSelector: {}
     # DOKS Alloy pushing over WireGuard (router rules `wg: doks -> mimir` /
@@ -122,6 +122,23 @@ spec:
           podSelector:
             matchLabels:
               app: status-design
+      ports:
+        - port: 8080
+          protocol: TCP
+    # frigate-genai's dispatcher asks Mimir for the inference gate on every
+    # drain. Same no-SNAT case as DOKS/nonprod/gallery above: when mimir-lb's
+    # VIP lands on the node that also runs the mimir endpoint, kube-proxy does
+    # not SNAT and the source stays a pod address, so the allowances above miss
+    # it (observed 2026-12-01: 8/8 refused via the Service and ClusterIP, ~6/8
+    # via the VIP, from default/frigate-genai-dispatcher-*). 8080 is mimir's
+    # container port, not the Service port.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/part-of: frigate-genai
       ports:
         - port: 8080
           protocol: TCP

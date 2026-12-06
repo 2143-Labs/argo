@@ -96,11 +96,11 @@ SeaweedFS keeps each collection in its own immutable, append-only volume files
 
 | job | schedule | source | destination |
 |---|---|---|---|
-| `offsite-seaweedfs` | Sun 07:00 | `/tank/seaweedfs-data/.zfs/snapshot/<newest>/<collection>_*.{dat,idx}` for `imagehost-files`, `litellm-spend-logs`, `history-old`, `rots4-releases`, `edge-tofu-state`, `rots4-replays` | `j2143-argo-volumes/seaweedfs/<collection>/` |
+| `offsite-seaweedfs` | Sun 07:00 | `/tank/seaweedfs-data/.zfs/snapshot/<newest>/<collection>_*.{dat,idx}` for `imagehost-files`, `litellm-spend-logs`, `history-old`, `rots4-releases`, `edge-tofu-state`, `rots4-replays`, `penpot-assets` | `j2143-argo-volumes/seaweedfs/<collection>/` |
 
 The unit is defined in dotfiles `nixos/nas-configuration.nix` (John2143/dotfiles#60); its timer is
-live on nas, and the first scheduled run finished 2026-11-29 09:55 EST. A one-off copy of the same
-six collections plus the default collection (bare
+live on nas, and the first scheduled run finished 2026-11-29 09:55 EST. A one-off copy of the
+first six collections (all but `penpot-assets`) plus the default collection (bare
 `<id>.{dat,idx}`, ~7 GiB, destination `seaweedfs/_default/`) was made on 2026-11-27 from
 `autosnap_2026-11-27_00:00:03_daily`. The default collection is not in the weekly job.
 Telemetry collections (`tempo-blocks`, `mimir-*`, `loki-*`) are deliberately not copied.

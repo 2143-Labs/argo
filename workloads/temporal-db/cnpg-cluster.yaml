@@ -25,12 +25,6 @@ spec:
     podAntiAffinityType: required
     topologyKey: kubernetes.io/hostname
     nodeAffinity:
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: NotIn
-                values: [arch]
       preferredDuringSchedulingIgnoredDuringExecution:
         - weight: 100
           preference:

@@ -56,7 +56,8 @@ metadata:
   labels:
     app: minecraft
 spec:
-  replicas: 1
+  # Idled 2026-12-04 to free closet for terraria; PVC kept. Set 1 to bring back.
+  replicas: 0
   revisionHistoryLimit: 3
   # RWO volume, single replica: a rolling update would deadlock two pods on one
   # PVC. Same reasoning as factorio and seaweedfs.
@@ -104,7 +105,7 @@ spec:
         # Stage the pack zip onto the PVC exactly once. Every later restart
         # short-circuits on the size check and never touches the network.
         - name: stage-pack
-          image: curlimages/curl:8.11.1
+          image: curlimages/curl:8.23.0
           imagePullPolicy: IfNotPresent
           # Guaranteed QoS needs request == limit on init containers too; this
           # one only streams the pack zip to disk, so the numbers are tiny.
@@ -156,7 +157,7 @@ spec:
           # java17: Minecraft 1.20.1 / Forge 47.4.20 target Java 17. Pinned to
           # a dated tag rather than 'latest' or 'stable-java17' so GitOps
           # diffs are meaningful.
-          image: itzg/minecraft-server:2026.9.2-java17
+          image: itzg/minecraft-server:2026.11.1-java17
           imagePullPolicy: IfNotPresent
           env:
             - name: EULA

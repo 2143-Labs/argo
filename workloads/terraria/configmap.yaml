@@ -1,0 +1,79 @@
+# tModLoader server config, copied onto the PVC by the seed-config init container
+# on every start (docs/terraria.md). Reloader restarts the pod when this changes.
+#
+# priority=3 is Normal: High needs CAP_SYS_NICE. No password= line: the server is
+# deliberately open.
+#
+# Mods: install.txt (workshop IDs, one per line; SteamCMD downloads these on
+# every start) and enabled.json (mod names the server loads). Export both from
+# the tModLoader client via Workshop -> Mod Packs -> "Save Enabled as New Mod
+# Pack". Removing a key disables its file on the PVC.
+#
+# World file: Calamity generates its biomes (Sulphurous Sea, Abyss, Sunken Sea)
+# only at world creation, so adding it needed a new world file. The vanilla
+# world from 2026-12-04 is still on the PVC as feeling_worthy.wld.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: terraria-config
+  namespace: default
+data:
+  serverconfig.txt: |
+    world=/tModLoader/Worlds/feeling_worthy_calamity.wld
+    autocreate=2
+    worldname=feeling worthy
+    seed=for the worthy
+    difficulty=1
+    maxplayers=8
+    port=7777
+    upnp=0
+    priority=3
+    banlist=/tModLoader/banlist.txt
+  # enabled.json from the client (2026-12-04); IDs resolved from that client's
+  # Steam workshop cache (steamapps/workshop/content/1281930/<id>/*/<Name>.tmod).
+  install.txt: |
+    2824688266
+    2824688072
+    2687866031
+    3784888692
+    2634682993
+    2669644269
+    2824688804
+    2827999994
+    2785100219
+    3222493606
+    2908170107
+    2563309347
+    2565639705
+    2619954303
+    2563098343
+    2827446882
+    2877850919
+    3119712528
+    3478363753
+    2995193002
+    3268339229
+  enabled.json: |
+    [
+      "CalamityModMusic",
+      "CalamityMod",
+      "Census",
+      "WrathMultiplayerCompat",
+      "BetterMultiplayer",
+      "BossChecklist",
+      "CalValEX",
+      "DPSExtreme",
+      "SubworldLibrary",
+      "Luminance",
+      "SerousCommonLib",
+      "MagicStorage",
+      "OreExcavator",
+      "RecipeBrowser",
+      "TeamSpectate",
+      "WeaponOut",
+      "SmarterCursor",
+      "HighFPSSupport",
+      "Daybreak",
+      "NoxusBoss",
+      "PrismaAlchemy"
+    ]

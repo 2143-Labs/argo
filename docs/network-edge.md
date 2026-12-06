@@ -42,12 +42,13 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 |---|---|---|---|---|
 | web, web3 | 80, 443 | `ingress http (tcp/80) -> traefik VIP (ingress-follow)`, `ingress https (tcp/443) -> traefik VIP (ingress-follow)` | ingress VIP (`.6.6`; kept current by router script `ingress-follow`) | Traefik (`shared-gateway`) |
 | mail-smtp, mail-submission, mail-imap | 25, 587, 993 | `mail-smtp (tcp/25) -> .6.13` and the 587/993 twins | `.6.13` | stalwart |
-| — (on the edge slots, not through home) | 8443, 3479 | none: each slot's own provider firewall, built from `image/ports.json` (`tcp-8443`, `udp-3479`) | `s1.edge.2143.me`, `s2.edge.2143.me` | derper, the tailnet's DERP relay + STUN (regions 901/902). Self-signed certs pinned by SHA-256 in headscale's DERP map (no CA chain); clients are admitted through `https://net.2143.me/verify` |
+| — (on the edge slot, not through home) | 8443, 3479 | none: the slot's own provider firewall, built from `image/ports.json` (`tcp-8443`, `udp-3479`) | `s1.edge.2143.me` | derper, the tailnet's DERP relay + STUN (region 901; region 900 is `derp-r`). Self-signed cert pinned by SHA-256 in headscale's DERP map (no CA chain); clients are admitted through `https://net.2143.me/verify` |
 | (9987 entry) | 9987 | `teamspeak voice (udp/9987) -> .6.15` | `.6.15` | ts-voice |
 | ts-files | 30033 | `teamspeak file transfer (tcp/30033) -> .6.15` | `.6.15` | ts-voice |
 | LiveKit WebRTC TCP (TCP only) — **dark, kept** | 7881 | `livekit webrtc tcp (tcp/7881) -> .6.22` (rule present, no Verizon forward) | `.6.22` | matrix/livekit-server-rtc, Deployment `0/0` |
 | factorio | 34197 | `factorio (udp/34197) -> .6.28` | `.6.28` | factorio-game |
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
+| (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
 | rots prod | 36000-37999 | `rots prod gameservers (udp/36000-37999) -> .6.32` (MikroTik 2026-11-10, Verizon `36000-37999 -> 192.168.0.2` added 2026-11-11) | `.6.32` | `rots-prod/rots-gs-<i>-udp`, 1000 slots in use (`36000 + i`) |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
@@ -73,15 +74,15 @@ Fifteen check-host packets to 37999, 37000 and 36500 moved the `rots prod` rule'
 5 of 5 nodes; `36000` (slot 0, nothing running) drew ICMP unreachable from the VIP. So the
 whole range is open WAN → MikroTik → `192.168.6.32` → pod, not just the part with a listener.
 
-**TURN left the house on 2026-11-13.** coturn now runs on the fungible edges —
-`s1.edge.2143.me` and `s2.edge.2143.me` answer `tcp/3478` and STUN from the internet — so the
-home Verizon forwards and the MikroTik dst-nats for `3478` TCP+UDP and `45000-45063` UDP were
+**TURN left the house on 2026-11-13.** coturn now runs on the fungible edge —
+`s1.edge.2143.me` answers `tcp/3478` and STUN from the internet — so the home Verizon
+forwards and the MikroTik dst-nats for `3478` TCP+UDP and `45000-45063` UDP were
 retired. `18080` (monero) and `11753` (openrct2) were retired with them, on purpose: monero
 because an unpatched P2P daemon on the public internet is a 0-day liability, openrct2 because
 it is parked at 0 replicas. Both in-cluster coturns were then deleted outright on 2026-11-15
 (`5098365`): `steam-lobby` `.6.14` and `matrix` `.6.21` are gone from the cluster and both
 addresses went back to the free pool. No TURN listener of any kind — plain, TLS or `turns:` —
-remains in the house.
+remains in the house. s2 (Hetzner) was dropped on 2026-12-03; s1 is now the only edge slot.
 
 All of them had already stopped arriving (found 2026-11-11 with the counter method: flat under a
 probe while `34197/udp` moved), so removing the rules changed no traffic — it only stopped the
@@ -177,3 +178,5 @@ WAN address always fails (ICMP is filtered upstream).
   pinned by SHA-256 in the DERP map), and headscale's embedded DERP (region 999)
   was retired (`13a38b5`): the `headscale stun` rule and its `.6.18` VIP are gone.
   `derp-r` (region 900) stays as a third region.
+- 2026-12-03: s2 (Hetzner) was dropped. `s1` is the only edge slot; DERP regions
+  are 900 (`derp-r`) and 901 (`s1`), and `s2.edge.2143.me` no longer resolves.

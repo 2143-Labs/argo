@@ -19,16 +19,6 @@ spec:
   # One instance: a short outage of this database only means clients keep their cached
   # settings for a while, so it does not justify a second Longhorn volume.
   instances: 1
-  affinity:
-    nodeAffinity:
-      # Same rule as templates/cnpg-cluster.yaml: arch's Longhorn disk cannot provision new
-      # volumes (below the 25% floor).
-      requiredDuringSchedulingIgnoredDuringExecution:
-        nodeSelectorTerms:
-          - matchExpressions:
-              - key: kubernetes.io/hostname
-                operator: NotIn
-                values: [arch]
   imageName: ghcr.io/cloudnative-pg/postgresql:16.6
   resources:
     {{- toYaml .Values.settings.dbResources | nindent 4 }}

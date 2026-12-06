@@ -26,8 +26,8 @@ spec:
           upgradeVersionCheck: true
         defaultSettings:
           # Default disk path on labeled nodes. Both closet and arch have
-          # /mnt/longhorn pre-prepared (see arch-hardware-configuration.nix
-          # for arch's mount; closet uses the existing /mnt/sda1).
+          # /mnt/longhorn pre-prepared (see dotfiles nixos/modules/disko_arch.nix
+          # for arch's LV; closet uses the existing /mnt/sda1).
           # Nas uses /var/lib/longhorn (ext4 on /dev/sda6) — set via
           # Longhorn node CRD after boot.
           defaultDataPath: /mnt/longhorn
@@ -50,6 +50,21 @@ spec:
           # this cluster had been hand-set to 10 through the UI). Only affects
           # replicated volumes — longhorn-cnpg runs one copy and never rebuilds.
           concurrentReplicaRebuildPerNodeLimit: 5
+          # Delete orphaned replica directories (data with no Replica CR) after
+          # the grace period. With this unset, the 2026-11-28 nas incident left 13
+          # orphan directories (421.9 GiB) on disk until removed by hand, and big's
+          # 2026-12-02 crash left 4 more (~61 GiB). Only replica-data: every orphan
+          # seen so far has been a replica. While a node is down, Longhorn deletes
+          # its Orphan CRs but keeps the data, and recreates the CRs when it returns.
+          orphanResourceAutoDeletion: replica-data
+          # One hour, not the 300 s default, counted from the Orphan CR's creation,
+          # so from the node's return after any outage. Best effort, not a
+          # guarantee: on 2026-12-05 Longhorn 1.13.0 deleted an orphan's data ~4 s
+          # after recreating its CR while big's manager was stopping, with this
+          # setting off. To salvage an orphan, copy the directory off the disk.
+          # Clear this setting before changing a Longhorn disk's path or UUID: its
+          # replica directories would turn into orphans and go an hour later.
+          orphanResourceAutoDeletionGracePeriod: 3600
           # Hash snapshot files every day after the nightly backup, instead of
           # weekly. nightly-backup (03:00 local = 08:00Z EST / 07:00Z EDT) folds
           # each volume into one new snapshot file, and a new file has no

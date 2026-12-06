@@ -1,0 +1,27 @@
+# In-cluster clients: the home john2143-com pod (TYPESENSE_URL
+# http://typesense.default.svc.cluster.local:8108).
+apiVersion: v1
+kind: Service
+metadata:
+  name: typesense
+spec:
+  type: ClusterIP
+  selector: {app: typesense}
+  ports: [{name: http, port: 8108, targetPort: 8108}]
+---
+# Plain HTTP for the DO cluster over WireGuard (router rule "wg: doks -> typesense"),
+# reached there through home-tunnel-proxy:8108 (2143-k8s base/home-tunnel-proxy.yaml).
+# The API key authenticates; WireGuard encrypts.
+apiVersion: v1
+kind: Service
+metadata:
+  name: typesense-lan
+  annotations:
+    metallb.io/loadBalancerIPs: "192.168.6.34,fd00:6::34"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: [IPv4, IPv6]
+  selector: {app: typesense}
+  ports: [{name: http, port: 8108, targetPort: 8108, protocol: TCP}]
