@@ -123,10 +123,13 @@ spec:
             requests: {cpu: 25m, memory: 64Mi}
             limits: {cpu: 200m, memory: 256Mi}
         mcp:
-          # No PENPOT_MCP_AUTH_URI: app 2.19.5 has no /api/mcp/oauth endpoints
-          # (mcp_oauth.clj landed after this release), so advertising OAuth only
-          # hands clients a 401 challenge that leads to a 404. Clients connect
-          # with the per-user MCP key instead: /mcp/stream?userToken=<key>.
+          # OAuth sign-in for MCP clients. Inert on 2.19.5: that MCP server never
+          # reads this variable and the backend has no /api/mcp/oauth routes. The
+          # 2.20 images (backend routes, frontend consent page, MCP challenge)
+          # turn it on with no further change; ?userToken= URLs keep working.
+          extraEnvs:
+            - name: PENPOT_MCP_AUTH_URI
+              value: "https://penpot.john2143.com/api/mcp/oauth"
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {cpu: 500m, memory: 512Mi}
