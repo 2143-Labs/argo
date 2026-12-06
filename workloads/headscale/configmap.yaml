@@ -113,6 +113,17 @@ data:
           "src": ["autogroup:member"],
           "dst": ["autogroup:self:*"]
         },
+        // Orbsa's computer enix is reachable from every member of the tailnet.
+        // Headscale ACLs match on user, group and tag, never on hostname, so this
+        // names Orbsa's user: it covers every device Orbsa registers, not just
+        // enix. One-way by design — members reach enix, while Orbsa still gets
+        // nothing beyond autogroup:self and no subnet or tagged-infrastructure
+        // access.
+        {
+          "action": "accept",
+          "src": ["autogroup:member"],
+          "dst": ["Orbsa@:*"]
+        },
         // Direct friends: full open communication between each other's devices —
         // every port, both directions, no protocol restriction. This is device
         // access only: it grants no tailnet subnet routes (192.168.5.0/24,
