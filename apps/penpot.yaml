@@ -51,7 +51,10 @@ spec:
             s3:
               region: us-east-1
               bucket: penpot-assets
-              endpointURI: "http://seaweedfs-s3.default.svc:8333"
+              # Fully qualified: the frontend nginx proxies presigned asset URLs
+              # through `resolver 10.43.0.10`, which ignores resolv.conf search
+              # domains, so the short name 502s every /assets/by-id/ fetch.
+              endpointURI: "http://seaweedfs-s3.default.svc.cluster.local:8333"
               existingSecret: penpot-s3
               secretKeys:
                 accessKeyIDKey: S3_ACCESS_KEY
