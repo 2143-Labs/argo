@@ -120,9 +120,10 @@ spec:
             requests: {cpu: 25m, memory: 64Mi}
             limits: {cpu: 200m, memory: 256Mi}
         mcp:
-          extraEnvs:
-            - name: PENPOT_MCP_AUTH_URI
-              value: "https://penpot.john2143.com/api/mcp/oauth"
+          # No PENPOT_MCP_AUTH_URI: app 2.19.5 has no /api/mcp/oauth endpoints
+          # (mcp_oauth.clj landed after this release), so advertising OAuth only
+          # hands clients a 401 challenge that leads to a 404. Clients connect
+          # with the per-user MCP key instead: /mcp/stream?userToken=<key>.
           resources:
             requests: {cpu: 50m, memory: 128Mi}
             limits: {cpu: 500m, memory: 512Mi}
