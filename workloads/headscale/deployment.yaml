@@ -18,7 +18,7 @@ spec:
         app: headscale
       annotations:
         openbao-dns-revision: "1"
-        headscale-policy-revision: "pite-monitoring-20260924"
+        headscale-policy-revision: "orbsa-enix-20261205"
         reloader.stakater.com/auto: "true"
     spec:
       affinity:
@@ -33,7 +33,7 @@ spec:
                       - general
       containers:
         - name: headscale
-          image: docker.io/headscale/headscale:0.29.7
+          image: docker.io/headscale/headscale:v0.29.8
           envFrom:
             - secretRef:
                 name: headscale-oidc

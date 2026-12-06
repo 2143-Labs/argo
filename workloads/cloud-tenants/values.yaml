@@ -1,0 +1,20 @@
+image: docker.io/library/python:3.13.18-alpine3.24
+# Kept at */5 on purpose (2026-12-02): every run makes ~6 deSEC GETs, and
+# deSEC rate-limits. With cloud Argo CD on GitHub push webhooks, this interval
+# plus DNS-01 is what a new tenant waits (~5-10 min); don't tighten it without
+# capping the deSEC calls first.
+schedule: "*/5 * * * *"
+# true: print every write instead of sending it.
+dryRun: false
+env:
+  TENANTS_TARBALL: https://codeload.github.com/2143-Labs/cloud-argo/tar.gz/refs/heads/main
+  POCKET_ID_URL: http://pocket-id.pocket-id.svc.cluster.local
+  MEMBERS_GROUP: tenant-members
+  # cloud-argocd, cloud-kube, cloud-openbao, cloud-headscale (public ids)
+  OIDC_CLIENT_IDS: b3a1409e-f402-4de7-8f9a-2afd73b5c491,098b557c-c4f5-4c7d-89af-cf97ef653114,7ed0ae9d-184b-4f8d-9297-95bfd63bd744,9e53309a-0389-494d-a8e1-f0cbc1e6801e
+  DESEC_DOMAIN: 2143.me
+  CLOUD_SUBNAME: cloud
+  EDGE_IPS: 2.25.220.79,31.132.60.154
+  CERT_TOKEN_NAME: cloud-cert-manager
+  GITHUB_ORG: 2143-Labs
+  TEMPLATE_REPO: tenant-template

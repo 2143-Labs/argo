@@ -1,0 +1,41 @@
+{{- if .Values.prodOnly }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: penpot
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      sectionName: john2143-wildcard-https
+  hostnames:
+    - penpot.john2143.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      # Class B (uploads tier): Penpot autosaves with PUT/PATCH and uploads up to
+      # 350 MB, so no in-band AppSec signature may 403 it. docs/public-edge.md.
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: uploads-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: uploads-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+      backendRefs:
+        # The chart names the frontend Service after the release (`penpot`), not
+        # `penpot-frontend`; verified against `helm template` with these values.
+        - name: penpot
+          port: 8080
+{{- end }}

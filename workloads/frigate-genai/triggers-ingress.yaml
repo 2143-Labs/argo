@@ -1,4 +1,10 @@
 ---
+# One page, one name that is not public. `cameras.ts.2143.me` is the only host
+# that serves the dashboard: the .ts listener plus lan-only keeps it to the LAN
+# and the tailnet, and oauth2-proxy-cameras in front of it authorises the session.
+# The dashboard pod asks that same proxy about the browser's cookie
+# (OAUTH2_AUTH_URL), so it never trusts an X-Auth-Request-* header.
+# `cameras.john2143.com` survives as a bookmark: a pure 302, serving nothing.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -20,15 +26,15 @@ spec:
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: auth-security-headers
+            name: lan-only
         - type: ExtensionRef
           extensionRef:
             group: traefik.io
             kind: Middleware
-            name: lan-only
+            name: auth-security-headers
       backendRefs:
-        - name: frigate-genai-dashboard
-          port: 9090
+        - name: oauth2-proxy-cameras
+          port: 4180
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -47,21 +53,8 @@ spec:
             type: PathPrefix
             value: /
       filters:
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: public-rate-limit
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: public-inflight-limit
-        - type: ExtensionRef
-          extensionRef:
-            group: traefik.io
-            kind: Middleware
-            name: crowdsec-bouncer
-      backendRefs:
-        - name: oauth2-proxy-cameras
-          port: 4180
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            hostname: cameras.ts.2143.me
+            statusCode: 302

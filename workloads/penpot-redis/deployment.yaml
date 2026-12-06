@@ -1,0 +1,49 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: penpot-redis
+  labels:
+    app: penpot-redis
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: penpot-redis
+  template:
+    metadata:
+      labels:
+        app: penpot-redis
+    spec:
+      containers:
+        - name: redis
+          image: docker.io/redis:7-alpine
+          ports:
+            - containerPort: 6379
+              protocol: TCP
+              name: redis
+          # Penpot's Recommended settings: cache + WebSocket coordination only,
+          # so no persistence; volatile-lfu matches their guidance.
+          command:
+            - redis-server
+            - "--maxmemory 128mb"
+            - "--maxmemory-policy volatile-lfu"
+          resources:
+            requests:
+              cpu: 50m
+              memory: 256Mi
+            limits:
+              cpu: 200m
+              memory: 512Mi
+          livenessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 30
+            periodSeconds: 10
+          readinessProbe:
+            tcpSocket:
+              port: 6379
+            initialDelaySeconds: 5
+            periodSeconds: 5

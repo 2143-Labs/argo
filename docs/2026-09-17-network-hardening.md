@@ -49,7 +49,7 @@ postgres client + tunnel`, `allowed-address=10.99.0.2/32,10.244.0.0/16`,
 interface `wg-remote`, listen UDP 51820. `wireguard-doks` masquerades onto
 `wg0`, so home sees every DO pod as `10.99.0.2`.
 
-The tunnel carries five things. (Until 2026-09-24 this said it carried
+The tunnel carries six things. (Until 2026-09-24 this said it carried
 "exactly one thing — reaching PostgreSQL and MongoDB"; the Temporal allow was
 added that day, and the Mimir and Loki allows on 2026-10-28.)
 
@@ -69,6 +69,9 @@ added that day, and the Mimir and Loki allows on 2026-10-28.)
 - DO → home `192.168.6.24:3100`, Loki push (`observability/loki-push-lb`,
   the gateway) — accept `wg: doks -> loki` (added 2026-10-28). Consumer: DOKS
   `default/alloy`, which ships pod and nginx ingress logs (Tor excluded).
+- DO → home `192.168.6.34:8108`, Typesense (`default/typesense-lan`) —
+  accept `wg: doks -> typesense`. Consumer: DOKS `john2143-com` through
+  `home-tunnel-proxy:8108`, for juush filename search.
 
 Everything else arriving from the tunnel hits `wg: deny tunnel traffic not
 allowed above` and is dropped and logged (`wg-drop`). A new allow goes

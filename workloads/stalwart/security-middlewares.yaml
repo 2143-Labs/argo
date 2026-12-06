@@ -66,6 +66,7 @@ spec:
       crowdsecAppsecHost: crowdsec-appsec-service.crowdsec.svc:7422
       crowdsecAppsecFailureBlock: false
       crowdsecAppsecUnreachableBlock: false
+      banFilePath: /etc/traefik/ban-page/ban.html
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8

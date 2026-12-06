@@ -1,0 +1,26 @@
+# MetalLB dual-stack LoadBalancer for the tModLoader game port (TCP 7777).
+#
+# LAN clients connect to 192.168.6.35:7777 directly. WAN clients reach it via the
+# MikroTik dst-nat "terraria (tcp/7777) -> .6.35" behind the Verizon forward.
+#
+# 192.168.6.35 / fd00:6::35 are pinned from the 'services' IPAddressPool
+# (workloads/metallb/templates/ipaddresspool.yaml). No node ports: the VIP is
+# the only entry point.
+apiVersion: v1
+kind: Service
+metadata:
+  name: terraria-game
+  namespace: default
+  annotations:
+    metallb.io/loadBalancerIPs: "192.168.6.35,fd00:6::35"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  # Local: only the node running the pod announces this VIP, so draining any
+  # other node never re-hashes live players (argo docs/node-maintenance.md).
+  externalTrafficPolicy: Local
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: [IPv4, IPv6]
+  selector: {app: terraria}
+  ports:
+    - {port: 7777, targetPort: 7777, protocol: TCP, name: game}

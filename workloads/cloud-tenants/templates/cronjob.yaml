@@ -1,0 +1,81 @@
+# Every five minutes: converge the home-side pieces of every cloud tenant
+# (files/reconcile.py). Errors exit 1 and post to ntfy at most once an hour.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: cloud-tenants
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 240
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          annotations:
+            checksum/script: {{ .Files.Get "files/reconcile.py" | sha256sum }}
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # Resolver pin: the IPv6 kube-dns ClusterIP (fd42:42:43::a) never answers
+          # and breaks musl lookups.
+          dnsPolicy: None
+          dnsConfig:
+            nameservers:
+              - 10.43.0.10
+            searches:
+              - cloud-tenants.svc.cluster.local
+              - svc.cluster.local
+              - cluster.local
+            options:
+              - name: ndots
+                value: "5"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+          containers:
+            - name: reconcile
+              image: {{ .Values.image }}
+              command: ["python3", "/app/reconcile.py"]
+              env:
+                {{- range $k, $v := .Values.env }}
+                - name: {{ $k }}
+                  value: {{ $v | quote }}
+                {{- end }}
+                - name: DRY_RUN
+                  value: {{ ternary "1" "0" .Values.dryRun | quote }}
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+              volumeMounts:
+                - name: secret
+                  mountPath: /secret
+                  readOnly: true
+                - name: app
+                  mountPath: /app
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "200m"
+                  memory: "128Mi"
+          volumes:
+            - name: secret
+              secret:
+                secretName: reconciler
+            - name: app
+              configMap:
+                name: reconcile
+            - name: tmp
+              emptyDir: {}
