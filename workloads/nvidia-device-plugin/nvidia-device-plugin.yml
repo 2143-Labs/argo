@@ -22,7 +22,10 @@ spec:
         effect: NoSchedule
       priorityClassName: "system-node-critical"
       containers:
-      - image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2
+      # v0.20.2 (#201) crashlooped on big with "exec /usr/bin/nvidia-device-plugin: no such
+      # file or directory", taking nvidia.com/gpu to 0 and leaving frigate Pending. Find why
+      # (the /nix/store and /driver-root mounts are the first suspects) before bumping again.
+      - image: nvcr.io/nvidia/k8s-device-plugin:v0.18.2
         name: nvidia-device-plugin-ctr
         env:
         - name: DEVICE_LIST_STRATEGY
