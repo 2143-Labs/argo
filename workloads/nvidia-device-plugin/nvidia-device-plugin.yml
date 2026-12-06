@@ -22,10 +22,7 @@ spec:
         effect: NoSchedule
       priorityClassName: "system-node-critical"
       containers:
-      # v0.20.2 (#201) crashlooped on big with "exec /usr/bin/nvidia-device-plugin: no such
-      # file or directory", taking nvidia.com/gpu to 0 and leaving frigate Pending. Find why
-      # (the /nix/store and /driver-root mounts are the first suspects) before bumping again.
-      - image: nvcr.io/nvidia/k8s-device-plugin:v0.18.2
+      - image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2
         name: nvidia-device-plugin-ctr
         env:
         - name: DEVICE_LIST_STRATEGY
@@ -33,16 +30,27 @@ spec:
         - name: NVIDIA_CDI_HOOK_PATH
           value: /etc/nvidia-toolkit/bin/nvidia-cdi-hook
         - name: DRIVER_ROOT_CTR_PATH
-          value: /
-        - name: LD_LIBRARY_PATH
           value: /driver-root
+        - name: LD_LIBRARY_PATH
+          value: /driver-root/usr/lib64
         securityContext:
           privileged: true
         volumeMounts:
         - name: kubelet-device-plugins-dir
           mountPath: /var/lib/kubelet/device-plugins
+        # Driver libs live under a dedicated container driver root, never at /usr/lib64:
+        # since v0.20 the image is usr-merged (/lib64 -> usr/lib64), and covering
+        # /usr/lib64 hides the dynamic loader (exec ... no such file or directory).
+        # The plugin maps /driver-root/usr/lib64/* back to host /usr/lib64/*
+        # (NVIDIA_DRIVER_ROOT defaults to /), which big symlinks to /driver-root
+        # (dotfiles nixos/modules/big-post-install.nix).
         - name: driver-root
-          mountPath: /driver-root
+          mountPath: /driver-root/usr/lib64
+          readOnly: true
+        # Firmware lookup (firmware_class.path, a /nix/store path on NixOS) is also
+        # resolved under the driver root; this keeps the GSP firmware mounts in the spec.
+        - name: nix-store
+          mountPath: /driver-root/nix/store
           readOnly: true
         - name: cdi-root
           mountPath: /var/run/cdi
