@@ -51,7 +51,7 @@ spec:
                       - general
       containers:
         - name: bulwark
-          image: ghcr.io/bulwarkmail/webmail:1.22.1
+          image: ghcr.io/bulwarkmail/webmail:1.22.2
           env:
             - name: HOSTNAME
               value: "0.0.0.0"
