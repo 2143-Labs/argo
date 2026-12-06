@@ -96,7 +96,7 @@ SeaweedFS keeps each collection in its own immutable, append-only volume files
 
 | job | schedule | source | destination |
 |---|---|---|---|
-| `offsite-seaweedfs` | Sun 07:00 | `/tank/seaweedfs-data/.zfs/snapshot/<newest>/imagehost-files_*.{dat,idx}` (+ `edge-tofu-state`, `rots4-replays`) | `j2143-argo-volumes/seaweedfs/<collection>/` |
+| `offsite-seaweedfs` | Sun 07:00 | `/tank/seaweedfs-data/.zfs/snapshot/<newest>/imagehost-files_*.{dat,idx}` (+ `edge-tofu-state`, `rots4-replays`, `penpot-assets`) | `j2143-argo-volumes/seaweedfs/<collection>/` |
 
 Copying through `.zfs/snapshot/` makes the copy point-in-time and lets rclone skip unchanged
 volumes by size and mtime; the live directory cannot be copied consistently while SeaweedFS

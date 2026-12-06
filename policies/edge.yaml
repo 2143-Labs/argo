@@ -26,3 +26,6 @@ assertions:
 
   - hosts: ["files.aross.studio"]
     gates: [uploads-rate-limit, uploads-inflight-limit]
+
+  - hosts: ["penpot.john2143.com"]
+    gates: [uploads-rate-limit, uploads-inflight-limit, crowdsec-bouncer-noappsec]

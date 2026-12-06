@@ -1,0 +1,123 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: penpot
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://helm.penpot.app
+    chart: penpot
+    targetRevision: 1.16.0
+    helm:
+      releaseName: penpot
+      values: |
+        config:
+          publicUri: "https://penpot.john2143.com"
+          # SSO-only: no password login, no self-registration; OIDC creates the profile.
+          flags: "disable-email-verification enable-smtp disable-registration disable-login-with-password enable-login-with-oidc enable-oidc-registration enable-mcp"
+          existingSecret: penpot-secrets
+          secretKeys:
+            apiSecretKey: apiSecretKey
+          telemetryEnabled: false
+          internalResolver: "10.43.0.10"        # kube-dns is dual-stack; pin v4 for nginx
+          fileDataBackend: "db"
+          httpServerMaxBodySize: "367001600"
+          extraEnvs:
+            - name: PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE
+              value: "367001600"
+          postgresql:
+            host: penpot-db-rw
+            port: 5432
+            database: penpot
+            username: penpot
+            existingSecret: penpot-db-password
+            secretKeys:
+              passwordKey: password
+          redis:
+            host: penpot-redis
+            port: 6379
+            database: "0"
+          objectsStorage:
+            storageBackend: s3
+            s3:
+              region: us-east-1
+              bucket: penpot-assets
+              endpointURI: "http://seaweedfs-s3.default.svc:8333"
+              existingSecret: penpot-s3
+              secretKeys:
+                accessKeyIDKey: S3_ACCESS_KEY
+                secretAccessKey: S3_SECRET_KEY
+          providers:
+            existingSecret: penpot-secrets
+            secretKeys:
+              oidcClientSecretKey: oidcClientSecret
+            oidc:
+              enabled: true
+              baseURI: "https://au.2143.me"
+              clientID: "ca4121b0-2b70-49d8-b50f-0f5a8fd0d5a1"
+              scopes: "openid profile email"
+              roles: ""
+          smtp:
+            enabled: true
+            defaultFrom: "penpot@m.2143.me"
+            defaultReplyTo: "penpot@m.2143.me"
+            host: "stalwart.stalwart.svc"
+            port: "587"
+            tls: true
+            ssl: false
+            existingSecret: penpot-secrets
+            secretKeys:
+              usernameKey: smtpUsername
+              passwordKey: smtpPassword
+        persistence:
+          assets:
+            enabled: false          # assets are in S3; emptyDir silences the unused mount
+        frontend:
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+        backend:
+          podAnnotations:
+            reloader.stakater.com/auto: "true"
+          resources:
+            requests: {cpu: 250m, memory: 1Gi}
+            limits: {cpu: "2", memory: 2Gi}
+        exporter:
+          podAnnotations:
+            reloader.stakater.com/auto: "true"
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {cpu: "1", memory: 2Gi}
+          volumes:
+            - name: dshm
+              emptyDir: {medium: Memory, sizeLimit: 512Mi}
+          volumeMounts:
+            - name: dshm
+              mountPath: /dev/shm
+        adminConsole:
+          podAnnotations:
+            reloader.stakater.com/auto: "true"
+          resources:
+            requests: {cpu: 25m, memory: 64Mi}
+            limits: {cpu: 200m, memory: 256Mi}
+        mcp:
+          extraEnvs:
+            - name: PENPOT_MCP_AUTH_URI
+              value: "https://penpot.john2143.com/api/mcp/oauth"
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 512Mi}
+        gateway:
+          enabled: false            # route lives in the gateway chart so CI scans it
+        ingress:
+          enabled: false
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
