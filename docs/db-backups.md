@@ -260,10 +260,10 @@ rclone copy hz:j2143-argo-db-backups-home/databases/mariadb/default/seafile-mari
 cd /tmp/seafile && sha256sum -c *.sha256
 ```
 
-Then load into an empty MariaDB 11.4:
+Then load into an empty MariaDB of the server's tag (`mariadb:13.1` since 2026-12-06, argo #203):
 
 ```bash
-podman run -d --name dbb-mariadb -e MARIADB_ROOT_PASSWORD=drill -v /tmp/seafile:/w:ro mariadb:11.4
+podman run -d --name dbb-mariadb -e MARIADB_ROOT_PASSWORD=drill -v /tmp/seafile:/w:ro mariadb:13.1
 podman exec dbb-mariadb sh -c 'gunzip -c /w/<file>.sql.gz | mariadb -uroot -pdrill'
 podman exec dbb-mariadb mariadb -uroot -pdrill -e \
   "SELECT table_schema, COUNT(*) FROM information_schema.tables
@@ -273,6 +273,13 @@ podman rm -f dbb-mariadb
 
 Expected table counts: `ccnet_db` 13, `seafile_db` 46, `seahub_db` 127. A restore is only
 proven when those match.
+
+Major-version bumps of the server image do not upgrade the system tables: neither
+`seafile-mariadb` sets `MARIADB_AUTO_UPGRADE`, so the entrypoint logs "MariaDB upgrade …
+required, but skipped". Take a fresh dump first
+(`kubectl -n <ns> create job --from=cronjob/seafile-mariadb-offsite <name>`), then run
+`mariadb-upgrade -uroot -p"$MYSQL_ROOT_PASSWORD"` in the pod once it is on the new tag. The
+11.4 → 13.1 move on 2026-12-06 was done this way in both namespaces.
 
 ## 7. WAL-archive outage lever
 
