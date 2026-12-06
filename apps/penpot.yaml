@@ -82,6 +82,14 @@ spec:
         backend:
           podAnnotations:
             reloader.stakater.com/auto: "true"
+          extraEnvs:
+            # Beyla/OBI attaches its Java agent to every JVM it discovers. On this
+            # image (JDK 25, Clojure) that attach left the backend pegged at its CPU
+            # limit for the whole startup-probe window with no application output,
+            # so the pod never became ready. Refuse dynamic agent loading; the eBPF
+            # layer still reports network, HTTP and runtime metrics for the pod.
+            - name: JAVA_TOOL_OPTIONS
+              value: "-XX:-EnableDynamicAgentLoading"
           resources:
             requests: {cpu: 250m, memory: 1Gi}
             limits: {cpu: "2", memory: 2Gi}
