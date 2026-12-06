@@ -70,7 +70,9 @@ spec:
             enabled: true
             defaultFrom: "penpot@m.2143.me"
             defaultReplyTo: "penpot@m.2143.me"
-            host: "stalwart.stalwart.svc"
+            # The Stalwart chart names its Service `stalwart-stalwart`; the
+            # first cut used `stalwart.stalwart.svc`, which does not resolve.
+            host: "stalwart-stalwart.stalwart.svc"
             port: "587"
             tls: true
             ssl: false
