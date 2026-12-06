@@ -28,6 +28,12 @@ spec:
           extraEnvs:
             - name: PENPOT_HTTP_SERVER_MAX_MULTIPART_BODY_SIZE
               value: "367001600"
+            # split-horizon DNS resolves au.2143.me to the internal LB (192.168.6.6),
+            # and Penpot's SSRF guard blocks private targets, so OIDC discovery
+            # failed with `uri target is not allowed`. Allowlist the issuer host;
+            # the guard still applies to every other target.
+            - name: PENPOT_SSRF_ALLOWED_HOSTS
+              value: "au.2143.me"
           postgresql:
             host: penpot-db-rw
             port: 5432
