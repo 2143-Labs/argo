@@ -33,6 +33,14 @@ spec:
             group: traefik.io
             kind: Middleware
             name: crowdsec-bouncer-noappsec
+        # Penpot's nginx serves /assets/by-id/ by proxying a presigned S3 URL and
+        # passes the browser's headers along. SeaweedFS verifies the signature
+        # against X-Forwarded-Host/Port when present (penpot.john2143.com:443),
+        # not the in-cluster host Penpot signed, so every asset 403'd with
+        # SignatureDoesNotMatch. Penpot builds URLs from publicUri, not these.
+        - type: RequestHeaderModifier
+          requestHeaderModifier:
+            remove: ["X-Forwarded-Host", "X-Forwarded-Port"]
       backendRefs:
         # The chart names the frontend Service after the release (`penpot`), not
         # `penpot-frontend`; verified against `helm template` with these values.
