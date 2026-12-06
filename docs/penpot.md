@@ -11,7 +11,7 @@ Self-hosted Penpot from the upstream chart (`https://helm.penpot.app`, chart `pe
 
 ## Login and mail
 
-- **SSO only.** Flags disable password login and self-registration; OIDC registration creates the profile. Pocket ID client `Penpot` (`https://au.2143.me`), callback `https://penpot.john2143.com/api/auth/oidc/callback`, `client_secret_post`. Who may sign in is decided by that client's group restriction in Pocket ID, not by Penpot.
+- **SSO only.** Flags disable password login and self-registration; OIDC registration creates the profile. Pocket ID client `Penpot` (`https://au.2143.me`), callback `https://penpot.john2143.com/api/auth/oidc/callback`, `client_secret_post`. Who may sign in is decided by that client's group restriction in Pocket ID, not by Penpot. Decided 2026-12-06: the client stays open to **All Users** of Pocket ID; any Pocket ID account may create a Penpot profile.
 - **Lockout recovery:** add `enable-login-with-password enable-prepl-server` to `config.flags`, then `kubectl -n default exec deploy/penpot-backend -- python3 manage.py create-profile`. Remove the flags afterwards.
 - **Mail** goes through Stalwart submission, `stalwart-stalwart.stalwart.svc:587` (STARTTLS), as account `penpot@m.2143.me`. Stalwart rejects a sender that differs from the authenticated account. The password is a Stalwart app password on that account.
 
