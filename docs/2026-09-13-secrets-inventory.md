@@ -27,22 +27,9 @@ Landed and verified:
 - Kubernetes auth is enabled at path `kubernetes`, but **no role is bound to the `openbao` SA** (`bao write auth/kubernetes/login role=openbao` → `invalid role name`). Probe attempts for `admin`, `bootstrap`, `openbao-admin`, `controller`, `operator`, `root`, `deploy`, `snapshot`, `upstream`-style names and others all returned `invalid role name`.
 - The one role that does exist is `openbao-snapshot`, bound to ServiceAccount `openbao-snapshot` — the snapshot agent's identity (its ConfigMap `openbao-snapshot` sets `BAO_AUTH_PATH: kubernetes`, `BAO_ROLE: openbao-snapshot`). It is scoped to taking Raft snapshots and is not an administrative identity.
 
-The vault was initialised ~2026-09-12; its root token is held by the user. **One-time action required by the user** (run against the active pod, root token supplied out-of-band — never committed, never pasted into this repo):
+**Policy `eso-read` is now maintained by `scripts/bao-bootstrap.sh`** (`nix develop -c ./scripts/bao-bootstrap.sh`, admin token prompted on the terminal: root, or `bao login -method=oidc` then `bao print token`). It narrows the policy to `consumers/data/john2143-com/*` and `consumers/data/edge/*`, the only two prefixes this cluster's ExternalSecrets read (measured 2026-12-07). The block that stood here granted the whole mount.
 
-```bash
-bao policy write eso-read - <<'EOF'
-path "consumers/data/*"     { capabilities = ["read"] }
-path "consumers/metadata/*" { capabilities = ["read", "list"] }
-path "sys/mounts"           { capabilities = ["read", "list"] }
-path "sys/mounts/*"         { capabilities = ["read", "list"] }
-EOF
-bao write auth/kubernetes/role/external-secrets \
-  bound_service_account_names=external-secrets \
-  bound_service_account_namespaces=external-secrets \
-  policies=eso-read ttl=1h
-```
-
-Once that exists, the remaining steps are mechanical and already designed: a `ClusterSecretStore` named `openbao` pointing at `http://openbao-eso.openbao.svc:8210` with `provider.openBao` and the `external-secrets` role, then one `ExternalSecret` per credential below, each with `target.name` set to the Secret name the workload already consumes so no Deployment changes are needed. **No `ExternalSecret` was committed, deliberately** — a store that cannot authenticate would leave the workloads referencing Secrets nothing creates, and the UniFi MongoDB Secret in particular does not exist today, so landing it early would break a running service.
+Once that exists, the remaining steps are mechanical and already designed: a `ClusterSecretStore` named `openbao` pointing at `http://openbao-eso.openbao.svc:8210` with `provider.openBao` and the `external-secrets` role, then one `ExternalSecret` per credential below, each with `target.name` set to the Secret name the workload already consumes so no Deployment changes are needed. As of 2026-12-07 there are 89 ExternalSecrets across the cluster, all Ready; `scripts/verify-secrets.sh` checks them and the policy above.
 
 **Update 2026-09-14 (re-verified against the live vault):** the mount is
 `consumers`, **not** `secret`. OpenBao's own audit stream is the proof: it
