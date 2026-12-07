@@ -94,7 +94,7 @@ echo '{"role_type":"jwt","bound_audiences":["https://openbao.ts.2143.me"],"user_
 
 ## 4. The pull credential
 
-`consumers/john2143-com/default/zot-cluster-pull` holds `{username, token}` of
+`consumers/shared/registry/zot-cluster-pull` holds `{username, token}` of
 zot's read-only user `cluster-pull`. Every game reuses it; it can read every
 repository and push to none.
 
@@ -103,7 +103,7 @@ To list a repo's tags with it (fish, values stay in a temp file):
 ```fish
 begin
     set -l d (mktemp -d)
-    bao kv get -mount=consumers -field=token john2143-com/default/zot-cluster-pull | nix shell nixpkgs#skopeo -c skopeo login --authfile $d/auth.json --username cluster-pull --password-stdin registry.ts.2143.me
+    bao kv get -mount=consumers -field=token shared/registry/zot-cluster-pull | nix shell nixpkgs#skopeo -c skopeo login --authfile $d/auth.json --username cluster-pull --password-stdin registry.ts.2143.me
     nix shell nixpkgs#skopeo -c skopeo list-tags --authfile $d/auth.json docker://registry.ts.2143.me/2143-labs/<repo> | jq -r '.Tags[]' | sort
     rm -rf $d
 end
@@ -113,7 +113,7 @@ end
 
 - Copy `workloads/rots-web/templates/registry-pull.yaml` and the
   `imagePullSecret` block of `workloads/rots-web/values.yaml`
-  (`key: john2143-com/default/zot-cluster-pull`,
+  (`key: shared/registry/zot-cluster-pull`,
   `registry: registry.ts.2143.me`). The ExternalSecret renders a
   `kubernetes.io/dockerconfigjson` Secret `registry-pull` whose `auths` names
   only that registry, so images elsewhere (public ghcr.io, docker.io) keep

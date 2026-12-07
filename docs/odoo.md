@@ -8,7 +8,7 @@ One Odoo Community 18.0 + OCA instance per company: `https://o.aross.studio` (ar
 
 - Chart `workloads/odoo`, one Application per company: `apps/odoo-aross.yaml`, `apps/odoo-labs.yaml`. Per-company values are the `helm.parameters` there; shared ones (image, module list, DB size) are in `workloads/odoo/values.yaml`.
 - Image `ghcr.io/2143-labs/odoo:sha-<commit>`, built by `.github/workflows/odoo-image.yml` from `workloads/odoo/image/` (the `Dockerfile` pins the Odoo base image by digest; `oca-repos.txt` pins every OCA repo by commit).
-- OpenBao, mount `consumers`: `john2143-com/<namespace>/odoo-admin` (first-init admin password), `john2143-com/<namespace>/oidc` (Pocket ID client), `john2143-com/<namespace>/caldav` (iCloud app-specific passwords, optional), `john2143-com/stalwart/scaleway-tem-smtp` (outgoing mail, shared).
+- OpenBao, mount `consumers`: `john2143-com/<namespace>/odoo-admin` (first-init admin password), `john2143-com/<namespace>/oidc` (Pocket ID client), `john2143-com/<namespace>/caldav` (iCloud app-specific passwords, optional), `shared/mail/scaleway-tem-smtp` (outgoing mail, shared).
 - Pocket ID (`https://au.2143.me`): one OIDC client per company, allowed groups `aross` and `labs`.
 - Mail goes out through Scaleway TEM as `aross_odoo@m.2143.me` / `labs_odoo@m.2143.me` (`m.2143.me` is the only TEM-verified domain).
 

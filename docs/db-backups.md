@@ -128,8 +128,8 @@ so it cannot decrypt anything and cannot help you if the key is lost.
 - It is **never rotated in place.** A new key requires a new `destinationPath`; existing
   objects stay readable only with the old key.
 - Escrowed in the password manager entry **`Backblaze argo-db-backups`**.
-- In OpenBao at `john2143-com/default/db-backup-s3` (home) and
-  `john2143-com/default/db-backup-s3-biz` (business), rendered into Secret `db-backup-s3`
+- In OpenBao at `shared/db-backup-home/s3` (home) and
+  `shared/db-backup-biz/s3` (business), rendered into Secret `db-backup-s3`
   by ESO in each namespace.
 
 ## 3. Restore a CNPG cluster

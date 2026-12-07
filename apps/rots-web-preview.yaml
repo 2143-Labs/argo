@@ -50,7 +50,8 @@ spec:
             - { name: routeName, value: 'rots-pr-{{.number}}' }
             - { name: publicUrl, value: 'https://rots-{{.number}}.john2143.com' }
             - { name: image.tag, value: 'webserver-wasm-pr-{{.number}}-{{.head_sha}}' }
-            - { name: authserver.secretKey, value: john2143-com/rots-preview/rots-authserver-secret }
+            - { name: authserver.secretKey, value: shared/rots-preview/rots-authserver-secret }
+            - { name: authserver.secretStore, value: openbao-shared-rots-preview }
             - { name: authserver.disabledProviders, value: discord }
             - { name: authserver.image, value: 'registry.ts.2143.me/2143-labs/rots4:authserver-pr-{{.number}}-{{.head_sha}}' }
             # Account settings are shared, not per-environment: this preview's authserver

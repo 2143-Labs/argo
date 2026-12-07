@@ -14,7 +14,7 @@ metadata:
 spec:
   refreshInterval: 1h
   secretStoreRef:
-    name: openbao
+    name: {{ $.Values.imagePullSecret.store }}
     kind: ClusterSecretStore
   target:
     name: registry-pull
