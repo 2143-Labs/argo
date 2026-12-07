@@ -1,3 +1,10 @@
 server: http://openbao-eso.openbao.svc:8210
 path: consumers
 auth: kubernetes
+
+# Domains whose secrets are read by more than one namespace. For each one,
+# scripts/bao-bootstrap.sh writes policy eso-shared-<domain> and role
+# eso-shared-<domain>, and the template below emits ClusterSecretStore
+# openbao-shared-<domain>. A namespace may use that store only if it contains
+# ServiceAccount eso-shared-<domain>. Keep in step with scripts/bao-move-shared.sh.
+sharedDomains: [db-backup-home, db-backup-biz, mail, ntfy, registry, rots-preview, timestone]
