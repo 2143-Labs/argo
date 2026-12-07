@@ -93,9 +93,16 @@ spec:
                   }
                 }
 
+                # Key files come from dotfiles nixos/modules/home-openbao-seal.nix,
+                # decrypted on the four key-holding hosts and mounted below as the
+                # hostPath /openbao/seal. Secret openbao-seal is retired: seal-v1
+                # was its only content. Rotation: add the next file as current_key
+                # and demote this one to previous_key; OpenBao rewraps on unseal.
                 seal "static" {
-                  current_key_id = "seal-v1"
-                  current_key = "file:///openbao/seal/seal-v1"
+                  current_key_id  = "seal-v2"
+                  current_key     = "file:///openbao/seal/seal-v2"
+                  previous_key_id = "seal-v1"
+                  previous_key    = "file:///openbao/seal/seal-v1"
                 }
 
                 service_registration "kubernetes" {}
@@ -129,6 +136,25 @@ spec:
             enabled: false
           nodeSelector:
             kubernetes.io/arch: amd64
+          # Only the four hosts that hold the seal key may run a server pod. The
+          # pod anti-affinity reproduces the chart default (which this string
+          # replaces) so two servers never share a node.
+          affinity: |
+            podAntiAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/name: {{ template "openbao.name" . }}
+                      app.kubernetes.io/instance: "{{ .Release.Name }}"
+                      component: server
+                  topologyKey: kubernetes.io/hostname
+            nodeAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+                nodeSelectorTerms:
+                  - matchExpressions:
+                      - key: kubernetes.io/hostname
+                        operator: In
+                        values: [arch, big, closet, nas]
           tolerations: []
           resources:
             requests:
@@ -170,17 +196,16 @@ spec:
             enabled: false
           volumes:
             - name: openbao-seal
-              secret:
-                secretName: openbao-seal
-                defaultMode: 0440
+              hostPath:
+                path: /run/openbao-seal
+                type: Directory
             - name: openbao-server-tls
               secret:
                 secretName: openbao-server-tls
                 defaultMode: 0440
           volumeMounts:
             - name: openbao-seal
-              mountPath: /openbao/seal/seal-v1
-              subPath: seal-v1
+              mountPath: /openbao/seal
               readOnly: true
             - name: openbao-server-tls
               mountPath: /openbao/tls
@@ -194,6 +219,8 @@ spec:
                 runAsUser: 100
                 runAsGroup: 1000
                 fsGroup: 1000
+                supplementalGroups:
+                  - 64100   # group openbao-seal; the key files are 0440 root:64100
                 seccompProfile:
                   type: RuntimeDefault
               container:
