@@ -10,17 +10,67 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/^apps/[^/]+\\.ya?ml$/"],
+      "description": "Helm chart pins in Application manifests (HTTP indexes only)",
+      "managerFilePatterns": ["/^apps/.+\\.ya?ml$/"],
       "matchStrings": [
-        "chart:\\s*(?<depName>[\\w.-]+)\\s*\\n\\s*repoURL:\\s*(?<registryUrl>\\S+)\\s*\\n\\s*targetRevision:\\s*(?<currentValue>[\\w.-]+)",
-        "repoURL:\\s*(?<registryUrl>\\S+)\\s*\\n\\s*chart:\\s*(?<depName>[\\w.-]+)\\s*\\n\\s*targetRevision:\\s*(?<currentValue>[\\w.-]+)"
+        "chart:\\s*(?<depName>[\\w.-]+)\\s*\\n\\s*repoURL:\\s*(?<registryUrl>https?://\\S+)\\s*\\n\\s*targetRevision:\\s*(?<currentValue>[\\w.-]+)",
+        "repoURL:\\s*(?<registryUrl>https?://\\S+)\\s*\\n\\s*chart:\\s*(?<depName>[\\w.-]+)\\s*\\n\\s*targetRevision:\\s*(?<currentValue>[\\w.-]+)"
       ],
       "datasourceTemplate": "helm"
     },
     {
       "customType": "regex",
+      "description": "Helm charts published as OCI artifacts (ghcr.io and friends)",
+      "managerFilePatterns": ["/^apps/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "repoURL:\\s*(?:oci://)?(?<packageName>[a-z0-9.-]+\\.[a-z]{2,}/\\S+)\\s*\\n\\s*chart:\\s*(?<depName>[\\w.-]+)\\s*\\n\\s*targetRevision:\\s*(?<currentValue>[\\w.-]+)"
+      ],
+      "datasourceTemplate": "docker",
+      "packageNameTemplate": "{{{packageName}}}/{{{depName}}}"
+    },
+    {
+      "customType": "regex",
+      "description": "Container images, digest-aware so a bump rewrites tag and digest together",
       "managerFilePatterns": ["/^workloads/.+\\.ya?ml$/", "/^helm_modules/.+\\.(ya?ml|tpl)$/"],
-      "matchStrings": ["image:\\s*(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)"],
+      "matchStrings": [
+        "image:\\s*(?<depName>[\\w./-]+):(?<currentValue>[\\w.-]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
+      ],
+      "autoReplaceStringTemplate": "image: {{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Quoted one-line container images",
+      "managerFilePatterns": ["/^workloads/.+\\.ya?ml$/", "/^helm_modules/.+\\.(ya?ml|tpl)$/"],
+      "matchStrings": ["image:\\s*\"(?<depName>[a-z0-9][\\w./-]*):(?<currentValue>[\\w.-]+)\""],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Split image blocks with registry/repository/tag (Helm values in apps/)",
+      "managerFilePatterns": ["/^apps/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "image:\\s*\\n\\s*registry:\\s*\"?(?<registryUrl>[^\"\\s]+)\"?\\s*\\n\\s*repository:\\s*\"?(?<depName>[^\"\\s]+)\"?\\s*\\n\\s*tag:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
+      "registryUrlTemplate": "https://{{{registryUrl}}}",
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Split image blocks with a host-qualified repository and a tag (Helm values in apps/)",
+      "managerFilePatterns": ["/^apps/.+\\.ya?ml$/"],
+      "matchStrings": [
+        "image:\\s*\\n\\s*repository:\\s*\"?(?<depName>[\\w.-]+\\.[\\w.-]+/[^\"\\s]+)\"?\\s*\\n\\s*tag:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Image pins in local chart values (comments between repository and tag tolerated)",
+      "managerFilePatterns": ["/^charts/[^/]+/values\\.ya?ml$/"],
+      "matchStrings": [
+        "image:\\s*\\n\\s*repository:\\s*\"?(?<depName>[\\w.-]+/[\\w./-]+)\"?\\s*\\n(?:\\s*#[^\\n]*\\n)*\\s*tag:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ],
       "datasourceTemplate": "docker"
     }
   ],
@@ -36,6 +86,11 @@
         "ghcr.io/amandistry/**",
         "ghcr.io/sooperu/**"
       ],
+      "enabled": false
+    },
+    {
+      "description": "Cluster-internal registry: <node-ip>:<port> reads as a dep named by the IP",
+      "matchDepNames": ["/^10\\.43\\./"],
       "enabled": false
     },
     {
