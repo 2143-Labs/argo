@@ -42,12 +42,12 @@ spec:
         # authserver.image, gameserver.tag, replays.tag and the item server's tag to one
         # commit's <sha7> tags after every green main build; keep each on one line in this
         # "- { name: …, value: … }" form.
-        - { name: image.tag, value: webserver-wasm-b5da831 }
+        - { name: image.tag, value: webserver-wasm-7b2142f }
         # Serve the wasm bundle warm: one rots-web pod is always up (KEDA min 1)
         # instead of cold-starting behind the interceptor on the first page view.
         - { name: web.minReplicas, value: '1' }
         - { name: authserver.secretKey, value: john2143-com/rots-prod/rots-authserver-secret }
-        - { name: authserver.image, value: 'registry.ts.2143.me/2143-labs/rots4:authserver-b5da831' }
+        - { name: authserver.image, value: 'registry.ts.2143.me/2143-labs/rots4:authserver-7b2142f' }
         - { name: db.instances, value: '2' }
         - { name: db.protect, value: 'true' }
         - { name: db.offsiteBackup, value: 'true' }
@@ -67,7 +67,7 @@ spec:
         # image.repository, like gameserver.tag; `replays.tag` must stay exactly one line -
         # rots4 CI's bump() fails the deploy otherwise.
         - { name: replays.enabled, value: 'true' }
-        - { name: replays.tag, value: replays-b5da831 }
+        - { name: replays.tag, value: replays-7b2142f }
         - { name: settings.enabled, value: 'true' }
         - { name: settings.url, value: http://rots-settings:8100 }
         - { name: settings.offsiteBackup, value: 'true' }
@@ -82,10 +82,10 @@ spec:
         # and new instances run unsigned; instances already credentialed can no longer report, so
         # their tutorial items are lost at close and town items go home.
         - { name: items.enabled, value: 'true' }
-        - { name: items.tag, value: items-b5da831 }
+        - { name: items.tag, value: items-7b2142f }
         - { name: items.secretKey, value: john2143-com/rots-prod/rots-items-secret }
         - { name: sync.replicas, value: '2' }
-        - { name: gameserver.tag, value: gameserver-b5da831 }
+        - { name: gameserver.tag, value: gameserver-7b2142f }
         # Managed mode: no standing servers; the authserver spawns one instance per
         # new player (friends join by code) and destroys it when idle. slots is the
         # address space (UDP 36000-37999, /ws/0-999 in 63 HTTPRoutes of 16); live
