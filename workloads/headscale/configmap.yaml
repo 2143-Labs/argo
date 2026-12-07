@@ -17,8 +17,9 @@ data:
             hostname: derp-r.2143.me
             stunport: 3478
             derpport: 443
-      # One self-hosted relay (region 901). Region 900 (derp-r, DOKS) is the
-      # other relay the tailnet may use; it is not managed by edge-tofu.
+      # Self-hosted relays: 901 (edge-s1, Newark), 902 (plat-nyc) and
+      # 903 (plat-bos). Region 900 (derp-r, DOKS) is the other relay the
+      # tailnet may use; it is not managed by edge-tofu.
       901:
         regionid: 901
         regioncode: edge-s1
@@ -28,6 +29,32 @@ data:
             regionid: 901
             hostname: s1.edge.2143.me
             certname: "sha256-raw:f8302d1a0eaf5d4960a0bdd9c0cd5ab7a3dd5a6ceff7c786e36f2c019867600a"
+            stunport: 3479
+            derpport: 8443
+      902:
+        regionid: 902
+        regioncode: edge-nyc
+        regionname: "Edge plat-nyc (NYC)"
+        nodes:
+          - name: plat-nyc
+            regionid: 902
+            hostname: 31.132.60.154
+            ipv4: 31.132.60.154
+            ipv6: none
+            certname: "sha256-raw:b9ecd7adc4845bf4be1fc412d018a48c732fb26b526d4459c32ccb9403db3c28"
+            stunport: 3479
+            derpport: 8443
+      903:
+        regionid: 903
+        regioncode: edge-bos
+        regionname: "Edge plat-bos (Boston)"
+        nodes:
+          - name: plat-bos
+            regionid: 903
+            hostname: 2.25.220.79
+            ipv4: 2.25.220.79
+            ipv6: none
+            certname: "sha256-raw:b12879af6e00ee44fcf6d2d14a7d60faef2e9d39dece9f0b48b8d33f2b4941de"
             stunport: 3479
             derpport: 8443
   policy.hujson: |
