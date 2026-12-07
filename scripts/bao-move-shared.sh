@@ -49,7 +49,10 @@ case "$MODE" in
 esac
 
 hash_of() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
-has_cap() { [[ " $1 " == *" $2 "* ]]; }
+# `bao token capabilities` answers with comma-separated words (or `root`), so
+# split on commas and whitespace before comparing; a substring test would miss
+# `create` in "create, delete, ...".
+has_cap() { printf '%s\n' "$1" | tr ',' '\n' | tr -d ' ' | grep -qx -- "$2"; }
 die() { echo "error: $*" >&2; exit 1; }
 
 # value_of <kv json> <field> — canonical JSON of what the row moves.
