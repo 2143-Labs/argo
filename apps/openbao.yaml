@@ -223,7 +223,7 @@ spec:
             name: openbao-snapshot
           image:
             repository: ghcr.io/openbao/openbao-snapshot-agent
-            tag: 0.4.4
+            tag: 0.4.5
           s3CredentialsSecret: openbao-spaces
           config:
             s3Host: nyc3.digitaloceanspaces.com

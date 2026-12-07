@@ -16,7 +16,7 @@ spec:
     # is no <repoURL>/index.yaml, so this source never resolved.
     repoURL: ghcr.io/actions/actions-runner-controller-charts
     chart: gha-runner-scale-set-controller
-    targetRevision: 0.14.1
+    targetRevision: 0.14.2
     helm:
       values: |
         replicaCount: 1

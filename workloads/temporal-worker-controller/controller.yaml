@@ -745,7 +745,7 @@ spec:
           capabilities:
             drop:
               - "ALL"
-        image: "registry.k8s.io/kubebuilder/kube-rbac-proxy:v0.14.1"
+        image: "registry.k8s.io/kubebuilder/kube-rbac-proxy:v0.14.4"
         imagePullPolicy: IfNotPresent
         args:
           - "--secure-listen-address=0.0.0.0:8443"
