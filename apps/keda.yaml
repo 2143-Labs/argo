@@ -13,6 +13,13 @@ spec:
     targetRevision: 2.21.1
     helm:
       releaseName: keda
+      values: |
+        # No TriggerAuthentication objects exist; the operator only needs Secrets
+        # in its own namespace.
+        permissions:
+          operator:
+            restrict:
+              secret: true
   destination:
     server: https://kubernetes.default.svc
     namespace: keda

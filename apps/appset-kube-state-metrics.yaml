@@ -32,6 +32,11 @@ spec:
         targetRevision: 9.1.1
         helm:
           releaseName: kube-state-metrics
+          values: |
+            # The Secret rule in the chart's RBAC is built from the collector list,
+            # and the kube_secret_* metrics are dropped in Alloy anyway.
+            collectorsExclude:
+              - secrets
       destination:
         server: '{{ .server }}'
         namespace: kube-state-metrics

@@ -14,6 +14,10 @@ spec:
     helm:
       releaseName: longhorn
       values: |
+        # No StorageClass carries secret parameters and backup credentials use the
+        # default Secret in longhorn-system, so CSI pods need none of them.
+        csi:
+          allowControllerSecretAccess: false
         # The pre-upgrade-checker is a helm pre-upgrade hook Job. Argo
         # applies hooks in a PreSync wave BEFORE the chart's ServiceAccount
         # exists, so the Job fails to create with "serviceaccount
