@@ -6,9 +6,11 @@
 #   nix develop -c ./scripts/bao-bootstrap.sh
 #
 # Needs kubectl (context $KUBE_CONTEXT, default closet-as-admin) with pods/exec
-# in namespace $OPENBAO_NAMESPACE (default openbao), and the root token, which
-# is read from the terminal with echo off, passed to the pod on stdin, and never
-# appears in argv or on disk.
+# in namespace $OPENBAO_NAMESPACE (default openbao), and an admin token
+# (root, or the openbao-admin token from `bao login -method=oidc` with
+# BAO_ADDR=https://openbao.ts.2143.me; paste `bao print token`). It is read from
+# the terminal with echo off, passed to the pod on stdin, and never appears in
+# argv or on disk.
 #
 # It writes policy eso-read only, and asserts (does not write) that role
 # auth/kubernetes/role/external-secrets references it. It does NOT manage the
@@ -24,8 +26,8 @@ KUBE_CONTEXT="${KUBE_CONTEXT:-closet-as-admin}"
 NS="${OPENBAO_NAMESPACE:-openbao}"
 PODS="openbao-0 openbao-1 openbao-2"
 
-{ exec 3</dev/tty; } 2>/dev/null || { echo "error: no terminal to read the root token from" >&2; exit 1; }
-read -rsp 'OpenBao root token: ' token <&3; printf '\n' >&2
+{ exec 3</dev/tty; } 2>/dev/null || { echo "error: no terminal to read the token from" >&2; exit 1; }
+read -rsp 'OpenBao admin token (root or OIDC openbao-admin): ' token <&3; printf '\n' >&2
 exec 3<&-
 [[ -n "$token" ]] || { echo "error: empty token" >&2; exit 1; }
 
