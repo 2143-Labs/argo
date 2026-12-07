@@ -201,7 +201,7 @@ class TestVideoCall(HttpCase):
         )
 
     def test_ice_servers_use_short_lived_turn_credentials(self):
-        urls = "turn:s1.edge.2143.me:3478?transport=udp,turn:s1.edge.2143.me:3478?transport=tcp"
+        urls = "turn:turn1.edge.2143.me:3478?transport=udp,turn:turn1.edge.2143.me:3478?transport=tcp,turn:turn2.edge.2143.me:3478?transport=udp,turn:turn2.edge.2143.me:3478?transport=tcp"
         env = {
             "TURN_AUTH_SECRET": "test-secret",
             "TURN_URLS": urls,
