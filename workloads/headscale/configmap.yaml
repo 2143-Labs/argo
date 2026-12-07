@@ -40,7 +40,6 @@ data:
             regionid: 902
             hostname: 31.132.60.154
             ipv4: 31.132.60.154
-            ipv6: none
             certname: "sha256-raw:b9ecd7adc4845bf4be1fc412d018a48c732fb26b526d4459c32ccb9403db3c28"
             stunport: 3479
             derpport: 8443
@@ -53,7 +52,6 @@ data:
             regionid: 903
             hostname: 2.25.220.79
             ipv4: 2.25.220.79
-            ipv6: none
             certname: "sha256-raw:b12879af6e00ee44fcf6d2d14a7d60faef2e9d39dece9f0b48b8d33f2b4941de"
             stunport: 3479
             derpport: 8443
