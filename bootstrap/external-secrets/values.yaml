@@ -2,3 +2,6 @@
 server: http://openbao-eso.openbao.svc:8210
 path: consumers
 auth: kubernetes
+
+# Domains whose secrets are read by more than one namespace; see values-prod.yaml.
+sharedDomains: [db-backup-home, db-backup-biz, mail, ntfy, registry, rots-preview, timestone]
