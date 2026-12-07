@@ -25,7 +25,11 @@ spec:
         - { name: namespace, value: timestone-roadmap }
         - { name: host, value: roadmap.b.hero.rehab }
         - { name: routeName, value: timestone-roadmap }
-        - { name: vikunja.shareKey, value: john2143-com/timestone-roadmap/vikunja-link-share }
+        # Shared timestone domain: the store logs in as ServiceAccount
+        # eso-shared-timestone in this namespace (scripts/bao-bootstrap.sh).
+        - { name: vikunja.shareKey, value: shared/timestone/vikunja-link-share }
+        - { name: vikunja.shareStore, value: openbao-shared-timestone }
+        - { name: vikunja.shareServiceAccount, value: eso-shared-timestone }
   destination:
     server: https://kubernetes.default.svc
     namespace: timestone-roadmap
