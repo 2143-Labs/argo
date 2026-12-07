@@ -17,14 +17,11 @@ spec:
         app: home-assistant
     spec:
       priorityClassName: home-assistant-critical
-      # Bluetooth needs the HCI management socket (AF_BLUETOOTH, BTPROTO_HCI),
-      # which is scoped to the network namespace. In a pod netns the socket
-      # fails with EAFNOSUPPORT and HA runs in degraded mode
-      # ("Bluetooth adapter requires additional permissions") no matter how
-      # many capabilities the container has. Host networking puts HA in the
-      # node's netns, where the mgmt socket works.
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
+      # Bluetooth comes from btproxy running on arch, office and closet, reached
+      # through the ESPHome integration over the network. The pod keeps its own
+      # network namespace: host networking was only ever needed for the local
+      # HCI management socket, and it exposed HA on the node's LAN address,
+      # bypassing the Service and the lan-only middleware.
       dnsConfig:
         options:
           - name: ndots
@@ -52,13 +49,6 @@ spec:
               mountPath: /config
             - name: ttyusb0
               mountPath: /dev/ttyUSB0
-            # Bluetooth needs the host's system bus, not a USB device: HA talks
-            # to BlueZ on the node over D-Bus (hardware.bluetooth in
-            # dotfiles/nixos/closet-hardware-configuration.nix). privileged
-            # already grants NET_ADMIN/NET_RAW; no hostNetwork required.
-            - name: dbus
-              mountPath: /run/dbus
-              readOnly: true
           resources:
             requests:
               cpu: 1
@@ -74,10 +64,6 @@ spec:
           hostPath:
             path: /dev/ttyUSB0
             type: CharDevice
-        - name: dbus
-          hostPath:
-            path: /run/dbus
-            type: Directory
 
       # Recorder configuration is set in /config/configuration.yaml on the PVC:
       #   recorder:
