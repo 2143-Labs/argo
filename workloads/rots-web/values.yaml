@@ -12,7 +12,7 @@ image:
 # key: OpenBao key (consumers mount) holding {username, token}; "" = public images, no pull
 # secret. registry: the only host the credential is sent to.
 imagePullSecret:
-  key: john2143-com/default/zot-cluster-pull
+  key: shared/registry/zot-cluster-pull
   registry: registry.ts.2143.me
   # ClusterSecretStore the key is read through. openbao-shared-registry is the
   # registry domain (shared/registry/); the namespace gets eso-shared-registry.
@@ -37,7 +37,7 @@ authserver:
   image: ""
   # OpenBao path rendered into Secret rots-authserver-secret (externalsecret.yaml):
   # john2143-com/rots-prod/rots-authserver-secret (prod) or
-  # john2143-com/rots-preview/rots-authserver-secret (every preview).
+  # shared/rots-preview/rots-authserver-secret (every preview).
   secretKey: ""
   # ClusterSecretStore the secretKey path is read through: openbao (this
   # namespace's own path) or openbao-shared-rots-preview (every preview).
