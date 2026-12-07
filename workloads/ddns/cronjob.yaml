@@ -1,10 +1,11 @@
 # Dynamic DNS for the public names that point at the home WAN IP. Replaces the
 # deSEC timers that ran on home-pi (dotfiles nixos/cluster/hosts/home-pi.nix).
-# Every RRset is read through the deSEC API (reads don't count against deSEC's
-# write limits) and written only when it differs. A throttled read (000/429/5xx)
-# skips that domain until the next run. Any other error exits 1 and posts to
-# ntfy. FORCE=1 rewrites every record with the current IP (same value, DNS
-# unchanged) and sends a confirmation push: it proves the token can write.
+# Drift is read from ns1.desec.io with busybox nslookup (a DNS query is not a
+# deSEC API request), and the deSEC API is touched only when a record differs:
+# one bulk PUT per domain. A name that gets no answer at all is skipped until
+# the next run. Any other error exits 1 and posts to ntfy. FORCE=1 rewrites
+# every record with the current IP (same value, DNS unchanged) and sends a
+# confirmation push: it proves the token can write.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -73,13 +74,29 @@ spec:
                     api="https://desec.io/api/v1/domains/$d/rrsets"
                     body=""; need=$FORCE
                     for s in "$@"; do
-                      code=$(curl -s -o /tmp/r -w '%{http_code}' -H "Authorization: Token $TOKEN" "$api/$s/A/") || code=000
-                      case "$code" in
-                        200) grep -qF "\"$IP\"" /tmp/r || need=1 ;;
-                        404) need=1 ;;
-                        000|429|5??) echo "SKIP $d: deSEC read returned HTTP $code; retrying next run"; return 0 ;;
-                        *) alert "$d/$s: deSEC read returned HTTP $code"; return 0 ;;
+                      # A DNS name that can only be answered by this subname:
+                      # the zone apex for "@", a fixed synthetic child for "*"
+                      # (busybox would have to be trusted with a literal "*"),
+                      # otherwise the subname itself.
+                      case "$s" in
+                        "@") n="$d" ;;
+                        "*") n="ddns-check-2143.$d" ;;
+                        *)   n="$s.$d" ;;
                       esac
+                      out=$(nslookup -type=A "$n" ns1.desec.io 2>&1)
+                      # Any dotted quad in the reply is either an answer or the
+                      # server itself, which busybox prints with its port
+                      # ("Address:\t45.54.76.1#53"); drop the ported ones.
+                      addrs=$(printf '%s\n' "$out" | grep -oE '([0-9]{1,3}\.){3}[0-9]{1,3}([#:][0-9]+)?' \
+                        | grep -vE '[#:][0-9]+$' | sort -u | tr '\n' ' ')
+                      if [ -z "$addrs" ]; then
+                        case "$out" in
+                          *"can't find"*) need=1 ;;
+                          *) echo "SKIP $d: no DNS answer for $n; retrying next run"; return 0 ;;
+                        esac
+                      else
+                        case " $addrs " in *" $IP "*) ;; *) need=1 ;; esac
+                      fi
                       sub=$s; [ "$s" = "@" ] && sub=""
                       body="$body${body:+,}{\"subname\":\"$sub\",\"type\":\"A\",\"ttl\":3600,\"records\":[\"$IP\"]}"
                     done
