@@ -14,6 +14,9 @@ image:
 imagePullSecret:
   key: john2143-com/default/zot-cluster-pull
   registry: registry.ts.2143.me
+  # ClusterSecretStore the key is read through. openbao-shared-registry is the
+  # registry domain (shared/registry/); the namespace gets eso-shared-registry.
+  store: openbao-shared-registry
 
 # OpenTelemetry export for the game servers and the authserver (server/src/telemetry.rs,
 # authserver/src/telemetry.rs). Emptying `endpoint` turns both SDKs off completely - that is
@@ -36,6 +39,9 @@ authserver:
   # john2143-com/rots-prod/rots-authserver-secret (prod) or
   # john2143-com/rots-preview/rots-authserver-secret (every preview).
   secretKey: ""
+  # ClusterSecretStore the secretKey path is read through: openbao (this
+  # namespace's own path) or openbao-shared-rots-preview (every preview).
+  secretStore: openbao
   # DISABLED_PROVIDERS: "" (prod) or "discord" (previews; Discord redirect URIs are exact).
   disabledProviders: ""
   # SESSION_EXECUTION_TIMEOUT_SECS: a login session's workflow ends after this long at
@@ -113,6 +119,9 @@ items:
   # ITEMS_COORDINATOR_TOKEN (shared with the authserver), ITEMS_ADMIN_TOKEN and
   # ITEMS_VERIFIER_TOKEN. "" until it is seeded; docs/adding-a-secret.md.
   secretKey: ""
+  # ClusterSecretStore the secretKey path is read through: openbao (this
+  # namespace's own path) or openbao-shared-rots-preview (every preview).
+  secretStore: openbao
   db:
     clusterName: items-db  # the CNPG Cluster; CNPG renders Secret <clusterName>-app (key `uri`)
 
