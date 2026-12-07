@@ -14,6 +14,10 @@ spec:
     helm:
       releaseName: grafana
       values: |
+        # Every dashboard ConfigMap and the one alert-contactpoint Secret live in
+        # this namespace, so a Role is enough; the chart then skips its ClusterRole.
+        rbac:
+          namespaced: true
         grafana.ini:
           server:
             root_url: https://grafana.ts.2143.me
