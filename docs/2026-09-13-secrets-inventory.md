@@ -3,6 +3,15 @@
 **Date:** 2026-09-13
 **Context:** the credential workstream of the 2026-09-13 remediation. `github.com/2143-Labs/argo` is a **public** repository, so every value ever committed to it must be treated as disclosed.
 
+> **Correction 2026-12-08:** this file records the migration as it stood on 2026-09-13.
+> Where it conflicts with the current system, `2026-12-08-eso-scoping-and-seal-custody.md`
+> is correct: ESO now authenticates per namespace (referent `eso-reader` ServiceAccount)
+> instead of one cluster-wide role; the secrets several namespaces share moved to
+> `shared/<domain>/*` and are read through `openbao-shared-<domain>`; grafana, loki,
+> kube-state-metrics, KEDA and Longhorn-CSI lost cluster-wide Secret access; the static
+> seal key left Kubernetes for the four nodes; and the three committed literals named
+> here have been rotated. Paths and reader notes below are historical.
+
 ## 1. Where we got to — migration complete
 
 **Status: complete (2026-09-15).** Every application Secret in §6 is served from

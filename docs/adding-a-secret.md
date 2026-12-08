@@ -19,6 +19,20 @@ consumers/data/john2143-com/<namespace>/<secret-name>
 For the home cluster the scope segment is `john2143-com`, so
 `default/frigate-creds` lives at `consumers/data/john2143-com/default/frigate-creds`.
 
+**The path is only readable by that namespace.** ESO logs in as ServiceAccount
+`eso-reader` *in the ExternalSecret's namespace*, and the policy allows
+`john2143-com/<that namespace>/*` plus `edge/turn/<that namespace>`. A namespace
+without `eso-reader` cannot read its own paths; see §3.
+
+A secret several namespaces legitimately share does **not** belong under a
+namespace. It belongs to a **domain** at `consumers/data/shared/<domain>/<name>`,
+read through `ClusterSecretStore/openbao-shared-<domain>` by any namespace that
+holds ServiceAccount `eso-shared-<domain>`. The domains are listed in
+`bootstrap/external-secrets/values-prod.yaml`, and
+`2026-12-08-eso-scoping-and-seal-custody.md` has the full model and the procedure
+for adding one.
+
+
 The mount's other scope is `hero-rehab`, consumed by an out-of-repo sync in the
 **timestone** cluster. That scope has a different shape — `hero-rehab/<name>`,
 with no namespace segment — because it mirrors that deployment's own identities
@@ -65,7 +79,12 @@ silently becomes a dead copy.
 
 ## 3. Declare the ExternalSecret
 
-Add one file per secret at `workloads/secrets/<ns>-<name>.yaml`:
+Add one file per secret at `workloads/secrets/<ns>-<name>.yaml`. Its namespace must
+already contain ServiceAccount `eso-reader` — add it to
+`workloads/secrets/eso-serviceaccounts.yaml`, or use the chart that owns the
+namespace (odoo and rots-web render their own). For a shared secret, use
+`name: openbao-shared-<domain>`, key `shared/<domain>/<name>`, and make sure the
+namespace holds `eso-shared-<domain>`.
 
 ```yaml
 apiVersion: external-secrets.io/v1
@@ -137,9 +156,10 @@ it for the SeaweedFS identities.
 - Always verify key parity before trusting a rendered Secret, and always put the
   Reloader annotation on the pod template.
 
-See `2026-09-13-secrets-inventory.md` §6 for the design record: the store and
-policy as built, what is deliberately *not* in OpenBao (CNPG credentials,
-cert-manager TLS, OpenBao's own bootstrap secrets), and the known gaps —
-including that `refreshInterval: 10m` means a changed value reaches the rendered
+See `2026-12-08-eso-scoping-and-seal-custody.md` for the current design record (identity
+model, domains, seal-key custody). `2026-09-13-secrets-inventory.md` §6 is the
+historical record of the migration: the store and policy as first built, what is
+deliberately *not* in OpenBao (CNPG credentials, cert-manager TLS, OpenBao's own
+bootstrap secrets), and the known gaps — including that `refreshInterval: 10m` means a changed value reaches the rendered
 Secret within about ten minutes and the workload on the next Pod restart, and
 that every rotation currently rolls a workload twice.
