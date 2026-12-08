@@ -98,6 +98,9 @@ spec:
         - { name: gameserver.lbIP, value: 192.168.6.32 }
         - { name: gameserver.lbIPv6, value: 'fd00:6::32' }
         - { name: gameserver.bindIP, value: '::' }
+        # Offer clients the IPv6 path as `udp6` in /play (docs/network-edge.md, rots prod
+        # IPv6 row). Removing this line is the rollback; clients then dial IPv4 only.
+        - { name: gameserver.udpHost6, value: rots6.john2143.com }
         - { name: gameserver.shareKey, value: rots-prod }
         - { name: gameserver.priorityClass.create, value: 'true' }
         # Keep each finished tutorial's replay: ROTS_REPLAY_UPLOAD on the game pod,

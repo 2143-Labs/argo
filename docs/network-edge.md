@@ -14,21 +14,27 @@ procedure; the inventory owns the numbers.
 
 ```
 internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
-  └─ per-port forward → 192.168.0.2 (MikroTik RB5009, interface 2GWAN)
+  └─ DMZ host → 192.168.0.2 (MikroTik RB5009, interface 2GWAN)
        └─ dst-nat (comment "<service> (<proto>/<port>) -> .6.X") → 192.168.6.X
             └─ BGP /32 from MetalLB (one active next-hop) → node → kube-proxy → pod
 ```
 
-- **The Verizon router is not a DMZ.** It forwards only the ports listed below.
-  On 2026-10-16 external probes to unlisted ports (TCP/UDP 40404) never reached the
-  MikroTik.
-- **Every public port needs both layers:** a Verizon forward to `192.168.0.2` and
-  a MikroTik dst-nat to the service's `.6.x` address. A port with only one of
-  them is closed.
+- **The Verizon router sends everything to the MikroTik.** Since 2026-12-08 the
+  CR1000B DMZ IPv4 Host is `192.168.0.2` and its DMZ IPv6 Host is `Mikrotik_Router`
+  (MAC `04:f4:1c:e3:71:27`). All unsolicited inbound IPv4 and IPv6 reaches the
+  MikroTik, so the MikroTik firewall is the only gate. That day 30 UDP probes from
+  outside to the unlisted port 40404 hit its `defconf: drop all not coming from LAN`
+  input rule. Before the DMZ, unlisted ports never reached the MikroTik.
+- **A public port needs only its MikroTik dst-nat** to the service's `.6.x` address.
+  The per-port Verizon forwards to `192.168.0.2` below predate the DMZ and are now
+  redundant. They are kept so that turning the DMZ off does not close those ports.
 - `home-pi` (`192.168.0.154`) sits on the Verizon LAN beside the MikroTik, so its
   forward bypasses the MikroTik.
-- There is no inbound IPv6 path. LAN devices reach the internet over IPv6 only
-  through NAT66 on the MikroTik.
+- Inbound IPv6 reaches the WAN address `2600:4040:25fc:8d00:6f4:1cff:fee3:7127`
+  (EUI-64 of the MikroTik MAC; the prefix is Verizon's and can change, which is
+  why the DDNS CronJob keeps the AAAA). It is dst-nat'd (NAT66) by
+  `/ipv6 firewall nat` rules. Only the `rots prod (IPv6)` row below uses this. LAN
+  devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
 - LAN clients resolve public names straight to the gateway (see
   [lan-dns.md](lan-dns.md)); hairpinning through Verizon is only the fallback.
 
@@ -50,6 +56,7 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
 | (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
 | rots prod | 36000-37999 | `rots prod gameservers (udp/36000-37999) -> .6.32` (MikroTik 2026-11-10, Verizon `36000-37999 -> 192.168.0.2` added 2026-11-11) | `.6.32` | `rots-prod/rots-gs-<i>-udp`, 1000 slots in use (`36000 + i`) |
+| — (DMZ IPv6 Host; one redundant `36000` IPv6 pinhole) | 36000-37999 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `rots prod gameservers v6 (udp/36000-37999) -> fd00:6::32`: `/ipv6 firewall nat` dst-nat plus a `/ipv6 firewall filter` forward accept (`connection-nat-state=dstnat`) placed above `defconf: drop everything else not coming from LAN` (both added 2026-12-08) | `fd00:6::32` | rots prod (IPv6): the same `rots-gs-<i>-udp` Services, dual-stack. `rots6.john2143.com` AAAA is kept current by the DDNS CronJob, and the authserver offers it to clients as `udp6` |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
 | attic local | 8280 | none (goes to home-pi) | `192.168.0.154` | Attic cache used by the Hetzner nodes |
@@ -101,7 +108,8 @@ case: rule kept, Deployment `0/0`, Verizon forward gone.
    ```
    mikrotik-connect r '/ip firewall nat add chain=dstnat action=dst-nat in-interface-list=WAN protocol=<udp|tcp> dst-port=<port> to-addresses=192.168.6.X to-ports=<port> comment="<service> (<proto>/<port>) -> .6.X"'
    ```
-4. Verizon admin UI: forward the port to `192.168.0.2`, same port.
+4. Verizon admin UI: nothing to do while the DMZ is on (above). To keep the port
+   open even with the DMZ off, also forward it to `192.168.0.2`, same port.
 5. Prove it from outside (next section), then add a row to the table above.
 
 Removing a port is the reverse: Verizon entry, MikroTik rule (select it by its
