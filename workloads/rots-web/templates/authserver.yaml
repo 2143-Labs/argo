@@ -119,6 +119,11 @@ spec:
               value: {{ .Values.host | quote }}
             - name: GAME_UDP_PORT_BASE
               value: {{ .Values.gameserver.udpPortBase | quote }}
+            {{- if .Values.gameserver.udpHost6 }}
+            # Optional IPv6 path offered to native clients; they fall back to GAME_UDP_HOST.
+            - name: GAME_UDP6_HOST
+              value: {{ .Values.gameserver.udpHost6 | quote }}
+            {{- end }}
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:

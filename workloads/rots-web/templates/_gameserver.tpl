@@ -25,7 +25,7 @@
       drop: ["ALL"]
   env:
     - name: ROTS_BIND_IP
-      value: "0.0.0.0"
+      value: {{ $gs.bindIP | default "0.0.0.0" | quote }}
     - name: ROTS_PORT
       value: "25565"
     - name: ROTS_AUTH_URL
