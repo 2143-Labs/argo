@@ -43,9 +43,16 @@ spec:
             - --port
             - "11753"
             - --password
-            - "2143"
+            - "$(OPENRCT2_PASSWORD)"
             - --user-data-path
             - /home/openrct2/.config/OpenRCT2
+          env:
+            # From OpenBao via workloads/secrets/default-openrct2-password.yaml.
+            - name: OPENRCT2_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: openrct2-password
+                  key: password
           ports:
             - containerPort: 11753
               protocol: TCP
