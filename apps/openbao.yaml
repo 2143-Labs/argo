@@ -95,14 +95,15 @@ spec:
 
                 # Key files come from dotfiles nixos/modules/home-openbao-seal.nix,
                 # decrypted on the four key-holding hosts and mounted below as the
-                # hostPath /openbao/seal. Secret openbao-seal is retired: seal-v1
-                # was its only content. Rotation: add the next file as current_key
-                # and demote this one to previous_key; OpenBao rewraps on unseal.
+                # hostPath /openbao/seal. Secret openbao-seal is retired, and so is
+                # seal-v1: the rollout that introduced this stanza carried v1 as
+                # previous_key, so every server rewrapped its entry keys under v2 on
+                # unseal and v2 alone now opens the cluster. Rotation repeats that
+                # pattern: add the next file as current_key with this one as
+                # previous_key, prove the new key, then drop the old one.
                 seal "static" {
-                  current_key_id  = "seal-v2"
-                  current_key     = "file:///openbao/seal/seal-v2"
-                  previous_key_id = "seal-v1"
-                  previous_key    = "file:///openbao/seal/seal-v1"
+                  current_key_id = "seal-v2"
+                  current_key    = "file:///openbao/seal/seal-v2"
                 }
 
                 service_registration "kubernetes" {}
