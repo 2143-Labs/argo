@@ -15,8 +15,10 @@
 #
 # Anubis is off so looking at a PR costs no proof-of-work; the route then points
 # straight at the page Service. The vikunja share key is the production
-# read-only link share (the ExternalSecret is namespace-local; the store is a
-# ClusterSecretStore with one service account, so it works in any namespace).
+# read-only link share, read through ClusterSecretStore openbao-shared-timestone:
+# that store logs in as ServiceAccount eso-shared-timestone in the ExternalSecret's
+# own namespace, so the chart renders one per preview namespace and holding it is
+# what grants the timestone domain (scripts/bao-bootstrap.sh).
 # Pattern copied from status-design-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -54,7 +56,9 @@ spec:
             - { name: host, value: 'roadmap-{{.number}}.john2143.com' }
             - { name: routeName, value: 'timestone-pr-{{.number}}' }
             - { name: listener, value: john2143-wildcard-https }
-            - { name: vikunja.shareKey, value: john2143-com/timestone-roadmap/vikunja-link-share }
+            - { name: vikunja.shareKey, value: shared/timestone/vikunja-link-share }
+            - { name: vikunja.shareStore, value: openbao-shared-timestone }
+            - { name: vikunja.shareServiceAccount, value: eso-shared-timestone }
             - { name: anubis.enabled, value: 'false' }
       destination:
         server: https://kubernetes.default.svc
