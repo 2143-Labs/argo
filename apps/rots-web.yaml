@@ -97,6 +97,7 @@ spec:
         - { name: gameserver.udpPortBase, value: '36000' }
         - { name: gameserver.lbIP, value: 192.168.6.32 }
         - { name: gameserver.lbIPv6, value: 'fd00:6::32' }
+        - { name: gameserver.bindIP, value: '::' }
         - { name: gameserver.shareKey, value: rots-prod }
         - { name: gameserver.priorityClass.create, value: 'true' }
         # Keep each finished tutorial's replay: ROTS_REPLAY_UPLOAD on the game pod,

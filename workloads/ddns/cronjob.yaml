@@ -6,6 +6,7 @@
 # the next run. Any other error exits 1 and posts to ntfy. FORCE=1 rewrites
 # every record with the current IP (same value, DNS unchanged) and sends a
 # confirmation push: it proves the token can write.
+# It also keeps the AAAA record rots6.john2143.com on the home IPv6 address (sync6).
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -112,6 +113,38 @@ spec:
                   sync 2143.me m
                   sync dsstar.us @
                   sync balabusta.homes @ '*'
+                  IP6=$(curl -6sf --connect-timeout 10 https://ifconfig.me 2>/dev/null \
+                    || curl -6sf --connect-timeout 10 https://icanhazip.com 2>/dev/null)
+                  IP6=$(printf '%s' "$IP6" | tr -d '[:space:]' | tr 'A-F' 'a-f')
+                  case "$IP6" in
+                    *:*) case "$IP6" in *[!0-9a-f:]*) IP6="" ;; esac ;;
+                    *) IP6="" ;;
+                  esac
+                  # sync6 <domain> <subname>: one AAAA rrset, same drift rules as sync.
+                  sync6() {
+                    d=$1; s=$2; n="$s.$d"
+                    api="https://desec.io/api/v1/domains/$d/rrsets"
+                    out=$(nslookup -type=AAAA "$n" ns1.desec.io 2>&1)
+                    ans=$(printf '%s\n' "$out" | grep -E '^Address:' | grep -vE '#[0-9]+$')
+                    if [ "$FORCE" = 0 ] && printf '%s\n' "$ans" | grep -qxE "Address:[[:space:]]+$IP6"; then
+                      echo "OK $n: already $IP6"; return 0
+                    fi
+                    if [ "$FORCE" = 0 ] && [ -z "$ans" ]; then
+                      case "$out" in
+                        *"an't find"*) ;;
+                        *) echo "SKIP $n: no DNS answer; retrying next run"; return 0 ;;
+                      esac
+                    fi
+                    code=$(curl -s -o /tmp/w -w '%{http_code}' -X PUT -H "Authorization: Token $TOKEN" \
+                      -H "Content-Type: application/json" "$api/" \
+                      -d "[{\"subname\":\"$s\",\"type\":\"AAAA\",\"ttl\":3600,\"records\":[\"$IP6\"]}]") || code=000
+                    case "$code" in
+                      2??) echo "UPDATED $n AAAA -> $IP6" ;;
+                      *) alert "$n: deSEC AAAA write returned HTTP $code: $(head -c 300 /tmp/w)" ;;
+                    esac
+                  }
+                  if [ -n "$IP6" ]; then sync6 john2143.com rots6
+                  else alert "could not determine the public IPv6 address"; fi
                   if [ "$FORCE" = 1 ] && [ "$fail" = 0 ]; then
                     curl -fsS -m 20 -H "Title: desec-ddns verify OK" -H "Priority: low" \
                       -d "forced run rewrote every record to $IP" "$NTFY" >/dev/null || { echo "ntfy post failed" >&2; fail=1; }
