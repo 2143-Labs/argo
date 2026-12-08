@@ -157,7 +157,10 @@ spec:
 
 The key must exist in OpenBao at `consumers/data/john2143-com/<namespace>/<name>-db-password`.
 Seed it per [Adding a Secret](adding-a-secret.md) — the value is the password only, in
-JSON.
+JSON. The namespace must also contain ServiceAccount `eso-reader` (add it to
+`workloads/secrets/eso-serviceaccounts.yaml`); this store authenticates as that
+ServiceAccount *in the ExternalSecret's namespace*, so without it the
+ExternalSecret fails on a missing ServiceAccount rather than a permission denial.
 
 ## 5. The Argo Application
 
@@ -257,7 +260,12 @@ switchover when the primary changes. Two consequences:
 - **Offsite backups are opt-in per cluster** — see `docs/db-backups.md`. A new cluster has
   none until you add three things: the `plugins` block on the Cluster, its
   `offsite-backup.yaml` (ObjectStore + ScheduledBackup), and, for a namespace that has none
-  yet, a `workloads/secrets/<ns>-db-backup-s3.yaml` ExternalSecret. Without them the only
+  yet, the backup credential: an `ExternalSecret` on `openbao-shared-db-backup-home` (or
+  `-biz` for business data) with key `shared/db-backup-home/s3`, plus ServiceAccount
+  `eso-shared-db-backup-home` in that namespace. Copy an existing
+  `workloads/secrets/<ns>-db-backup-s3.yaml` (they already point at the shared key; set
+  its `metadata.namespace` and pick the domain store that matches) and add
+  the ServiceAccount to `workloads/secrets/eso-serviceaccounts.yaml`. Without them the only
   copy is one node-pinned Longhorn volume plus `Retain`.
 - **Adding the plugin rolls the cluster, and the new pods must fit where they are.**
   `strict-local` pins every instance to the node holding its volume, so a recreated pod

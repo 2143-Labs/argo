@@ -94,7 +94,7 @@ echo '{"role_type":"jwt","bound_audiences":["https://openbao.ts.2143.me"],"user_
 
 ## 4. The pull credential
 
-`consumers/shared/registry/zot-cluster-pull` holds `{username, token}` of
+`consumers/data/shared/registry/zot-cluster-pull` holds `{username, token}` of
 zot's read-only user `cluster-pull`. Every game reuses it; it can read every
 repository and push to none.
 
@@ -114,10 +114,16 @@ end
 - Copy `workloads/rots-web/templates/registry-pull.yaml` and the
   `imagePullSecret` block of `workloads/rots-web/values.yaml`
   (`key: shared/registry/zot-cluster-pull`,
-  `registry: registry.ts.2143.me`). The ExternalSecret renders a
-  `kubernetes.io/dockerconfigjson` Secret `registry-pull` whose `auths` names
-  only that registry, so images elsewhere (public ghcr.io, docker.io) keep
-  pulling anonymously.
+  `store: openbao-shared-registry`, `registry: registry.ts.2143.me`). The
+  ExternalSecret renders a `kubernetes.io/dockerconfigjson` Secret
+  `registry-pull` whose `auths` names only that registry, so images elsewhere
+  (public ghcr.io, docker.io) keep pulling anonymously.
+- That store only authenticates as ServiceAccount `eso-shared-registry` in the
+  consumer's own namespace, so copy
+  `workloads/rots-web/templates/eso-serviceaccounts.yaml` as well (it renders
+  `eso-reader` and the ServiceAccount named for `imagePullSecret.store`). Without
+  it the ExternalSecret fails on the missing ServiceAccount, not on a permission
+  denial.
 - Put `imagePullSecrets: [{name: registry-pull}]` on **every** pod spec that
   runs one of the game's images, including PodTemplates that a runtime
   provisioner clones (ROTS: `workloads/rots-web/templates/podtemplate.yaml`).
