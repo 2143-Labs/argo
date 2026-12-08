@@ -109,6 +109,16 @@ spec:
           protocol: TCP
         - port: 4317
           protocol: TCP
+    # pite's wg-home Mimir proxy (dotfiles nixos/pite-canary.nix) forwards the
+    # platform cluster's Alloy push to mimir-lb. socat connects from pite's LAN
+    # address, 192.168.5.9, so the SNAT allowance above does not apply; when
+    # the VIP lands on the node that also runs the endpoint, the source can
+    # stay 192.168.5.9 there too. 8080 is mimir's container port.
+    - from:
+        - ipBlock: {cidr: 192.168.5.9/32}
+      ports:
+        - port: 8080
+          protocol: TCP
     # The status gallery's `live` sidecar (status-design) reads Mimir every 30 s
     # to build /estate-live.json. Its pod-to-VIP traffic is not always NATed
     # (observed 2026-10-31 on arch: ~50 % refused via the VIP, 100 % refused
