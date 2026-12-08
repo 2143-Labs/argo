@@ -195,7 +195,7 @@ data:
     derp:
       server:
         # The home relay is retired: the tailnet relays through the edge slots
-        # (regions 901/902) and derp-r (900). This also stops the STUN listener on
+        # (regions 901/902/903). This also stops the STUN listener on
         # 3479 and releases the headscale-stun VIP (192.168.6.18).
         enabled: false
       urls: []
