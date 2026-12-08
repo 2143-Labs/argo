@@ -7,19 +7,8 @@ metadata:
 data:
   derp.yaml: |
     regions:
-      900:
-        regionid: 900
-        regioncode: derp-r
-        regionname: "Remote DERP (NYC)"
-        nodes:
-          - name: derp-r
-            regionid: 900
-            hostname: derp-r.2143.me
-            stunport: 3478
-            derpport: 443
       # Self-hosted relays: 901 (edge-s1, Newark), 902 (plat-nyc) and
-      # 903 (plat-bos). Region 900 (derp-r, DOKS) is the other relay the
-      # tailnet may use; it is not managed by edge-tofu.
+      # 903 (plat-bos). This is the whole relay fleet.
       901:
         regionid: 901
         regioncode: edge-s1
