@@ -1,11 +1,11 @@
-# Asset-heavy hosts (seafile.john2143.com, files.aross.studio, penpot.john2143.com). A folder view is
-# ~280 thumbnail GETs in a second, which crowdsecurity/http-logs does not count as
-# static, so http-crawl-non_statics and http-probing treat a normal album load as
-# crawling. This parser forces static_ressource=true, which switches off exactly
-# those two scenarios, and adds john2143/upload-http-flood as the rate backstop.
-# Exploit-signature scenarios still apply. Bots on files.aross.studio are Anubis's
-# job, and that route has no bouncer, so no decision blocks it at all. The mounted
-# file name must sort after http-logs.yaml: s02 parsers run in file-name order.
+# Asset-heavy hosts (seafile.john2143.com, files.aross.studio, penpot.john2143.com).
+# This parser tags them with upload_host for john2143/upload-http-flood, the rate
+# backstop. A folder view is ~280 thumbnail GETs in a second, hence the high
+# capacity. No crawl or probing heuristic exists any more (DISABLE_SCENARIOS in
+# agent-daemonset.yaml). Exploit-signature scenarios still apply. Bots on
+# files.aross.studio are Anubis's job, and that route has no bouncer, so no
+# decision blocks it at all. The mounted file name must sort after
+# http-logs.yaml: s02 parsers run in file-name order.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -14,11 +14,9 @@ metadata:
 data:
   upload-hosts.yaml: |
     name: john2143/upload-hosts
-    description: "Asset-heavy hosts (Seafile, Penpot): no request counts as crawling or probing; john2143/upload-http-flood is their rate scenario"
+    description: "Asset-heavy hosts (Seafile, Penpot): tagged for john2143/upload-http-flood"
     filter: "evt.Meta.service == 'http' && evt.Meta.log_type in ['http_access-log', 'http_error-log'] && evt.Meta.target_fqdn matches '^seafile[.]john2143[.]com$|^files[.]aross[.]studio$|^penpot[.]john2143[.]com$'"
     statics:
-      - parsed: static_ressource
-        value: "true"
       - parsed: upload_host
         value: "true"
   upload-http-flood.yaml: |

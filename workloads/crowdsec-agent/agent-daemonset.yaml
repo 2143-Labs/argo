@@ -41,6 +41,16 @@ spec:
           value: http://crowdsec-service.crowdsec:8080
         - name: COLLECTIONS
           value: "crowdsecurity/traefik"
+        # No scenario may ban on a response code or on request volume alone: an app's
+        # 401/403/404 is a valid answer to a valid user, and a fast page load is not an
+        # attack. http-generic-bf ships LePresidente/http-generic-401-bf and -403-bf (6 POSTs
+        # answered 401/403); http-probing bans 11 distinct paths answered 400/403/404;
+        # http-crawl-non_statics bans 40 distinct non-static GETs. Measured 2026-12-07:
+        # 115 bans in 5 days, 110 duplicating a signature ban, the other 5 bots. Path and
+        # payload signatures still ban scanners; game/upload floods remain as backstops.
+        # docs/public-edge.md; scripts/validations/agent-no-response-bans.sh keeps them out.
+        - name: DISABLE_SCENARIOS
+          value: "crowdsecurity/http-generic-bf crowdsecurity/http-probing crowdsecurity/http-crawl-non_statics"
         ports:
         - containerPort: 6060
           name: metrics
@@ -110,14 +120,6 @@ spec:
           name: crowdsec-agent-upload-hosts
           subPath: upload-http-flood.yaml
           readOnly: true
-        - mountPath: /etc/crowdsec/parsers/s02-enrich/john2143-booking-hosts.yaml
-          name: crowdsec-agent-booking-hosts
-          subPath: booking-hosts.yaml
-          readOnly: true
-        - mountPath: /etc/crowdsec/parsers/s02-enrich/john2143-bouncer-denials.yaml
-          name: crowdsec-agent-bouncer-denials
-          subPath: bouncer-denials.yaml
-          readOnly: true
         - mountPath: /var/log
           name: varlog
           readOnly: true
@@ -183,14 +185,6 @@ spec:
           defaultMode: 420
           name: crowdsec-agent-upload-hosts
         name: crowdsec-agent-upload-hosts
-      - configMap:
-          defaultMode: 420
-          name: crowdsec-agent-booking-hosts
-        name: crowdsec-agent-booking-hosts
-      - configMap:
-          defaultMode: 420
-          name: crowdsec-agent-bouncer-denials
-        name: crowdsec-agent-bouncer-denials
       - emptyDir: {}
         name: crowdsec-config
       - hostPath:

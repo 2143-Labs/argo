@@ -2,8 +2,8 @@
 # Public game edge (docs/public-edge.md): the gates, Anubis and the route names
 # come from helm_modules/game-edge. The `game-` name prefix is what the CrowdSec
 # agent keys on (workloads/crowdsec-agent/agent-game-hosts.yaml): a rule whose
-# router is `httproute-default-game-...` never counts as crawling or probing —
-# only exploit signatures and the flood ban apply. Bots are Anubis's job: the /
+# router is `httproute-default-game-...` is tagged for the game flood scenario.
+# Bots are Anubis's job: the /
 # rule's backend is Service anubis (anubis.yaml).
 # Lives in `default` because Traefik ExtensionRef middlewares are namespace-local
 # and the dsstar-us-wildcard-https listener only admits routes from `default`.

@@ -27,9 +27,7 @@
 # other hosts (scripts/validations/booking-never-ban.sh enforces it). That is
 # why the booking host gets its own HTTPRoute: Gateway API filters cannot vary
 # by hostname within one rule.
-# The Odoo hosts are also in the CrowdSec agent's heuristic exemption
-# (workloads/crowdsec-agent/agent-booking-hosts.yaml): normal use looks like
-# crawling (/web/image thumbnails, /web/dataset calls) and must not ban.
+# No CrowdSec scenario bans on request volume or response code (docs/public-edge.md).
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
