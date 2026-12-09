@@ -42,7 +42,7 @@ spec:
         - name: livekit-server
           securityContext:
             {}
-          image: "livekit/livekit-server:v1.13.6"
+          image: "livekit/livekit-server:v1.13.11"
           imagePullPolicy: IfNotPresent
           args: ["--disable-strict-config"]
           env:
