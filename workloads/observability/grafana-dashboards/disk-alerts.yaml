@@ -1,0 +1,391 @@
+# Disk health and capacity. Dashboard: uid disks. Filesystem rules cover ext4,
+# XFS, ZFS datasets, vfat and cifs (cifs repeats the server's own usage by
+# design); SMART rules keep physical disks of 60 GB or more, which drops big's
+# LXD pseudo-devices. fuseblk is excluded (a disk image with no SMART).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: disks-alerts
+  namespace: observability
+  labels:
+    grafana_alert: "1"
+data:
+  disk-alerts.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: disks
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: disk-filesystem-warning
+            title: Filesystem filling up
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|zfs|vfat|cifs",mountpoint!="/nix/store"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|zfs|vfat|cifs",mountpoint!="/nix/store"}) * 100
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 85
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: Filesystem filling up
+              description: >-
+                A filesystem is above 85% used. Run `df -h` on the host in the alert
+                and find what grew (`du -xh --max-depth=1 /`). Filesystems covered:
+                ext4, XFS, ZFS datasets, vfat and cifs shares; /nix/store is a bind
+                mount of / and is excluded.
+
+          - uid: disk-filesystem-critical
+            title: Filesystem nearly full
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: (1 - node_filesystem_avail_bytes{fstype=~"ext4|xfs|zfs|vfat|cifs",mountpoint!="/nix/store"} / node_filesystem_size_bytes{fstype=~"ext4|xfs|zfs|vfat|cifs",mountpoint!="/nix/store"}) * 100
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 92
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: Filesystem nearly full
+              description: >-
+                A filesystem is above 92% used and will start failing writes. Free
+                space now: `df -h`, then `du -xh --max-depth=1 /`. Do not wait for
+                the disk to fill.
+
+          - uid: disk-smart-failing
+            title: SMART reports a failing drive
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: smartctl_device_smart_status and on(instance, device) (smartctl_device_capacity_bytes > 60e9)
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 1
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: SMART reports a failing drive
+              description: >-
+                SMART reports a failing drive: smartctl_device_smart_status is below
+                1. Run `smartctl -a <device>` on the host named in the alert; copy
+                data off the drive before it drops.
+
+          - uid: disk-media-errors
+            title: SMART media errors increased
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: delta(smartctl_device_media_errors[1h]) and on(instance, device) (smartctl_device_capacity_bytes > 60e9)
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 0s
+            labels:
+              severity: warning
+            annotations:
+              summary: SMART media errors increased
+              description: >-
+                A drive recorded new SMART media errors in the last hour (delta over
+                1h above zero). Run `smartctl -a <device>` and read the error log;
+                repeated increases mean failing media.
+
+          - uid: disk-wear
+            title: NVMe wear over 90%
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: smartctl_device_percentage_used and on(instance, device) (smartctl_device_capacity_bytes > 60e9)
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 90
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 1h
+            labels:
+              severity: warning
+            annotations:
+              summary: NVMe wear over 90%
+              description: >-
+                An NVMe drive reports more than 90% of its rated write endurance
+                used. Plan a replacement and check `smartctl -a <device>` for the
+                remaining endurance.
+
+          - uid: disk-zfs-errors
+            title: ZFS pool reports errors
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: zfs_pool_data_errors > 0 or zfs_pool_device_errors > 0
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 0s
+            labels:
+              severity: critical
+            annotations:
+              summary: ZFS pool reports errors
+              description: >-
+                A ZFS pool reports data or device errors. Run `zpool status tank` on
+                nas; clear errors only after identifying the failing device or vdev.
+
+          - uid: disk-readonly
+            title: Filesystem went read-only
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: node_filesystem_readonly{fstype=~"ext4|xfs|zfs",mountpoint!="/nix/store"}
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Filesystem went read-only
+              description: >-
+                A filesystem is mounted read-only, usually after the kernel caught
+                an I/O error. Check `dmesg | grep -i 'remount-ro'` (also try the
+                spelled-out "remount-ro" message) on the host; writes since the
+                remount may be lost.

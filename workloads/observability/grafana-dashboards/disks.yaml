@@ -1,0 +1,1343 @@
+# Every filesystem on every host, ZFS datasets, SMART health, disk I/O and
+# Longhorn disks. SMART covers arch, nas, office, closet, big, github and secu;
+# mirror, vpin and pite expose no devices, and the DO droplets have no SMART.
+# Provisioned by the Grafana sidecar's dashboard folder
+# (label grafana_dashboard: "1").
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: disks-dashboard
+  namespace: observability
+  labels:
+    grafana_dashboard: "1"
+data:
+  disks.json: |
+    {
+        "annotations": {
+            "list": []
+        },
+        "editable": true,
+        "fiscalYearStartMonth": 0,
+        "graphTooltip": 1,
+        "id": null,
+        "links": [],
+        "liveNow": false,
+        "panels": [
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 1,
+                "title": "Hosts reporting",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 4,
+                    "x": 0,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "count(count by (instance)(node_filesystem_size_bytes{instance=~\"${instance:regex}\"}))",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "node_exporter instances exporting filesystems. A drop means a host stopped exporting.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "red",
+                                    "value": null
+                                },
+                                {
+                                    "color": "green",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 2,
+                "title": "Most-used filesystem %",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 5,
+                    "x": 4,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "max((1 - node_filesystem_avail_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"}) * 100)",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "The fullest mountpoint across all hosts, now.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 85
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 92
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 3,
+                "title": "SMART drives reporting",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 5,
+                    "x": 9,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "count(count by (instance, device)(smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9))",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Physical disks of 60 GB or more with a SMART exporter.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "red",
+                                    "value": null
+                                },
+                                {
+                                    "color": "green",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 4,
+                "title": "Failing drives",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 5,
+                    "x": 14,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "count((smartctl_device_smart_status{instance=~\"${instance:regex}\"} < 1) and on(instance, device) (smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9)) or vector(0)",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Drives whose SMART overall-health self-assessment reports a failure.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 5,
+                "title": "Drives with media errors",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 5,
+                    "x": 19,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "count((smartctl_device_media_errors{instance=~\"${instance:regex}\"} > 0) and on(instance, device) (smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9)) or vector(0)",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Drives whose SMART media-error count is above zero.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 6,
+                "title": "Filesystem usage (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 5
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "(1 - node_filesystem_avail_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"}) * 100",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "Only real filesystems; /nix/store is a bind mount of / and is hidden.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "align": "auto",
+                            "cellOptions": {
+                                "type": "color-background",
+                                "mode": "basic"
+                            }
+                        },
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 85
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 92
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 7,
+                "title": "Filesystem used %",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 5
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "(1 - node_filesystem_avail_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"} / node_filesystem_size_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"}) * 100",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{mountpoint}}"
+                    }
+                ],
+                "description": "Only real filesystems; /nix/store is hidden. CIFS rows repeat the server's own usage.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        },
+                        "max": 100
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 8,
+                "title": "Filesystem capacity (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 13
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "node_filesystem_size_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"}",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "Size of every real filesystem.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "bytes",
+                        "custom": {
+                            "align": "auto"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 9,
+                "title": "Filesystem free (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 13
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "node_filesystem_avail_bytes{fstype=~\"ext4|xfs|zfs|vfat|cifs|fuseblk\",mountpoint!=\"/nix/store\",instance=~\"${instance:regex}\"}",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "Space available to unprivileged users (ext4 reserves 5% for root).",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "bytes",
+                        "custom": {
+                            "align": "auto"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 10,
+                "title": "ZFS dataset used %",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 21
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "(1 - node_filesystem_avail_bytes{fstype=\"zfs\",mountpoint=~\"/tank.*\",instance=~\"${instance:regex}\"} / node_filesystem_size_bytes{fstype=\"zfs\",mountpoint=~\"/tank.*\",instance=~\"${instance:regex}\"}) * 100",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{mountpoint}}"
+                    }
+                ],
+                "description": "nas /tank datasets.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 11,
+                "title": "ZFS pool fragmentation",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 4,
+                    "x": 12,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "zfs_pool_fragmentation_ratio{zpool=\"tank\"} * 100",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Pool-wide fragmentation on tank.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "yellow",
+                                    "value": 50
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 75
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 12,
+                "title": "ZFS data errors",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 4,
+                    "x": 16,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "zfs_pool_data_errors{zpool=\"tank\"}",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Checksum errors seen by any pool.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 13,
+                "title": "ZFS device errors",
+                "type": "stat",
+                "gridPos": {
+                    "h": 5,
+                    "w": 4,
+                    "x": 20,
+                    "y": 0
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "zfs_pool_device_errors{zpool=\"tank\"} or vector(0)",
+                        "refId": "A",
+                        "range": true
+                    }
+                ],
+                "description": "Write/read errors reported per device; 0 when the exporter reports none or emits no per-device series.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "thresholds": {
+                            "mode": "absolute",
+                            "steps": [
+                                {
+                                    "color": "green",
+                                    "value": null
+                                },
+                                {
+                                    "color": "red",
+                                    "value": 1
+                                }
+                            ]
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "reduceOptions": {
+                        "calcs": [
+                            "lastNotNull"
+                        ],
+                        "fields": "",
+                        "values": false
+                    },
+                    "textMode": "auto",
+                    "colorMode": "value",
+                    "graphMode": "area"
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 14,
+                "title": "Drive temperature \u00b0C",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 29
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "smartctl_device_temperature{temperature_type=\"current\",instance=~\"${instance:regex}\"} and on(instance, device) (smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9)",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{device}}"
+                    }
+                ],
+                "description": "Physical disks of 60 GB or more; only the current reading, not the NVMe limit columns.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "celsius",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 15,
+                "title": "NVMe wear (% used)",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 29
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "smartctl_device_percentage_used{instance=~\"${instance:regex}\"} and on(instance, device) (smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9)",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{device}}"
+                    }
+                ],
+                "description": "Percentage of the drive's rated write endurance consumed.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 16,
+                "title": "SMART status (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 37
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "smartctl_device_smart_status{instance=~\"${instance:regex}\"} and on(instance, device) (smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9)",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "1 = passed. Below 1 means SMART reported a failure.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "none",
+                        "custom": {
+                            "align": "auto"
+                        },
+                        "mappings": [
+                            {
+                                "type": "value",
+                                "options": {
+                                    "0": {
+                                        "text": "FAILED",
+                                        "color": "red"
+                                    },
+                                    "1": {
+                                        "text": "passed",
+                                        "color": "green"
+                                    }
+                                }
+                            }
+                        ]
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 17,
+                "title": "Drive capacity (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 37
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "smartctl_device_capacity_bytes{instance=~\"${instance:regex}\"} > 60e9",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "Physical disks of 60 GB or more.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "bytes",
+                        "custom": {
+                            "align": "auto"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 18,
+                "title": "Disk read",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 8,
+                    "x": 0,
+                    "y": 45
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "rate(node_disk_read_bytes_total{device!~\"loop.*|dm-.*|ram.*|sr.*|zram.*\",instance=~\"${instance:regex}\"}[5m])",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{device}}"
+                    }
+                ],
+                "description": "Pseudo-devices (loop, dm, ram, sr, zram) are hidden.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "Bps",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 19,
+                "title": "Disk write",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 8,
+                    "x": 8,
+                    "y": 45
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "rate(node_disk_written_bytes_total{device!~\"loop.*|dm-.*|ram.*|sr.*|zram.*\",instance=~\"${instance:regex}\"}[5m])",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{device}}"
+                    }
+                ],
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "Bps",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 20,
+                "title": "Disk busy %",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 8,
+                    "x": 16,
+                    "y": 45
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "rate(node_disk_io_time_seconds_total{device!~\"loop.*|dm-.*|ram.*|sr.*|zram.*\",instance=~\"${instance:regex}\"}[5m]) * 100",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{instance}} {{device}}"
+                    }
+                ],
+                "description": "Share of wall time the device had I/O in flight.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 21,
+                "title": "Longhorn disk used %",
+                "type": "timeseries",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 0,
+                    "y": 53
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "longhorn_disk_usage_bytes / longhorn_disk_capacity_bytes * 100",
+                        "refId": "A",
+                        "range": true,
+                        "legendFormat": "{{node}} {{disk}}"
+                    }
+                ],
+                "description": "Per-node Longhorn data path.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "percent",
+                        "custom": {
+                            "lineWidth": 1,
+                            "fillOpacity": 10,
+                            "spanNulls": true,
+                            "showPoints": "never"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "legend": {
+                        "displayMode": "list",
+                        "placement": "bottom",
+                        "showLegend": true
+                    },
+                    "tooltip": {
+                        "mode": "multi",
+                        "sort": "desc"
+                    }
+                }
+            },
+            {
+                "datasource": {
+                    "type": "prometheus",
+                    "uid": "mimir"
+                },
+                "id": 22,
+                "title": "Longhorn disk capacity (now)",
+                "type": "table",
+                "gridPos": {
+                    "h": 8,
+                    "w": 12,
+                    "x": 12,
+                    "y": 53
+                },
+                "targets": [
+                    {
+                        "datasource": {
+                            "type": "prometheus",
+                            "uid": "mimir"
+                        },
+                        "editorMode": "code",
+                        "expr": "longhorn_disk_capacity_bytes",
+                        "refId": "A",
+                        "instant": true,
+                        "format": "table",
+                        "range": false
+                    }
+                ],
+                "description": "Per-node Longhorn data path.",
+                "fieldConfig": {
+                    "defaults": {
+                        "unit": "bytes",
+                        "custom": {
+                            "align": "auto"
+                        }
+                    },
+                    "overrides": []
+                },
+                "options": {
+                    "showHeader": true,
+                    "footer": {
+                        "show": false
+                    }
+                },
+                "transformations": [
+                    {
+                        "id": "organize",
+                        "options": {
+                            "excludeByName": {
+                                "Time": true
+                            },
+                            "renameByName": {}
+                        }
+                    }
+                ]
+            }
+        ],
+        "refresh": "30s",
+        "schemaVersion": 39,
+        "tags": [
+            "disks"
+        ],
+        "templating": {
+            "list": [
+                {
+                    "current": {
+                        "selected": true,
+                        "text": [
+                            "All"
+                        ],
+                        "value": [
+                            "$__all"
+                        ]
+                    },
+                    "datasource": {
+                        "type": "prometheus",
+                        "uid": "mimir"
+                    },
+                    "definition": "label_values(node_filesystem_size_bytes, instance)",
+                    "includeAll": true,
+                    "allValue": ".*",
+                    "label": "instance",
+                    "multi": true,
+                    "name": "instance",
+                    "options": [],
+                    "query": {
+                        "query": "label_values(node_filesystem_size_bytes, instance)",
+                        "refId": "StandardVariableQuery"
+                    },
+                    "refresh": 2,
+                    "sort": 1,
+                    "type": "query",
+                    "hide": 0
+                }
+            ]
+        },
+        "time": {
+            "from": "now-24h",
+            "to": "now"
+        },
+        "timepicker": {},
+        "timezone": "browser",
+        "title": "Disks",
+        "uid": "disks",
+        "version": 1
+    }
