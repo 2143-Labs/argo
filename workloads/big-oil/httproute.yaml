@@ -1,9 +1,8 @@
 # big-oil.john2143.com (covered by the *.john2143.com DNS wildcard; no record).
 # Lives in `default` because Traefik ExtensionRef middlewares are
 # namespace-local and the john2143-wildcard-https listener admits default.
-# Deliberately not named game-...: the CrowdSec agent exempts
-# httproute-default-game-* from its crawl/probe scenarios
-# (workloads/crowdsec-agent/agent-game-hosts.yaml), and an API should keep them.
+# Deliberately not named game-...: an API should not get the game flood
+# threshold (workloads/crowdsec-agent/agent-game-hosts.yaml) or the game-edge library.
 #
 # Class B throughout (docs/public-edge.md): the host's consumers are scripts, and
 # its only browser content is the Anubis challenge page, so AppSec body

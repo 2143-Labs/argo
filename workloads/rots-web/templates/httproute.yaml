@@ -1,8 +1,8 @@
 {{- $ns := required "namespace is required" .Values.namespace }}
 # Class A browser surface (see docs/public-edge.md): the gates, Anubis and the
 # route names come from helm_modules/game-edge; a rule whose router is
-# `httproute-default-game-...` is what the CrowdSec agent exempts from its
-# crawl/probing heuristics (workloads/crowdsec-agent/agent-game-hosts.yaml).
+# `httproute-default-game-...` is what the CrowdSec agent's game flood scenario
+# keys on (workloads/crowdsec-agent/agent-game-hosts.yaml).
 # Lives in `default` because Traefik ExtensionRef middlewares are namespace-local
 # and the john2143-wildcard-https listener only admits default/argocd/kube-system.
 # /auth goes through the KEDA interceptor (ReferenceGrant keda/allow-httproute-to-interceptor)

@@ -49,10 +49,9 @@ jobs:
       # Six requests in fifteen seconds is exactly what overflows the out-of-band
       # AppSec bucket (capacity 5, leak 30 s) if that rule set ever comes back.
       # PATCH /api/v2/info is a method Vikunja does not route: 405, or 401 if it
-      # authenticates first. No scenario reads it as probing or brute force --
-      # http-probing and http-admin-interface-probing key on distinct paths,
-      # http-crawl-non_statics on GET/HEAD, and http-generic-bf needs
-      # evt.Meta.sub_type == 'auth_fail', which no installed parser sets.
+      # authenticates first. No scenario reads it as an attack: response-code and
+      # volume scenarios are disabled (workloads/crowdsec-agent/agent-daemonset.yaml
+      # DISABLE_SCENARIOS), and http-admin-interface-probing needs admin paths.
       - name: Six app-style writes in fifteen seconds
         run: |
           set -euo pipefail

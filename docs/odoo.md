@@ -158,7 +158,7 @@ bao kv put -mount=consumers john2143-com/<namespace>/odoo-admin @"$f"; shred -u 
 
 The bouncer differs by host, which is why each booking host has its own HTTPRoute (`odoo-<id>-booking`): on `o.*` it is `crowdsec-bouncer` (or `crowdsec-bouncer-noappsec` for bodies), which enforces IP bans; on the booking host it is `crowdsec-bouncer-appsec-only`, which 403s the single request that trips an AppSec rule and never consults the ban list, the community blocklist or bans earned on other hosts. A customer filling in the booking form must never be locked out of everything else (`scripts/validations/booking-never-ban.sh`). Both hostnames serve the same Odoo, so the back office is reachable on the booking host too — behind the same login, with `/web/database` and the XML-RPC APIs still LAN-only.
 
-`workloads/crowdsec-agent/agent-booking-hosts.yaml` switches off the crawl and probing scenarios for these hosts, because normal shop and back-office use looks like both.
+No CrowdSec scenario bans on request volume or response code (docs/public-edge.md), so normal shop and back-office use cannot trip one; exploit signatures and AppSec still apply.
 
 When a customer or staff member reports a 403, check for a CrowdSec decision on their address and remove it if the address is not malicious:
 
