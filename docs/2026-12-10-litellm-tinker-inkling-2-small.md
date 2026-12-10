@@ -111,12 +111,56 @@ rejecting a turn that omits it, so the round trip is required rather than
 synthesised. The effort ladder needs no remap: every level OMP sends is accepted
 verbatim.
 
+## What it actually costs
+
+The serving tier, read from Tinker's `serverless.json` (the machine-readable
+copy of the pricing page, which is the stable interface): `input $0.30`,
+`cached_input $0.03`, `output $1.00` per million tokens at 256K context. The
+Training table's row for the same model differs only in its **Train** column
+($3.00/M); prefill and sample are identical, and `:peft:262144` there carries no
+`:serving` suffix. Nothing here trains — the proxy only posts chat completions,
+and per the pricing terms only a training client's forward passes bill at the
+training price.
+
+A real spend row, worked through:
+
+| | tokens | rate / M | cost |
+|---|---|---|---|
+| cached prompt | 85,632 | $0.03 | $0.00256896 |
+| uncached prompt | 1,100 | $0.30 | $0.00033000 |
+| completion | 99 | $1.00 | $0.00009900 |
+| **row** | 86,831 | | **$0.00299796** |
+
+That matches the row's own `cost_breakdown` (`input_cost 0.00289896` +
+`output_cost 0.000099`) to the last digit, and the `cache_read_cost` component
+(`0.00256896`) is exactly `cached_tokens` at the deployment's
+`cache_read_input_token_cost: 3e-8`. Tinker reports
+`prompt_tokens_details.cached_tokens`; litellm prices precisely those tokens at
+the cached rate, so the $0 spend row that this deployment's explicit pricing
+exists to prevent never happens.
+
+Caching carries an agent workload. Across the first 60+ requests — OMP sessions
+with ~86K-token prompts — **96.7% of 2.97M prompt tokens were cache hits**,
+which puts the blended input rate at ≈$0.039/M rather than $0.30/M, and the
+total at $0.144 for the batch.
+
+## The alternative, priced
+
+OpenRouter lists the same model at **$0.15 in / $0.50 out**, cache read also
+$0.03, routing to the cheapest of seven providers. On a 98%-cached prompt the
+difference is rounding; on thinking-heavy turns it is not: a row with 2,048
+uncached prompt tokens and 2,486 completion tokens (2,180 of them reasoning)
+costs $0.00575 here and ≈$0.0042 on OpenRouter — 27% less, because output is
+half price. Tinker direct buys one pinned provider and a complete `/model/info`
+row; OpenRouter buys the cheaper token at the cost of routing across providers
+that are not Tinker serving the base weights. Left on Tinker: that trade is a
+decision, not a defect.
+
 ## Still open
 
-- Prompt caching is billed at $0.03/M upstream and the deployment declares
-  `cache_read_input_token_cost: 3e-8`, but no call has yet been observed with
-  `cached_tokens > 0`, so the cached rate is priced from Tinker's published
-  table rather than from a measured row.
 - Nothing here covers the nonprod cluster: it reads a separate `nonprod/` KV
   mount that has no `john2143-com/default/litellm-secrets` at all, so this group
   does not reach it.
+- Tinker bills no separate cache-*write* rate (the terms discount cache hits and
+  say nothing about creation), so `cache_creation_input_token_cost` stays unset
+  at 0. If Tinker introduces one, spend silently under-reports by that amount.
