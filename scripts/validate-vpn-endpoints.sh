@@ -353,10 +353,14 @@ validate_manifest() {
         and contains("ip -6 rule add to fd7a:115c:a1e0::/48 lookup 52 priority 97")
         and contains("ip rule add to 100.64.0.0/10 lookup 52 priority 97")
         and contains("TCPMSS --clamp-mss-to-pmtu")
+        and contains("iif tailscale0 lookup 51820 priority 95")
+        and contains("iif tailscale0 blackhole priority 96")
+        and contains("fwmark 0x80000/0xff0000 lookup main priority 99")
+        and contains("-m mark --mark 0x80000/0xff0000 -j ACCEPT")
         and contains("tailnet-node-name")
         and contains("exec /usr/local/bin/containerboot")) and
     container($d; "tailscale").args == null
-  ' 'Tailscale must run a startup wrapper that repairs the nft backend, routes tailnet replies, clamps MSS, exports the derived identity, then execs containerboot' --arg name "${name}"
+  ' 'Tailscale must run a startup wrapper that repairs the nft backend, routes tailnet replies, keeps tailscaled'"'"'s own traffic off the tunnel, blackholes forwarded traffic when the tunnel is down, clamps MSS, exports the derived identity, then execs containerboot' --arg name "${name}"
 
   assert_jq "${json}" '
     deployment($name) as $d |

@@ -181,7 +181,7 @@ spec:
             - /bin/sh
             - -ec
             - |
-              # Four fixes are required for this pod to work as a Tailscale exit
+              # Six fixes are required for this pod to work as a Tailscale exit
               # node behind Gluetun, all verified live with an isolated tailnet
               # client (egress through the endpoint reported mullvad_exit_ip=true).
               #
@@ -211,6 +211,36 @@ spec:
                 -j TCPMSS --clamp-mss-to-pmtu 2>/dev/null ||
                 iptables -t mangle -A FORWARD -p tcp --tcp-flags SYN,RST SYN \
                   -j TCPMSS --clamp-mss-to-pmtu
+              # 5. Gluetun's rule 101 sends every packet without its own mark into
+              #    the tunnel, including tailscaled's own sockets (fwmark 0x80000:
+              #    WireGuard UDP, DERP, control). A client's traffic therefore went
+              #    to the Mullvad server and back before it exited there, and a
+              #    full 1280-byte tailnet packet (1340 once wrapped) no longer fit
+              #    tun0's 1320 MTU. Route tailscaled's marked traffic through the
+              #    pod network (priority 99, ahead of 101) and let it past
+              #    Gluetun's kill switch, so only forwarded exit traffic enters
+              #    the tunnel.
+              # 6. Forwarded exit traffic may use only Gluetun's tunnel table. If
+              #    tun0's route is gone (the VPN is reconnecting), blackhole it
+              #    instead of falling through to main and out of eth0 with the
+              #    home IP. Rules on tailscale0 work before the device exists.
+              # Each add is guarded: the rules outlive a container restart and a
+              # duplicate "ip rule add" fails with EEXIST, which would abort here.
+              one_hop() {
+                for v in 4 6; do
+                  ip -$v rule show | grep -q '^95:.*iif tailscale0.*lookup 51820' ||
+                    ip -$v rule add iif tailscale0 lookup 51820 priority 95
+                  ip -$v rule show | grep -q '^96:.*iif tailscale0.*blackhole' ||
+                    ip -$v rule add iif tailscale0 blackhole priority 96
+                  ip -$v rule show | grep -q '^99:.*fwmark 0x80000/0xff0000 lookup main' ||
+                    ip -$v rule add fwmark 0x80000/0xff0000 lookup main priority 99
+                done
+                for t in iptables ip6tables; do
+                  $t -C OUTPUT -o eth0 -m mark --mark 0x80000/0xff0000 -j ACCEPT 2>/dev/null ||
+                    $t -I OUTPUT -o eth0 -m mark --mark 0x80000/0xff0000 -j ACCEPT
+                done
+              }
+              one_hop
               # 4. Enroll publishes the tailnet identity derived from the endpoint
               #    country and Mullvad-assigned device name into the pod runtime
               #    volume, so it overrides the static slug before registration.
