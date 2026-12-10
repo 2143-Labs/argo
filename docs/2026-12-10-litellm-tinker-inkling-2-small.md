@@ -54,7 +54,7 @@ from that object (read-modify-write, values never left the CLI), and the
 Deployment needed no edit — `envFrom: secretRef: litellm-secrets` imports every
 key in the object (`workloads/llm-proxy/deployment.yaml`).
 
-## Blocked on a console toggle
+## The console toggle that gated it (resolved 2026-12-10)
 
 Tinker answers `403` for this model id until the organisation accepts the
 Serving Addendum:
@@ -70,24 +70,53 @@ models are addressable by their `:serving` id, the list is checkpoints).
 
 ## Measured
 
+Pre-flight, before the group could answer (these ruled the wrong providers out):
+
 | check | result |
 |---|---|
 | Together key path (`together_ai/…`) | `401 invalid_api_key` |
 | Tinker `GET /models` with the key | `200`, key valid |
 | Tinker chat for `…:peft:262144:serving` | `403` Serving Addendum |
 | Tinker chat for the bare / `:peft:` ids | `400 … Use …:serving` |
-| OpenRouter `thinkingmachines/inkling-2-small` via the proxy | `200`, priced |
+| OpenRouter `thinkingmachines/inkling-2-small` via the proxy | `200`, priced `$4.89e-05` |
 
-Not yet measured: a successful completion through the new group. That is gated
-by the addendum above, and lands in a follow-up once it is accepted.
+Through the deployed group, once the addendum was accepted:
 
-## Still unverified
+| check | result |
+|---|---|
+| chat completion | `200`, `pong`, `finish_reason: stop` |
+| spend row, 23 prompt + 54 completion tokens | `6.09e-05` = 23·$3e-7 + 54·$1e-6 — the deployment's rates, exactly |
+| spend row, 23 prompt + 32 completion tokens | `3.89e-05` |
+| `reasoning_effort` minimal / low / medium / high / xhigh / none | `200` for every level; `none` returns `finish_reason: stop` with no reasoning |
+| tool calling (`multiply`) | `200`, `finish_reason: tool_calls`, call returned, `reasoning_content` present on the turn |
+| base64 `image_url` (64×64 PNG) | `200`, answered `Red` |
+| `litellm_zero_cost_requests_total` | no series for this model — pricing resolved, tripwire silent |
 
-- Whether Tinker Serving accepts the `reasoning_effort` that OMP sends for the
-  `litellm` provider type, and whether assistant tool-call turns need
-  `reasoning_content` round-tripped the way DeepSeek does. The OMP pin therefore
-  sets no effort ladder and no reasoning-content requirement
-  (`dotfiles/nixos/modules/omp-config.nix`).
-- Whether images are accepted: Tinker takes `image_url` parts as base64 data
-  URLs only, which decides whether the OMP pin's `input: [text, image]` is
-  honest for agent traffic.
+Two traps worth recording. First, `usage.cost` in the response body is absent for
+this group: the `openai/` provider does not stamp it and `get_model_info` raises
+`ModelNotMappedError` for the id. The spend row is still priced correctly,
+because the proxy's response-cost calculator reads the deployment's own
+`model_info` — `LiteLLM_SpendLogs` is the ground truth, not the response body.
+Second, a hand-assembled PNG produced `400 An image in the request could not be
+decoded`; a valid one is accepted, so that 400 was the test data, not the
+endpoint.
+
+## Client pin
+
+`dotfiles/nixos/modules/omp-config.nix` pins
+`tinker/thinkingmachines/Inkling-2-Small` with 256K context, the same prices, and
+`compat.requiresReasoningContentForToolCalls: true` — Tinker returns
+`reasoning_content` on tool-call turns and documents replaying it, while never
+rejecting a turn that omits it, so the round trip is required rather than
+synthesised. The effort ladder needs no remap: every level OMP sends is accepted
+verbatim.
+
+## Still open
+
+- Prompt caching is billed at $0.03/M upstream and the deployment declares
+  `cache_read_input_token_cost: 3e-8`, but no call has yet been observed with
+  `cached_tokens > 0`, so the cached rate is priced from Tinker's published
+  table rather than from a measured row.
+- Nothing here covers the nonprod cluster: it reads a separate `nonprod/` KV
+  mount that has no `john2143-com/default/litellm-secrets` at all, so this group
+  does not reach it.
