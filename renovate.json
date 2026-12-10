@@ -72,6 +72,15 @@
         "image:\\s*\\n\\s*repository:\\s*\"?(?<depName>[\\w.-]+/[\\w./-]+)\"?\\s*\\n(?:\\s*#[^\\n]*\\n)*\\s*tag:\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "VPN exit-node images: `<key>: <image>:<tag>@<digest>` under images: in the vpn-endpoints values",
+      "managerFilePatterns": ["/^workloads/vpn-endpoints/values\\.ya?ml$/"],
+      "matchStrings": [
+        "\\n\\s+\\w+:\\s*(?<depName>[a-z0-9][\\w.-]*\\.[\\w.-]+/[\\w./-]+):(?<currentValue>v?\\d[\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -100,6 +109,17 @@
     {
       "matchUpdateTypes": ["minor", "major"],
       "dependencyDashboardApproval": true
+    },
+    {
+      "description": "VPN exit-node images: one PR, no dashboard gate, so Tailscale's frequent minors arrive like patches",
+      "matchPackageNames": ["docker.io/tailscale/tailscale", "ghcr.io/qdm12/gluetun"],
+      "groupName": "VPN exit-node images",
+      "dependencyDashboardApproval": false
+    },
+    {
+      "description": "Tailscale: stable releases only (even minor); odd minors are unstable builds",
+      "matchPackageNames": ["docker.io/tailscale/tailscale"],
+      "allowedVersions": "/^v1\\.\\d*[02468]\\.\\d+$/"
     }
   ]
 }
