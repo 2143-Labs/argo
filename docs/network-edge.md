@@ -195,3 +195,7 @@ WAN address always fails (ICMP is filtered upstream).
   nodes as `turn1.edge` (plat-nyc) and `turn2.edge` (plat-bos): coturn on 3478 tcp+udp
   relaying from 45000-45999, host services, not pods. `derp-r.2143.me` still resolves
   through the zone wildcard `*.2143.me` but serves no TLS.
+- 2026-12-10: s1 stays, as the backup relay, by the owner's decision; retirement is
+  deferred. Region 901 and `s1.edge.2143.me` remain in the DERP map, and s1 stays under
+  edge-tofu's daily drift check. The primaries are 902 and 903 for DERP, and
+  `turn1`/`turn2` for TURN.
