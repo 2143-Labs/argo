@@ -153,8 +153,17 @@ uncached prompt tokens and 2,486 completion tokens (2,180 of them reasoning)
 costs $0.00575 here and ≈$0.0042 on OpenRouter — 27% less, because output is
 half price. Tinker direct buys one pinned provider and a complete `/model/info`
 row; OpenRouter buys the cheaper token at the cost of routing across providers
-that are not Tinker serving the base weights. Left on Tinker: that trade is a
-decision, not a defect.
+that are not Tinker serving the base weights.
+
+**Decided 2026-12-10 (owner): OpenRouter is not used unless forced.** The
+comparison above is kept as the record of what the cheaper price buys and why it
+is declined; it is not an option to revisit. Do not add an
+`openrouter/thinkingmachines/inkling-2-small` group, and do not retarget this
+group at OpenRouter to recover the 27% on output-heavy turns. The wildcard group
+that already exists (`openrouter/*`) and the OMP pin on
+`openrouter/deepseek/deepseek-v4.1-flash` predate this decision and are left
+alone; whether they should be retired too is a separate question, tracked rather
+than assumed.
 
 ## Still open
 
