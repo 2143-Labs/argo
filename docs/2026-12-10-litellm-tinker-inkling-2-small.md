@@ -173,3 +173,53 @@ than assumed.
 - Tinker bills no separate cache-*write* rate (the terms discount cache hits and
   say nothing about creation), so `cache_creation_input_token_cost` stays unset
   at 0. If Tinker introduces one, spend silently under-reports by that amount.
+
+## Follow-up: three more Tinker Serving groups (2026-12-10)
+
+After the org accepted the Tinker Serving Addendum (2026-12-10), the same
+pattern was applied to the rest of the Serving tier. Same route (`openai/`
+provider + `api_base`, `TINKER_API_KEY` from `envFrom`, prices on the
+deployment), same `model_info` sizing, same 256K context:
+
+| group | upstream serving id | price / M (in / out / cached) | vision | reasoning levels |
+|---|---|---|---|---|
+| `tinker/thinkingmachines/Inkling-2-Mini` | `thinkingmachines/Inkling-2-Mini:peft:262144:serving` | $0.15 / $0.50 / $0.015 | yes | `none`,`minimal`,`low`,`medium`,`high`,`xhigh`,`max` (xhigh==max), default `high` |
+| `tinker/zai-org/GLM-5.3-Flash` | `zai-org/GLM-5.3-Flash:peft:262144:serving` | $0.60 / $1.40 / $0.12 | no | `low`,`high`,`max`, default `max`, cannot turn off |
+| `tinker/deepseek-ai/DeepSeek-V4.1-Flash-1017` | `deepseek-ai/DeepSeek-V4.1-Flash-1017:peft:262144:serving` | $0.35 / $1.40 / $0.035 | no | `low`,`high`,`max`, default `high`, can turn off |
+
+Which builds, and why:
+
+- Serving lists exactly one **DeepSeek V4.1 Flash** build: the `-1017`
+  snapshot (`$0.35/$1.40`, text-only). The plain `DeepSeek-V4.1-Flash` row on
+  the pricing page ($0.60/$3.60) lives in the Training/sampling table and is
+  **not** callable through Serving — installing it was not possible.
+- **Inkling 2 Mini** was picked over the free `…:peft:65536:free` tier
+  (64K context, rate-limited, `$0`) and over the 1M-sampling allowance on
+  paid Mini rows: both are SDK-sampling tiers, not OpenAI-compatible
+  endpoints, so the proxy cannot reach them. This group is the Serving Mini
+  at 256K, `$0.15/$0.50`.
+- **GLM-5.3-Flash** is the only GLM Thinking Machines hosts on Serving; the
+  GLM family card says Reasoning+Vision, but Tinker's inference APIs return
+  `400` for images on non-Inkling models, so `supports_vision` is not set
+  here and the OMP pin declares `input: [text]`.
+- Non-Inkling serving models also reject image input with `400`, and
+  multi-turn assistant turns should replay `reasoning_content` (both verified
+  against the Serving features page, 2026-12-10).
+
+Images remain accepted on the Inkling family (both Small and Mini) as base64
+`data:` URLs only, ≤ 20 MiB per image — same as Small.
+
+### Measured (2026-12-10, fill in as the rollout happens)
+
+| check | result |
+|---|---|
+| Mini chat completion through the proxy | unmeasured |
+| DeepSeek-1017 chat completion through the proxy | unmeasured |
+| GLM-5.3-Flash chat completion through the proxy | unmeasured |
+| `reasoning_effort` spot check, Mini `minimal` | unmeasured |
+| `reasoning_effort` spot check, DeepSeek `low` | unmeasured |
+| `litellm_zero_cost_requests_total` (missing_pricing_key) | unmeasured |
+
+The pre-existing statements in this note about the Serving Addendum being
+unaccepted are superseded as of 2026-12-10 (the org accepted it); they are
+kept as the record of the gate, not as current state.
