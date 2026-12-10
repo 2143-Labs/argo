@@ -632,6 +632,69 @@ data:
           enabled: true
           retain:
             default: 30
+      dining_room:
+        detect:
+          enabled: true
+          fps: 5
+          height: 720
+          width: 1280
+        ffmpeg:
+          hwaccel_args: "preset-nvidia-h264"
+          inputs:
+          - path: rtsp://${SONOFF_DINING_ROOM_WINDOW_USER}:${SONOFF_DINING_ROOM_WINDOW_PASS}@192.168.5.81:554/av_stream/ch0
+            roles:
+            - record
+            - detect
+        motion:
+          threshold: 30
+        objects:
+          track:
+          - person
+          - car
+          - motorcycle
+          - bicycle
+          - school_bus
+          - boat
+          - bird
+          - cat
+          - dog
+          - deer
+          - horse
+          - bear
+          - cow
+          - fox
+          - raccoon
+          - face
+          - license_plate
+          - package
+          - amazon
+          - fedex
+          - ups
+          - usps
+          - dhl
+          - an_post
+          - purolator
+          - postnl
+          - nzpost
+          - postnord
+          - gls
+          - dpd
+          - royal_mail
+          - canada_post
+          - robot_lawnmower
+          - umbrella
+        record:
+          enabled: true
+          events:
+            post_capture: 3
+            pre_capture: 3
+            retain:
+              default: 7
+              mode: active_objects
+        snapshots:
+          enabled: true
+          retain:
+            default: 30
     detectors:
       onnx_0:
         type: onnx
@@ -650,6 +713,7 @@ data:
         cam05: rtsp://${NVR_USER}:${NVR_PASS}@${NVR_HOST}/h264Preview_05_main
         cam06: rtsp://${NVR_USER}:${NVR_PASS}@${NVR_HOST}/h264Preview_06_main
         cam08: rtsp://${EUFY_USER}:${EUFY_PASS}@192.168.5.59/live0
+        dining_room: rtsp://${SONOFF_DINING_ROOM_WINDOW_USER}:${SONOFF_DINING_ROOM_WINDOW_PASS}@192.168.5.81:554/av_stream/ch0
     logger:
       default: info
     lpr:
