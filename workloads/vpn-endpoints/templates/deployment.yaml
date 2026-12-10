@@ -272,6 +272,10 @@ spec:
               value: file:/etc/tailscale/auth_key
             - name: TS_EXTRA_ARGS
               value: --login-server=https://net.john2143.com --advertise-exit-node --accept-routes=false
+            # tailscaled otherwise uploads debug logs to log.tailscale.com, which
+            # pairs this node with the home IP; headscale needs none of it.
+            - name: TS_NO_LOGS_NO_SUPPORT
+              value: "true"
           readinessProbe:
             exec:
               command:

@@ -334,14 +334,15 @@ validate_manifest() {
       "TS_BOOT_TIMEOUT":"180s",
       "TS_HOSTNAME":$hostname,
       "TS_AUTHKEY":"file:/etc/tailscale/auth_key",
-      "TS_EXTRA_ARGS":"--login-server=https://net.john2143.com --advertise-exit-node --accept-routes=false"
+      "TS_EXTRA_ARGS":"--login-server=https://net.john2143.com --advertise-exit-node --accept-routes=false",
+      "TS_NO_LOGS_NO_SUPPORT":"true"
     } and
     container($d; "tailscale").readinessProbe.exec.command == ["wget","-qO-","http://127.0.0.1:9002/healthz"] and
     has_mount(container($d; "tailscale"); "tailscale-auth-secret"; "/etc/tailscale"; true) and
     has_mount(container($d; "tailscale"); "tailscale-state"; "/var/lib/tailscale"; false) and
     ((container($d; "tailscale").volumeMounts | map(.mountPath) | unique | length) == (container($d; "tailscale").volumeMounts | length)) and
     has_mount(container($d; "tailscale"); "runtime-secrets"; "/run/secrets"; true)
-  ' 'Tailscale must use the reusable file key, durable state, read-only runtime secrets, and exact health settings; the endpoint tag must come from the preauth key (headscale rejects a client-requested tag when the key already carries it)' \
+  ' 'Tailscale must use the reusable file key, durable state, read-only runtime secrets, exact health settings, and no upstream log upload; the endpoint tag must come from the preauth key (headscale rejects a client-requested tag when the key already carries it)' \
     --arg name "${name}" --arg hostname "${hostname}"
 
   assert_jq "${json}" '
