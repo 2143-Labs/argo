@@ -353,6 +353,36 @@ data:
           model: "openrouter/*"
           api_key: "os.environ/OPENROUTER_API_KEY"
 
+      # Together AI
+      #
+      # Inkling 2 Small (Thinking Machines: 594B total / 17B active MoE, 1M
+      # context, image input, tool calling) on the first-party Together
+      # endpoint, not through the `openrouter/*` wildcard above. litellm's cost
+      # map carries `together_ai/thinkingmachines/Inkling-2-Small` (1,048,576
+      # in/out, $0.30/$1.00 per M, vision + tools) and has no
+      # `openrouter/thinkingmachines/*` entry at all, so the OpenRouter route
+      # logs the model at $0 (litellm_zero_cost_requests_total,
+      # reason=missing_pricing_key) and reports no max_input_tokens to
+      # /model/info - which is exactly what OMP's `discovery: litellm` reads.
+      #
+      # Exact `model_name` rather than a `together_ai/*` wildcard: the group
+      # name is what callers and OMP's pinned model id address, and a wildcard
+      # would also pass any other Together slug through this key while the cost
+      # map's prices for it go unreviewed.
+      #
+      # `TOGETHER_API_KEY` rides the existing `litellm-secrets` ExternalSecret
+      # (consumers/data/john2143-com/default/litellm-secrets), so the Deployment
+      # needs no edit - envFrom already imports every key in that object.
+      - model_name: "together_ai/thinkingmachines/Inkling-2-Small"
+        model_info:
+          id: "together-inkling-2-small"
+          supports_vision: true
+          supports_function_calling: true
+          max_input_tokens: 1048576
+        litellm_params:
+          model: "together_ai/thinkingmachines/Inkling-2-Small"
+          api_key: "os.environ/TOGETHER_API_KEY"
+
       # Kimi / Moonshot
       - model_name: "moonshot/*"
         model_info:
