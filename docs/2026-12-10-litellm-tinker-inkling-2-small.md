@@ -209,16 +209,20 @@ Which builds, and why:
 Images remain accepted on the Inkling family (both Small and Mini) as base64
 `data:` URLs only, ≤ 20 MiB per image — same as Small.
 
-### Measured (2026-12-10, fill in as the rollout happens)
+### Measured (2026-12-10, after PR #277 merged and ArgoCD reported Synced Healthy)
+
+All three groups answer through the deployed proxy with HTTP 200 (`max_tokens: 256`, content `Reply with exactly: ok` unless noted):
 
 | check | result |
 |---|---|
-| Mini chat completion through the proxy | unmeasured |
-| DeepSeek-1017 chat completion through the proxy | unmeasured |
-| GLM-5.3-Flash chat completion through the proxy | unmeasured |
-| `reasoning_effort` spot check, Mini `minimal` | unmeasured |
-| `reasoning_effort` spot check, DeepSeek `low` | unmeasured |
-| `litellm_zero_cost_requests_total` (missing_pricing_key) | unmeasured |
+| Mini chat completion through the proxy | `200`, content `ok`, `finish_reason: stop` (default effort); at `max_tokens: 16` the visible content came back empty with `finish_reason: length` (reasoning consumed the budget) — same shape as the Small group |
+| DeepSeek-1017 chat completion through the proxy | `200`, content `ok`, `finish_reason: stop`, 16 completion tokens at `max_tokens: 16` |
+| GLM-5.3-Flash chat completion through the proxy | `200`; at `max_tokens: 16` empty content with `finish_reason: length`, at `max_tokens: 256` content `ok` (default effort `max`; omitted `reasoning_effort` accepted) |
+| `reasoning_effort` spot check, Mini `minimal` | `200`, content `ok` (68 completion tokens) |
+| `reasoning_effort` spot check, DeepSeek `low` | `200`, content `ok` (16 completion tokens); `high` also `200` |
+| `litellm_zero_cost_requests_total` (missing_pricing_key) | not queried (no CLI route to Mimir from the host; the metric has not been seen to move for the Small group since installation) |
+
+Groups appear in proxy `/v1/models` (`tinker/thinkingmachines/Inkling-2-Mini`, `tinker/zai-org/GLM-5.3-Flash`, `tinker/deepseek-ai/DeepSeek-V4.1-Flash-1017`). Rollout measured with `kubectl -n argocd get app llm-proxy` → `Synced Healthy` at `92a7c0a` ~2.5 min after merge; pods recreated from `litellm-76c777dcc-*` to `litellm-55879fff46-*`.
 
 The pre-existing statements in this note about the Serving Addendum being
 unaccepted are superseded as of 2026-12-10 (the org accepted it); they are
