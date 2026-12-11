@@ -22,11 +22,14 @@ metadata:
     app.kubernetes.io/instance: docker-registry
 spec:
   revisionHistoryLimit: 3
-  replicas: 1
-  # RWO PVC + 1 replica: RollingUpdate deadlocks (new pod can never attach
-  # the volume while the old pod holds it). Matches the other RWO workloads.
+  replicas: 2
+  # Filesystem storage driver: both replicas must share one volume on one node, so they pin
+  # to big below; with the volume mountable by both pods a rolling update keeps one serving.
   strategy:
-    type: Recreate
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
   selector:
     matchLabels:
       app.kubernetes.io/name: docker-registry
@@ -39,17 +42,20 @@ spec:
     spec:
       affinity:
         nodeAffinity:
-          preferredDuringSchedulingIgnoredDuringExecution:
-            - weight: 100
-              preference:
-                matchExpressions:
-                  - key: workload-type
+          # Required, not preferred: the RWO volume lives on big, so a replica placed
+          # anywhere else can never attach it. Both replicas on one machine is what
+          # distribution's filesystem driver requires anyway.
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/hostname
                     operator: In
                     values:
-                      - general
+                      - big
       containers:
         - name: registry
-          image: registry:3.1.3
+          image: registry:3.1.4
+          imagePullPolicy: IfNotPresent
           ports:
             - name: http
               containerPort: 5000
@@ -67,16 +73,38 @@ spec:
               value: "true"
             - name: REGISTRY_PROXY_TTL
               value: "720h"
+            # registry:3 ships the development log level, which writes one OTel span
+            # object per storage Stat to stdout — pure overhead on the cache's hot path.
+            - name: REGISTRY_LOG_LEVEL
+              value: info
+            # Shared across replicas: distribution signs upload state with it, so an
+            # upload that lands on the other replica would fail verification otherwise.
+            - name: REGISTRY_HTTP_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: docker-registry-http-secret
+                  key: password
+          # /v2/ has no htpasswd in-cluster (auth is Traefik middleware on the external
+          # route), so it answers 200 and gates the rolling update on actual serving.
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 3
           volumeMounts:
             - name: data
               mountPath: /var/lib/registry
           resources:
-            limits:
-              cpu: 100m
-              memory: 256Mi
+            # Guaranteed QoS: the cache sat CFS-throttled at 0.0999 cores for the whole
+            # Dec 9 pull, which is why a 4.77 GiB image took 20m38s.
             requests:
-              cpu: 50m
-              memory: 128Mi
+              cpu: "2"
+              memory: 1Gi
+            limits:
+              cpu: "2"
+              memory: 1Gi
       volumes:
         - name: data
           persistentVolumeClaim:
