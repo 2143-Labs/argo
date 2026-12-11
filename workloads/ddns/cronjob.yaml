@@ -6,9 +6,11 @@
 # the next run. Any other error exits 1 and posts to ntfy. FORCE=1 rewrites
 # every record with the current IP (same value, DNS unchanged) and sends a
 # confirmation push: it proves the token can write.
-# It also keeps the IPv6 names on the home IPv6 address (sync6): rots6.john2143.com, and
-# the apex and wildcard of john2143.com and balabusta.homes — the pair that makes every
-# name in those zones reachable over IPv6.
+# It also keeps the public AAAA names (sync6). They no longer follow the home WAN
+# address: each AAAA names the MetalLB VIP that serves it (the V6_* constants below,
+# inside the CR1000B-routed 2600:4040:25fc:8df0::/60). The IPv6 egress detected here is
+# only a renumber guard: if it leaves the routed /56, no AAAA is touched and an alert is
+# sent, because the VIPs and their DNS values would all have to move together.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -94,7 +96,7 @@ spec:
                         | grep -vE '[#:][0-9]+$' | sort -u | tr '\n' ' ')
                       if [ -z "$addrs" ]; then
                         case "$out" in
-                          *"can't find"*) need=1 ;;
+                          *"an't find"*) need=1 ;;
                           *) echo "SKIP $d: no DNS answer for $n; retrying next run"; return 0 ;;
                         esac
                       else
@@ -111,7 +113,7 @@ spec:
                       *) alert "$d: deSEC write returned HTTP $code: $(head -c 300 /tmp/w)" ;;
                     esac
                   }
-                  sync john2143.com @ '*'
+                  sync john2143.com @ '*' ts
                   sync 2143.me m
                   sync dsstar.us @
                   sync balabusta.homes @ '*'
@@ -122,12 +124,17 @@ spec:
                     *:*) case "$IP6" in *[!0-9a-f:]*) IP6="" ;; esac ;;
                     *) IP6="" ;;
                   esac
-                  # sync6 <domain> <subname>...   ("@" = zone apex, "*" = wildcard)
-                  # Same drift rules as sync. The apex and wildcard AAAA are what make every
-                  # name in a zone reachable over IPv6, so they must follow a Verizon renumber
-                  # as closely as the A records do.
+                  # Public IPv6 service VIPs: MetalLB pins in this repo, inside the CR1000B-routed
+                  # 2600:4040:25fc:8df0::/60. Each name points at the VIP that serves it.
+                  V6_INGRESS=2600:4040:25fc:8df1::6   # Traefik (ingress pool): apex + wildcard
+                  V6_TS=2600:4040:25fc:8df1::15       # ts-voice; SRV _ts3._udp.john2143.com -> ts
+                  V6_ROTS=2600:4040:25fc:8df1::32     # rots-prod gameservers; authserver udpHost6
+                  # sync6 <domain> <address> <subname>...   ("@" = zone apex, "*" = wildcard)
+                  # Same drift rules as sync. <address> is the VIP that serves the name. The
+                  # apex and wildcard AAAA are what make every name in a zone reachable over
+                  # IPv6, so they point at the ingress VIP.
                   sync6() {
-                    d=$1; shift
+                    d=$1; v=$2; shift 2
                     api="https://desec.io/api/v1/domains/$d/rrsets"
                     body=""; need=$FORCE
                     for s in "$@"; do
@@ -146,23 +153,28 @@ spec:
                           *) echo "SKIP $d: no DNS answer for $n; retrying next run"; return 0 ;;
                         esac
                       else
-                        case " $addrs " in *" $IP6 "*) ;; *) need=1 ;; esac
+                        case " $addrs " in *" $v "*) ;; *) need=1 ;; esac
                       fi
                       sub=$s; [ "$s" = "@" ] && sub=""
-                      body="$body${body:+,}{\"subname\":\"$sub\",\"type\":\"AAAA\",\"ttl\":3600,\"records\":[\"$IP6\"]}"
+                      body="$body${body:+,}{\"subname\":\"$sub\",\"type\":\"AAAA\",\"ttl\":3600,\"records\":[\"$v\"]}"
                     done
-                    if [ "$need" = 0 ]; then echo "OK $d: already $IP6"; return 0; fi
+                    if [ "$need" = 0 ]; then echo "OK $d: already $v"; return 0; fi
                     code=$(curl -s -o /tmp/w -w '%{http_code}' -X PUT -H "Authorization: Token $TOKEN" \
                       -H "Content-Type: application/json" "$api/" -d "[$body]") || code=000
                     case "$code" in
-                      2??) echo "UPDATED $d ($*) AAAA -> $IP6" ;;
+                      2??) echo "UPDATED $d ($*) AAAA -> $v" ;;
                       *) alert "$d: deSEC AAAA write returned HTTP $code: $(head -c 300 /tmp/w)" ;;
                     esac
                   }
-                  if [ -n "$IP6" ]; then
-                    sync6 john2143.com rots6 @ '*'
-                    sync6 balabusta.homes @ '*'
-                  else alert "could not determine the public IPv6 address"; fi
+                  case "$IP6" in
+                    "") alert "could not determine the public IPv6 address" ;;
+                    2600:4040:25fc:8d[0-9a-f][0-9a-f]:*)
+                      sync6 john2143.com "$V6_INGRESS" @ '*'
+                      sync6 john2143.com "$V6_ROTS" rots6
+                      sync6 john2143.com "$V6_TS" ts
+                      sync6 balabusta.homes "$V6_INGRESS" @ '*' ;;
+                    *) alert "IPv6 egress $IP6 is outside 2600:4040:25fc:8d00::/56: prefix renumbered, AAAA left unchanged (runbook: docs/network-edge.md)" ;;
+                  esac
                   if [ "$FORCE" = 1 ] && [ "$fail" = 0 ]; then
                     curl -fsS -m 20 -H "Title: desec-ddns verify OK" -H "Priority: low" \
                       -d "forced run rewrote every record to $IP" "$NTFY" >/dev/null || { echo "ntfy post failed" >&2; fail=1; }
