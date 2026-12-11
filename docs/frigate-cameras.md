@@ -59,5 +59,5 @@ A 2304x1296 stream from a 4MP sensor is 16:9; detect does not have to match it.
 
 ## Known gaps
 
-- `dining_room` carries audio that nothing consumes yet: enabling `audio`/`- audio` would follow the five NVR cameras that listen for `bark`/`scream`/`speech`/`yell`, but a dining room is a deliberate privacy decision, so it is a card, not a default.
+- `dining_room` carries audio that nothing consumes yet: enabling `audio`/`- audio` would follow the five NVR cameras that listen for `bark`/`scream`/`speech`/`yell`, but a dining room is a deliberate privacy decision, so it is a card (Labs task #3358), not a default.
 - A pod restart can leave one NVR channel stalled for ~20 seconds (`No frames received from cam02 in 20 seconds`); the watchdog kills and restarts ffmpeg and it recovers. One stall on one channel is not a regression.
