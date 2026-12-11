@@ -439,12 +439,12 @@ def desec(tenants):
                 else:
                     error(f"desec: policy {sub} on token {tok['id'][:8]}: HTTP {status} {short(resp)}")
 
-        # PUT creates or replaces, so this is safe to repeat and it also
-        # repairs a record whose addresses no longer match EDGE_IPS.
+        # Bulk PUT on the collection creates a missing RRset or replaces a
+        # drifted one; the per-RRset PUT can only replace (404 when missing).
         for t, state in stale:
             sub = f"*.{t}.{cloud}"
-            status, resp = call("PUT", f"{base}/domains/{domain}/rrsets/{sub}/A/",
-                                {"subname": sub, "type": "A", "ttl": 900, "records": edge},
+            status, resp = call("PUT", f"{base}/domains/{domain}/rrsets/",
+                                [{"subname": sub, "type": "A", "ttl": 900, "records": edge}],
                                 f"{sub} A {edge} ({state})")
             if DRY_RUN or ok(status):
                 log(f"desec: {'would write' if DRY_RUN else 'wrote'} {sub} A {edge} ({state})")
