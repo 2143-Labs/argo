@@ -7,6 +7,8 @@
 #     drilldown, Factorio mod manager, Vikunja token refresh) arrives from it and
 #     would fire hub scenarios on our own traffic; the LAPI shares that signal
 #     with CAPI. See argo docs/network-edge.md, "LAN path to the WAN address".
+#   - fd00:1::1: the IPv6 LAN hairpin (lan-hairpin6 srcnat on the MikroTik) presents
+#     every hairpinned LAN client over IPv6 as this address, for the same reason.
 # Keep in sync with clientTrustedIps in workloads/{gateway,pocket-id,stalwart}/security-middlewares.yaml and apps/openbao.yaml.
 apiVersion: v1
 kind: ConfigMap
@@ -22,3 +24,4 @@ data:
       ip:
         - "108.56.153.222"
         - "192.168.5.49"
+        - "fd00:1::1"

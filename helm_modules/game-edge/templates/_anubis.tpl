@@ -410,6 +410,13 @@ spec:
 # In `default`, not {{ $ns }}: game HTTPRoutes live in `default` and an
 # ExtensionRef only resolves a Middleware in the route's own namespace. One per
 # environment (the name carries the route name), shared by every /ws rule.
+# trustForwardHeader: true passes Traefik's own X-Real-Ip to Anubis. The
+# entrypoint has no forwardedHeaders.trustedIPs, so it already deletes every
+# client-sent X-Forwarded-*/X-Real-Ip and sets X-Real-Ip to the socket peer;
+# with false, forwardAuth deletes that header too and Anubis can only derive
+# a *public* address from X-Forwarded-For, so every private client (LAN
+# hairpin 192.168.5.49 / fd00:1::1, direct 192.168.5.x) got a 500
+# "X-Real-IP header is not set". Adding entrypoint trustedIPs changes this.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware
 metadata:
@@ -420,7 +427,7 @@ metadata:
 spec:
   forwardAuth:
     address: http://anubis-ws.{{ $ns }}.svc.cluster.local/.within.website/x/cmd/anubis/api/check
-    trustForwardHeader: false
+    trustForwardHeader: true
     maxResponseBodySize: 1048576
 {{- end }}
 {{- end }}

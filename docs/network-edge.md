@@ -51,15 +51,19 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   times (2026-12-10), and it routes only its own `::/64` on-link. Every service
   therefore shares the one WAN address, only the port tells them apart, and every
   AAAA record is an alias of that address.
-- **IPv6 hairpin is static.** The v6 dst-nat rules carry no `in-interface-list`,
-  so LAN clients reach the WAN address too, and a `lan-hairpin6` pair does the
-  SNAT the IPv4 mirrors need: prerouting marks `lan-hairpin6` for
+- **IPv6 hairpin is static.** The v6 dst-nat rules carry no `in-interface-list`
+  but match `dst-address=2000::/3 dst-address-type=local` (only the router's own
+  global address, which follows a renumber), so LAN clients reach the WAN address
+  too, and a `lan-hairpin6` pair does the SNAT the IPv4 mirrors need: prerouting
+  marks `lan-hairpin6` for
   `in-interface-list=LAN dst-address-type=local`, and a srcnat rule rewrites those
   to `fd00:1::1`. Without it the translated flow leaves with the client's own ULA
   and never completes (measured 2026-12-10: dst-nat counter rose, no conntrack
   entry, TCP timed out; with the pair, 200). No script is needed, unlike the IPv4
   side: the `fd00:6::x` targets do not move, and `dst-address-type=local` follows
-  a Verizon renumber on its own.
+  a Verizon renumber on its own. Without that destination match the rules
+  captured LAN and pod IPv6 egress to the same ports anywhere on the internet
+  (2026-12-10, card #779).
 - LAN devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
 - **LAN path to the WAN address.** A LAN client that resolves a public name to
   `108.56.153.222` — Tailscale MagicDNS, a DoH browser, a hardcoded resolver — is
@@ -177,10 +181,10 @@ case: rule kept, Deployment `0/0`, Verizon forward gone.
    open even with the DMZ off, also forward it to `192.168.0.2`, same port.
 5. IPv6, when the service binds `::` (check `grep -c " 0A " /proc/net/tcp6`
    inside the pod, and `/proc/net/udp6` for UDP): one dst-nat rule, no interface
-   restriction so LAN clients hairpin, and no forward accept — the
-   `v6: any dst-nat flow is admitted` rule covers it.
+   restriction so LAN clients hairpin, but always the destination match above,
+   and no forward accept — the `v6: any dst-nat flow is admitted` rule covers it.
    ```
-   mikrotik-connect r '/ipv6 firewall nat add chain=dstnat action=dst-nat protocol=<udp|tcp> dst-port=<port> to-address=fd00:6::X/128 comment="<service> (<proto>/<port>) -> fd00:6::X"'
+   mikrotik-connect r '/ipv6 firewall nat add chain=dstnat action=dst-nat dst-address=2000::/3 dst-address-type=local protocol=<udp|tcp> dst-port=<port> to-address=fd00:6::X/128 comment="<service> (<proto>/<port>) -> fd00:6::X"'
    ```
    A service that listens only on `0.0.0.0` cannot use this: the rule would
    translate packets into a socket that never answers. The apex and wildcard AAAA
