@@ -128,12 +128,43 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | — (DMZ IPv6 Host; one redundant `36000` IPv6 pinhole) | 36000-37999 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `rots prod gameservers v6 (udp/36000-37999) -> fd00:6::32`: `/ipv6 firewall nat` dst-nat plus a `/ipv6 firewall filter` forward accept (`connection-nat-state=dstnat`) placed above `defconf: drop everything else not coming from LAN` (both added 2026-12-08) | `fd00:6::32` | rots prod (IPv6): the same `rots-gs-<i>-udp` Services, dual-stack. `rots6.john2143.com` AAAA is kept current by the DDNS CronJob, and the authserver offers it to clients as `udp6` |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
+| wg | 51821 | none: input rule `wireguard platform access` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below |
 | attic local | 8280 | none (goes to home-pi) | `192.168.0.154` | Attic cache used by the Hetzner nodes |
 | minecraft enigmatic skies | 25555 → 32565 | **none** | — | **dead**: nothing forwards 32565; remove it from Verizon |
 
 Every other `.6.x` service has no WAN path by design (LAN and tailnet only),
 including LiveKit's `50000/udp`. No TURN listener lives in this cluster at all
 any more: TURN is on the edges as plain `tcp/3478`, with no `turns:`/443 path.
+
+### Platform tunnel (`wg-platform`)
+
+Added 2026-12-11. The platform cluster's two cloud voters reach three home
+services over a second WireGuard interface on the router, so an app on the
+platform does not have to be NAT'd through `pite` (a Raspberry Pi) to reach
+home storage. The allow list lives here, on the router, not in a userspace
+proxy.
+
+| Piece | State |
+|---|---|
+| Interface | `wg-platform`, listen `udp/51821`, address `10.98.0.1/24`, running |
+| Peers | `platform: plat-bos (wg-home)` → `10.97.0.11/32`; `platform: plat-nyc (wg-home)` → `10.97.0.12/32`. Both reuse the voters' existing `wg-home` keypair; the voters dial `108.56.153.222:51821`, so no endpoint is stored on the router |
+| Input | `wireguard platform access`: accept `udp/51821` `in-interface-list=WAN`, placed before `defconf: drop all not coming from LAN` |
+| Forward | `wg: platform -> seaweed s3` (`192.168.6.31:8333`), `-> temporal` (`192.168.6.20:7233`), `-> typesense` (`192.168.6.34:8108`), then `wg: platform deny tunnel traffic not allowed above` (`log=yes log-prefix=wg-platform-drop`), all placed immediately before `wg: deny tunnel traffic not allowed above` |
+| Voter config | `dotfiles/nixos/platform/wg-home.nix` — the router is a second `wg-home` peer, `allowedIPsAsRoutes = true`, routes for those three `/32`s. The `/32`s are the only home addresses routable through the peer; the router's deny is what enforces it |
+
+The three forward accepts are for the app on the platform only. Nothing on
+`192.168.6.0/24` else is reachable from `10.98.0.0/24`; unmatched traffic is
+dropped and logged by the platform deny, exactly like the DOKS deny above it.
+
+Rollback, in order:
+
+```routeros
+/ip firewall filter remove [find where comment~"^wg: platform"]
+/ip firewall filter remove [find where comment="wireguard platform access"]
+/interface wireguard peers remove [find where comment~"^platform:"]
+/ip address remove [find where interface=wg-platform]
+/interface wireguard remove [find where name=wg-platform]
+```
 
 Verified 2026-10-16 from check-host.net: TCP 80, 443, 587, 993, 3478, 7881, 8280,
 18080, 25565 and 30033 connect from 3 of 3 nodes, and TCP 25 from 2 of 3; UDP
