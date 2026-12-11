@@ -77,6 +77,27 @@ itself, so `bao kv put consumers/data/<key>` writes one level too deep to
 `consumers/data/data/<key>` — where ESO will never read it and where the value
 silently becomes a dead copy.
 
+### Adding a key to a secret that already exists
+
+`bao kv put` **replaces the whole entry**. Putting only the new key drops every
+other key at that path, and because ESO extracts the entry whole with
+`creationPolicy: Owner`, that loss reaches the rendered `Secret`. Use
+`bao kv patch`, which merges:
+
+```fish
+set -l f (mktemp /dev/shm/seed-XXXXXX)
+printf '{"NEW_KEY":"value"}' > $f
+bao kv patch -mount=consumers john2143-com/<ns>/<name> @$f
+shred -u $f
+```
+
+A token without the `patch` capability still works — the CLI warns
+`we recommend that you add the "patch" capability` and falls back to a
+read/local update/write. That merges correctly but is not atomic against a
+concurrent writer, so grant `patch` on the path when convenient. Adding the
+`SONOFF_DINING_ROOM_WINDOW_*` camera keys to `frigate-creds` on 2026-12-10 went
+this way; verify the result with §4.
+
 ## 3. Declare the ExternalSecret
 
 Add one file per secret at `workloads/secrets/<ns>-<name>.yaml`. Its namespace must
@@ -120,10 +141,13 @@ sets before trusting the rendered `Secret`:
 
 ```fish
 kubectl get secret -n <ns> <name> -o json | jq -r '.data|keys[]' | sort
-bao kv get -mount=consumers -format=json data/john2143-com/<ns>/<name> | jq -r '.data.data|keys[]' | sort
+bao kv get -mount=consumers -format=json john2143-com/<ns>/<name> | jq -r '.data.data|keys[]' | sort
 ```
 
 The two lists must be identical. Check key sets only — **do not** print values.
+The `kv` CLI appends `data/` itself, so the key here carries no `data/` prefix;
+`-mount=consumers data/<key>` reads `consumers/data/data/<key>` and reports
+`No value found`.
 
 ## 5. Make rotation reach the pod
 
@@ -142,6 +166,15 @@ spec:
 a Helm-managed consumer, set it through the chart's `podAnnotations` value
 rather than editing a rendered file.
 
+A workload that starts referencing a **new** key before ESO's next refresh fails
+to start: the key is not in the rendered `Secret` yet, so the pod sits in
+`CreateContainerConfigError` until the refresh lands (up to `refreshInterval`).
+Forcing the refresh is one annotation, not a ten-minute wait:
+
+```fish
+kubectl annotate externalsecret -n <ns> <name> force-sync=(date +%s) --overwrite
+```
+
 Rotating an existing value is not the same job as adding one: the credential has
 to be valid in both places during the changeover. `2026-11-09-seaweedfs-s3-credential-rotation.md`
 works through that pattern (issue alongside the old value, move the consumers,
@@ -152,7 +185,8 @@ it for the SeaweedFS identities.
 
 - Never commit a secret value. This repository is **public**.
 - Never pass a value as a CLI argument or echo one to the terminal.
-- Always use the `-mount=` form of `bao kv put`.
+- Always use the `-mount=` form of `bao kv put` and `bao kv patch`; to add a key
+  to an existing entry, `patch` — never `put`.
 - Always verify key parity before trusting a rendered Secret, and always put the
   Reloader annotation on the pod template.
 
