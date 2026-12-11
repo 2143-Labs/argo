@@ -31,9 +31,8 @@ spec:
             kind: Middleware
             name: crowdsec-bouncer
       backendRefs:
-        - name: keda-add-ons-http-interceptor-proxy
-          namespace: keda
-          port: 8080
+        - name: balabusta
+          port: 80
 ---
 # http:// -> https://balabusta.homes for the apex and www (one hop). Separate from
 # gateway/john2143-http-to-https, which is at the Gateway API cap of 16 hostnames.
@@ -61,8 +60,7 @@ spec:
             hostname: balabusta.homes
             statusCode: 301
 ---
-# https://www.balabusta.homes -> https://balabusta.homes. No backend, so it never
-# wakes the scale-to-zero pod.
+# https://www.balabusta.homes -> https://balabusta.homes. Answered by Traefik; no backend.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
