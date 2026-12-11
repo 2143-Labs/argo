@@ -42,8 +42,9 @@ spec:
           resources:
             requests:
               cpu: 10m
-              # Always on now: request what nginx actually holds (7-day peak ~100 MiB).
-              memory: 112Mi
+              # Image 59+ runs 2 nginx workers (worker_processes auto started one per host
+              # core, ~100 MiB on big); measured ~4 MiB live on 2026-12-11.
+              memory: 32Mi
             limits:
               cpu: 500m
               memory: 256Mi
