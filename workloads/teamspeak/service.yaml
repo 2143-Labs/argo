@@ -23,7 +23,7 @@ kind: Service
 metadata:
   name: ts-voice
   annotations:
-    metallb.io/loadBalancerIPs: "192.168.6.15,fd00:6::15"
+    metallb.io/loadBalancerIPs: "192.168.6.15,2600:4040:25fc:8df1::15"
 spec:
   ipFamilyPolicy: PreferDualStack
   ipFamilies: [IPv4, IPv6]

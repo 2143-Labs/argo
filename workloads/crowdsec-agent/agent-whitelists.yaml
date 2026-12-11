@@ -9,6 +9,8 @@
 #     with CAPI. See argo docs/network-edge.md, "LAN path to the WAN address".
 #   - fd00:1::1: the IPv6 LAN hairpin (lan-hairpin6 srcnat on the MikroTik) presents
 #     every hairpinned LAN client over IPv6 as this address, for the same reason.
+#   - 2600:4040:25fc:8df0:: LAN clients: since NAT66 is gone, LAN clients reach
+#     Traefik directly from their own GUA, so that routed LAN /64 is whitelisted.
 # Keep in sync with clientTrustedIps in workloads/{gateway,pocket-id,stalwart}/security-middlewares.yaml and apps/openbao.yaml.
 apiVersion: v1
 kind: ConfigMap
@@ -25,3 +27,5 @@ data:
         - "108.56.153.222"
         - "192.168.5.49"
         - "fd00:1::1"
+      cidr:
+        - "2600:4040:25fc:8df0::/64"

@@ -76,6 +76,7 @@ spec:
         - 127.0.0.1/32
         - ::1/128
         - fd00::/8
+        - 2600:4040:25fc:8df0::/64
         - fe80::/10
 ---
 # Internal-only hosts (LAN + tailnet). Attach this middleware via ExtensionRef to
@@ -97,4 +98,5 @@ spec:
       - 127.0.0.1/32
       - ::1/128
       - fd00::/8
+      - 2600:4040:25fc:8df0::/64
       - fe80::/10

@@ -119,6 +119,7 @@ spec:
         - 127.0.0.1/32
         - ::1/128
         - fd00::/8
+        - 2600:4040:25fc:8df0::/64
         - fe80::/10
 
 ---
@@ -150,6 +151,7 @@ spec:
         - 127.0.0.1/32
         - ::1/128
         - fd00::/8
+        - 2600:4040:25fc:8df0::/64
         - fe80::/10
 ---
 # Game routes (helm_modules/game-edge): IP bans only, like noappsec. Its own name so
@@ -183,6 +185,7 @@ spec:
         - 127.0.0.1/32
         - ::1/128
         - fd00::/8
+        - 2600:4040:25fc:8df0::/64
         - fe80::/10
 ---
 # The booking host (book.aross.studio, workloads/odoo) must NEVER
@@ -223,4 +226,5 @@ spec:
         - 127.0.0.1/32
         - ::1/128
         - fd00::/8
+        - 2600:4040:25fc:8df0::/64
         - fe80::/10
