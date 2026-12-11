@@ -18,7 +18,7 @@ Naming rule (decided 2026-12-10, as more direct-RTSP cameras arrive):
 |---|---|---|
 | `cam01`–`cam06` | Reolink NVR, `rtsp://$NVR_USER:$NVR_PASS@$NVR_HOST/h264Preview_0N_*` | `_main` for the LPR cameras, `_sub` for the rest; hardware-decode preset differs per camera |
 | `cam08` | eufy doorbell, `192.168.5.59/live0` | no audio track |
-| `dining_room` | Sonoff, `192.168.5.81:554/av_stream/ch0` | H.264 2304x1296@10 with PCM A-law 8 kHz mono audio; audio is **not** enabled |
+| `dining_room` | Sonoff, `192.168.5.81:554/av_stream/ch0` | H.264 2304x1296@10, PCM A-law 8 kHz mono audio; audio detection on since 2026-12-11 (an explicit privacy call, not a default — Labs #3358) |
 
 Every camera credential lives in the single KV entry `consumers/data/john2143-com/default/frigate-creds`, rendered into `Secret/default/frigate-creds` by the `frigate-creds` ExternalSecret. There is deliberately no per-camera Secret: the pod receives all camera credentials regardless, so splitting the identity adds files without adding isolation.
 
@@ -59,5 +59,4 @@ A 2304x1296 stream from a 4MP sensor is 16:9; detect does not have to match it.
 
 ## Known gaps
 
-- `dining_room` carries audio that nothing consumes yet: enabling `audio`/`- audio` would follow the five NVR cameras that listen for `bark`/`scream`/`speech`/`yell`, but a dining room is a deliberate privacy decision, so it is a card (Labs task #3358), not a default.
 - A pod restart can leave one NVR channel stalled for ~20 seconds (`No frames received from cam02 in 20 seconds`); the watchdog kills and restarts ffmpeg and it recovers. One stall on one channel is not a regression.
