@@ -1,7 +1,12 @@
-# Household WAN IP. LAN clients that resolve public hostnames hairpin through the
-# Verizon CR1000B and reach Traefik as this address, so without this every LAN
-# burst (Grafana drilldown, Factorio mod manager, Vikunja token refresh) fires
-# hub scenarios on our own IP and the LAPI shares the signal with CAPI.
+# Household addresses that must never feed CrowdSec's shared signal. Two paths
+# produce them:
+#   - 108.56.153.222: the old Verizon hairpin (LAN -> CR1000B -> back in) and any
+#     LAN client that still leaves through the CR1000B.
+#   - 192.168.5.49: since 2026-12-10 the LAN hairpin on the MikroTik src-nats
+#     every hairpinned LAN client to this one address, so every LAN burst (Grafana
+#     drilldown, Factorio mod manager, Vikunja token refresh) arrives from it and
+#     would fire hub scenarios on our own traffic; the LAPI shares that signal
+#     with CAPI. See argo docs/network-edge.md, "LAN path to the WAN address".
 # Keep in sync with clientTrustedIps in workloads/{gateway,pocket-id,stalwart}/security-middlewares.yaml and apps/openbao.yaml.
 apiVersion: v1
 kind: ConfigMap
@@ -11,8 +16,9 @@ metadata:
 data:
   home-wan-whitelist.yaml: |
     name: john2143/home-wan-whitelist
-    description: "Discard events from the household WAN IP (hairpinned LAN traffic)"
+    description: "Discard events from the household WAN IP and the LAN hairpin source (hairpinned LAN traffic)"
     whitelist:
-      reason: "household WAN IP (hairpin NAT)"
+      reason: "household WAN IP and LAN hairpin SNAT (hairpin NAT)"
       ip:
         - "108.56.153.222"
+        - "192.168.5.49"

@@ -105,7 +105,11 @@ spec:
       # the mount must exist on every node before this lands.
       banFilePath: /etc/traefik/ban-page/ban.html
       # Home, tailnet, and cluster clients must not trigger or receive CrowdSec bans.
-      # The WAN IP remains explicit because hairpin NAT presents LAN clients as public.
+      # The WAN IP stays explicit for the old Verizon-hairpin path (and for any client
+      # that still leaves through the CR1000B). Since 2026-12-10 the LAN hairpin on the
+      # MikroTik presents every hairpinned LAN client as 192.168.5.49, which the
+      # 192.168.0.0/16 entry below already covers; see argo docs/network-edge.md,
+      # "LAN path to the WAN address".
       clientTrustedIps:
         - 108.56.153.222/32
         - 10.0.0.0/8
