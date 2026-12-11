@@ -1,3 +1,9 @@
+# balabusta.homes is a client-facing brand site: always on, never scale-to-zero. Behind the
+# KEDA HTTP interceptor it woke ~15 times a day, almost always for one bot request,
+# and every cold start answered real visitors, Googlebot (a 5xx on /robots.txt stops
+# Google crawling the site for 12 h) and link-preview fetchers with a 503 placeholder.
+# Static nginx at ~0.2 mCPU and ~100 MiB is cheaper than that. KEDA keeps the HPA:
+# at least one pod, up to three when average CPU passes 100m.
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject
 metadata:
@@ -6,16 +12,15 @@ metadata:
 spec:
   scaleTargetRef:
     name: balabusta
-  minReplicaCount: 0
-  maxReplicaCount: 1
-  cooldownPeriod: 1800
+  minReplicaCount: 1
+  maxReplicaCount: 3
   advanced:
     horizontalPodAutoscalerConfig:
       behavior:
         scaleDown:
           stabilizationWindowSeconds: 600
   triggers:
-    - type: external-push
+    - type: cpu
+      metricType: AverageValue
       metadata:
-        scalerAddress: keda-add-ons-http-external-scaler.keda:9090
-        interceptorRoute: balabusta
+        value: "100m"
