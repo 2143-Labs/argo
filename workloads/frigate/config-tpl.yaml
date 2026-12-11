@@ -633,6 +633,13 @@ data:
           retain:
             default: 30
       dining_room:
+        audio:
+          enabled: true
+          listen:
+          - bark
+          - scream
+          - speech
+          - yell
         detect:
           enabled: true
           fps: 5
@@ -645,6 +652,7 @@ data:
             roles:
             - record
             - detect
+            - audio
         motion:
           threshold: 30
         objects:
