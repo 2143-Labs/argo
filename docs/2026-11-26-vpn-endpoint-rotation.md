@@ -87,3 +87,31 @@ fixed both the iPad and the iPhone.
 - In the first ~90 s after the test client joined, de and ee failed every check; the same checks
   passed two minutes later. Give a newly joined client time before judging an endpoint.
 - Live counters then showed John's iPad on jp (direct) and iPhone on de (DERP) forwarding traffic.
+
+## Routing and image decisions (2026-12-10)
+
+These were decided after the remake above. The chart comments explain the mechanism; this section
+records what the owner accepted.
+
+- **One trip to Mullvad, not two (#269).** tailscaled's own sockets (fwmark `0x80000`: WireGuard
+  UDP, DERP, control) leave through the pod network. Only traffic forwarded for exit-node clients
+  enters tun0, and it is blackholed when tun0's route is missing. Client RTT to a node fell from
+  186–490 ms to 2–6 ms; TLS through an exit fell from 7.8–11 s to 0.2–0.55 s. Accepted trade-offs:
+  - tailnet peers see the exit pods at the home WAN address, like every other home node. Websites
+    still see only Mullvad exit IPs;
+  - exit-node clients can no longer reach pods on the host node's pod subnet (that access was
+    never intended).
+- **No log upload (#276).** The tailscale container sets `TS_NO_LOGS_NO_SUPPORT=true`. With
+  headscale the uploads are useless, and they paired node identity with the home IP. NixOS hosts set
+  `services.tailscale.disableUpstreamLogging` in dotfiles for the same reason.
+- **Images under Renovate (#280).** Both images are pinned as tag plus multi-arch index digest and
+  arrive together in one "VPN exit-node images" PR without the dependency-dashboard gate. Tailscale
+  is held to stable (even) minor versions. Automerge stays off.
+- **How to test an exit.** Use a throwaway client (ephemeral preauth key, userspace `tailscaled`
+  with a SOCKS5 port, logged out afterwards), not the workstation's own exit-node setting.
+- **A newly joined client can wait ~16 minutes.** On 2026-12-10 a MetalLB BGP re-announcement of
+  the traefik VIP `192.168.6.6` silently broke every long-lived connection to headscale. The pods'
+  control streams stalled until TCP timed out, and only then did they learn about the new client.
+  Clients that were already connected were unaffected. If a new client cannot use any exit, check
+  whether the pods list it (`tailscale --socket=/tmp/tailscaled.sock status`) before suspecting
+  the routing.
