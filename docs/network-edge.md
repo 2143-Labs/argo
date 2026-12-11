@@ -26,8 +26,16 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   outside to the unlisted port 40404 hit its `defconf: drop all not coming from LAN`
   input rule. Before the DMZ, unlisted ports never reached the MikroTik.
 - **A public port needs only its MikroTik dst-nat** to the service's `.6.x` address.
-  The per-port Verizon forwards to `192.168.0.2` below predate the DMZ and are now
-  redundant. They are kept so that turning the DMZ off does not close those ports.
+  The DMZ carries every port, so inbound reachability does not depend on a Verizon
+  forward: with the whole forward table removed, `443 80 25 587 993 7777 30033`
+  still answer (measured 2026-12-10). The table is nevertheless a live surface with
+  unexplained behaviour — emptying it on 2026-12-10 took the entire edge down and
+  re-adding a forward restored it, while the DMZ read as active both before and
+  after — so record what is there and never empty it as an experiment.
+  Entries targeting `192.168.0.152` are duplicates for a second reason: that
+  address is the MikroTik's own DHCP address on `2GWAN` (`/ip dhcp-client` bound),
+  so they land on the same box as `.0.2` and would misroute if the lease were ever
+  handed to another device.
 - `home-pi` (`192.168.0.154`) sits on the Verizon LAN beside the MikroTik, so its
   forward bypasses the MikroTik.
 - Inbound IPv6 reaches the WAN address `2600:4040:25fc:8d00:6f4:1cff:fee3:7127`
@@ -35,8 +43,41 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   why the DDNS CronJob keeps the AAAA). It is dst-nat'd (NAT66) by
   `/ipv6 firewall nat` rules. Only the `rots prod (IPv6)` row below uses this. LAN
   devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
-- LAN clients resolve public names straight to the gateway (see
-  [lan-dns.md](lan-dns.md)); hairpinning through Verizon is only the fallback.
+- **LAN path to the WAN address.** A LAN client that resolves a public name to
+  `108.56.153.222` — Tailscale MagicDNS, a DoH browser, a hardcoded resolver — is
+  dst-nat'd by the MikroTik to the same `.6.x` target the WAN rule uses, matched
+  on `in-interface-list=LAN dst-address-list=wan-public`. Every WAN dst-nat rule
+  has a mirror commented `lan hairpin: <the WAN rule's comment>`; the router
+  script `lan-hairpin` (run by `/tool netwatch lan-hairpin` every minute) keeps
+  `wan-public` equal to the public IPv4 and re-copies each mirror's
+  `to-addresses` from its WAN rule, so `ingress-follow` moving the VIP moves them
+  too. These mirrors are derived, never hand-edited. The CR1000B is not involved:
+  it loops UDP back to the MikroTik but not TCP, which is why LAN clients could
+  not reach `443`, `993`, `7777` and friends through the WAN address.
+  - **The mirrors need SNAT to work.** The `.6.x` targets sit on the same
+    `bridge` as the clients, so a reply from a translated address is switched
+    straight back to the client without crossing the router; conntrack then
+    never rewrites the source to `108.56.153.222` and the client rejects a
+    SYN-ACK from `192.168.6.35` (captured on a client, 2026-12-10). Hairpin
+    connections are therefore connection-marked in `prerouting` — before dstnat,
+    while the pre-NAT public destination is still visible — and src-nat'd to
+    `192.168.5.49/32` on `bridge`, which forces the reply through the router.
+    Services therefore see `192.168.5.49` as the client. `lan-hairpin` creates
+    and repairs all three pieces (the address, the mark rule, the srcnat rule).
+    Direct dials to a VIP are untouched: the mark matches only the public IPv4.
+    `.49` is the last address of the static range; `.254` is the iDRAC and the
+    DHCP pool is `.50`–`.254`.
+  - **Adding a public port:** add the WAN dst-nat rule as usual; the next
+    `lan-hairpin` run creates its mirror. Nothing else to edit.
+  - **No `wan-public` entry** (router rebooted before the script ran once): LAN
+    clients fall back to the CR1000B path — UDP works, TCP does not.
+  - `wan-public` follows `john2143.com`'s public A record and is never fresher
+    than it: after a Verizon renumber the mirror is stale until the DDNS CronJob
+    (`*/15`, TTL 3600) updates the record and caches expire. Public clients are
+    stale for the same interval, by construction.
+  - LAN clients no longer receive split-horizon answers: the router's six
+    `comment="lan-dns forward"` entries are gone, and every client resolves the
+    public record and takes the path above.
 
 ## Public ports (live 2026-11-10)
 
