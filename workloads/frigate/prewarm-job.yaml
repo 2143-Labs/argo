@@ -1,0 +1,30 @@
+# Pulls the Frigate image into the node cache before the Deployment switches to it. The
+# Deployment is strategy: Recreate, so without this the fetch runs with cameras already down
+# (Dec 9: 20m38s). PreSync executes while the old pod still serves; if the pull fails the sync
+# fails and the old pod keeps running. The tag here MUST match
+# workloads/frigate/deployment.yaml — renovate's container-image manager rewrites every
+# `image:` in workloads/ for the same dependency, so a bump updates both in one PR.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: frigate-image-warm
+  namespace: default
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 1
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      restartPolicy: Never
+      nodeSelector:
+        kubernetes.io/hostname: big
+      containers:
+        - name: warm
+          image: ghcr.io/blakeblackshear/frigate:0.18.4-tensorrt
+          imagePullPolicy: IfNotPresent
+          command: ["/bin/sh", "-c", "echo frigate image cached"]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits:   {cpu: 100m, memory: 64Mi}
