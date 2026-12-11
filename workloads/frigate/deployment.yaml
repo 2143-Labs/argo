@@ -16,14 +16,30 @@ spec:
       labels: {app: frigate}
     spec:
       initContainers:
+        # Renders config-tpl by envsubst-equivalent substitution. Runs on the Frigate image the
+        # pod already pulls, so startup needs no Alpine CDN round trip and no second image
+        # (the apk add gettext version cost ~15 s plus an image pull on every boot).
+        # string.Template matches envsubst for this template: the only $ forms in
+        # config-tpl.yaml are the eight ${...} placeholders below, all supplied here.
         - name: config-subst
-          image: docker.io/library/alpine:3.25
-          command: ["/bin/sh", "-c"]
+          image: ghcr.io/blakeblackshear/frigate:0.18.4-tensorrt
+          imagePullPolicy: IfNotPresent
+          command: ["python3", "-c"]
           args:
             - |
-              apk add --no-cache gettext
-              envsubst < /config-tpl/config.yml > /config-out/config.yml
-              chown 1000:1000 /config-out/config.yml
+              import os, string
+              keys = (
+                  "NVR_USER", "NVR_PASS", "NVR_HOST",
+                  "EUFY_USER", "EUFY_PASS", "MQTT_PASS",
+                  "SONOFF_DINING_ROOM_WINDOW_USER", "SONOFF_DINING_ROOM_WINDOW_PASS",
+              )
+              values = {k: os.environ.get(k, "") for k in keys}
+              with open("/config-tpl/config.yml") as fh:
+                  rendered = string.Template(fh.read()).substitute(values)
+              with open("/config-out/config.yml", "w") as fh:
+                  fh.write(rendered)
+              os.chmod("/config-out/config.yml", 0o644)
+              os.chown("/config-out/config.yml", 1000, 1000)
           env:
             - {name: NVR_USER, valueFrom: {secretKeyRef: {name: frigate-creds, key: NVR_USER}}}
             - {name: NVR_PASS, valueFrom: {secretKeyRef: {name: frigate-creds, key: NVR_PASS}}}
@@ -34,14 +50,17 @@ spec:
             - {name: SONOFF_DINING_ROOM_WINDOW_PASS, valueFrom: {secretKeyRef: {name: frigate-creds, key: SONOFF_DINING_ROOM_WINDOW_PASS}}}
             - {name: MQTT_PASS, valueFrom: {secretKeyRef: {name: frigate-creds, key: MQTT_PASS}}}
           resources:
-            requests: {cpu: "100m", memory: "64Mi"}
-            limits:   {cpu: "100m", memory: "64Mi"}
+            requests: {cpu: "100m", memory: "128Mi"}
+            limits:   {cpu: "100m", memory: "128Mi"}   # equal, or the pod drops to Burstable
           volumeMounts:
             - {name: config-tpl, mountPath: /config-tpl, readOnly: true}
             - {name: config, mountPath: /config-out}
       containers:
         - name: frigate
           image: ghcr.io/blakeblackshear/frigate:0.18.4-tensorrt
+          # The PreSync hook Job (prewarm-job.yaml) fetches this image while the old pod still
+          # serves, so the pull must not re-run here on a floating tag.
+          imagePullPolicy: IfNotPresent
           env:
             - {name: PLUS_API_KEY, valueFrom: {secretKeyRef: {name: frigate-creds, key: PLUS_API_KEY}}}
           resources:
@@ -52,6 +71,20 @@ spec:
             - {containerPort: 8554, name: go2rtc-tcp}
             - {containerPort: 8555, name: go2rtc-udp, protocol: UDP}
             - {containerPort: 1984, name: go2rtc-api}
+          # Startup takes tens of seconds after the image is local, and before this change
+          # nothing in Kubernetes reported when the API was actually answering. /api/version
+          # answers unauthenticated as soon as the web server binds.
+          startupProbe:
+            httpGet: {path: /api/version, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /api/version, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          # No livenessProbe on purpose: restarting mid-recording costs more than a slow boot.
           volumeMounts:
             - {name: config, mountPath: /config}
             - {name: recordings, mountPath: /media/frigate}
