@@ -1,17 +1,24 @@
 # LAN and cluster DNS (`lan-dns`)
 
-**Status:** stage 1 (LAN clients) live since 2026-10-11 (UTC). Stage 2 (pods) is
-pending on board card #23 ("LAN DNS stage 2", 2143 Labs AI Tasks; stage 1 was
-#22), gated on a clean 7-day soak, read on or after 2026-10-18T02:15Z: no
-failovers in Loki, both lan-dns pods `2/2`, `check-lan-dns.sh 192.168.5.1` exits 0.
+**Status:** stage 1 (LAN clients) live since 2026-10-11 (UTC); its client-facing
+half was retired on 2026-12-10, when LAN clients moved to the public record plus
+the LAN hairpin. Stage 2 (pods) is pending on board card #23 ("LAN DNS stage 2",
+2143 Labs AI Tasks; stage 1 was #22), gated on a clean 7-day soak: no lan-dns
+failovers in Loki, both lan-dns pods `2/2`, `check-lan-dns.sh 192.168.6.30` exits
+0. (The gate used to be read against `192.168.5.1`, which answers publicly now and
+would MISMATCH by design.)
 
 ## Contract
 
 A hostname on an HTTPRoute or TLSRoute attached to `shared-gateway`, inside one
-of the six zones below, resolves to the gateway address `192.168.6.11` for LAN
-clients within about 90 s of the route being applied (route informer, plus
-`cache 30` in lan-dns, plus at most 60 s in the router cache). Pods get the same
-after stage 2. Nothing else to do.
+of the six zones below, is answered by lan-dns with the gateway address
+`192.168.6.6` within about 90 s of the route being applied (route informer, plus
+`cache 30`). Since 2026-12-10 the router does not ask lan-dns on behalf of LAN
+clients: its only caller is the router script `ingress-follow`, which runs
+`:resolve "john2143.com" server=192.168.6.30` every minute to keep the WAN 80/443
+dst-nat pointed at the current gateway VIP. LAN clients resolve the public record
+and take the LAN hairpin ([network-edge.md](network-edge.md), "LAN path to the WAN
+address"). Pods get the same answers after stage 2. Nothing else to do.
 
 Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
 `chess.dsstar.us`, `mm.b.hero.rehab`.
@@ -20,7 +27,7 @@ Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
 
 | Client | Resolves via | Behavior |
 |---|---|---|
-| LAN client | DHCP → router `192.168.5.1` → `/ip dns static` FWD entries (`comment="lan-dns forward"`) for the six zones → `lan-dns` `192.168.6.30` | Other names: router upstream `1.1.1.1`. If lan-dns stops answering, netwatch disables the forwards and these zones resolve publicly until it recovers |
+| LAN client | DHCP → router `192.168.5.1` → public DNS (`1.1.1.1`), then the LAN hairpin on the MikroTik ([network-edge.md](network-edge.md), "LAN path to the WAN address") | Route hostnames resolve to the public WAN address and are dst-nat'd to the gateway VIP. The router no longer forwards the zones for clients |
 | Pod | **Stage 2, pending:** kube-dns `10.43.0.10` → `coredns-custom` (dotfiles). `split-horizon.server` will send the six zones to `192.168.6.30`; `ts.2143.me` is carved out to MagicDNS (`/etc/resolv.conf` → `100.100.100.100`). Until then pods use the hand-kept `hosts.split-horizon` | Public zones fall back to `1.1.1.1` if lan-dns is unreachable. `.ts` route names come from headscale `extra_records`. Tailnet machine names (`nas.ts`, `office.ts`) resolve to their `100.64.` addresses, which Longhorn backups (`nfs://nas.ts.2143.me`) and llm-proxy (`office.ts.2143.me:11434`) depend on |
 | Tailnet device | MagicDNS `100.100.100.100` → headscale | `.ts.2143.me` via `extra_records` (hand-kept, `workloads/headscale/configmap.yaml`), plus the public booking host `book.aross.studio` (John's remote admin; other members cannot reach `.6.6`); everything else public (hairpin) |
 | Node shell (closet, nas, …) | `100.100.100.100` | Public (hairpin) |
@@ -45,14 +52,16 @@ Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
 - Answer TTL is at most 60 (`cache 30` caps it at 30 in practice). On the router,
   an answer with TTL ≤ 60 came from lan-dns; larger TTLs are public answers.
 
-### The zone list lives in four places
+### The zone list lives in three places
 
 1. The zone line after `# lan-dns-zones` in `workloads/lan-dns/configmap.yaml`.
 2. The `k8s_gateway` line in the same file. CI
    (`scripts/validate-lan-dns-zones.sh`) checks that 1 and 2 match and that every
    route hostname in the repo is inside a zone.
-3. The router FWD entries (`comment="lan-dns forward"`).
-4. Dotfiles `coredns-custom` `split-horizon.server` (from stage 2 on).
+3. Dotfiles `coredns-custom` `split-horizon.server` (from stage 2 on).
+
+The router's `comment="lan-dns forward"` entries are gone as of 2026-12-10, so
+there is no fourth place to keep in sync.
 
 ## How to
 
@@ -62,18 +71,19 @@ Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
   read `.ts` names from it; LAN clients get route names automatically.
 - **New domain:**
   1. Add it to places 1 and 2.
-  2. On the router:
-     `mikrotik-connect r '/ip dns static add name=<zone> type=FWD forward-to=192.168.6.30 match-subdomain=yes comment="lan-dns forward"'`.
-     `match-subdomain=yes` also covers the zone apex (verified 2026-10-11).
-  3. After stage 2: dotfiles place 4, then the owner rebuilds closet and deletes
+  2. After stage 2: dotfiles place 3, then the owner rebuilds closet and deletes
      the `kube-system` coredns pods one at a time (`reload` does not notice
      imported files).
+     Until stage 2, nothing else: LAN clients resolve the public zone directly
+     and take the hairpin, so no router change is needed. (Before 2026-12-10 this
+     step was a `/ip dns static` FWD entry `comment="lan-dns forward"`; those
+     entries are gone.)
 - **Non-HTTP LoadBalancer name** (mail, gRPC): add a line to the `hosts` block in
   `workloads/lan-dns/configmap.yaml` and keep it in sync with the Service's LB IP.
 - **Name whose LAN answer must be the public one:** label **every** route that
   lists the hostname with `k8s-gateway.dns/ignore: "true"` and a reason comment.
   One unlabelled route carrying the same hostname still makes lan-dns answer
-  `.6.11`. Find them with
+  `.6.6`. Find them with
   `kubectl --context closet-as-admin get httproute,tlsroute,grpcroute -A -o yaml | grep -n '<name>'`.
 
   `dino-dash`, `moss-and-wool` and `how-poe-sale` carry the label on both of
@@ -94,14 +104,19 @@ Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
 
 ## Which devices it covers
 
-| Devices | Covered? |
+Since 2026-12-10 nothing on the LAN is "covered": the router answers LAN clients
+from public DNS, and every client — DHCP DNS, MagicDNS, a hardcoded resolver, a
+DoH browser — reaches route hostnames through the LAN hairpin. lan-dns's only
+consumer is the router's own `ingress-follow`.
+
+| Devices | Resolution |
 |---|---|
-| Anything using DHCP DNS (router `192.168.5.1`) | Yes, automatically; no client change |
-| Tailscale devices (office, all k3s nodes, phones or laptops with Tailscale on) | No: MagicDNS → `1.1.1.1`; they hairpin. Unchanged |
-| Hardcoded resolvers seen in conntrack: `eight-pod` (→ `1.1.1.1`), `192.168.5.8` (→ `8.8.8.8`), `2LM6LY3` (→ `204.14.183.1`) | No; they hairpin. Unchanged |
-| Browsers with DNS-over-HTTPS, Android Private DNS | No; they hairpin. Unchanged |
-| IPv6 DNS | The router used to pass Verizon's `2600:4040:25fc:8d00::1` (public answers) to LAN devices in RAs and DHCPv6. Since 2026-10-11 RAs carry no DNS (`/ipv6 nd advertise-dns=no`) and DHCPv6 `ula-dhcp` hands out `fd00:1::1` (option `dns-router-ula`, code 23). Clients pick it up at their next renew (lease 3 d) |
-| DNSSEC-validating stubs | Reject any split answer for the five signed zones (`hero.rehab` is unsigned); same as before |
+| Anything using DHCP DNS (router `192.168.5.1`) | Public answer from `1.1.1.1`; the hairpin reaches the VIP |
+| Tailscale devices (office, all k3s nodes, phones or laptops with Tailscale on) | MagicDNS → public answer; the hairpin reaches the VIP |
+| Hardcoded resolvers seen in conntrack: `eight-pod` (→ `1.1.1.1`), `192.168.5.8` (→ `8.8.8.8`), `2LM6LY3` (→ `204.14.183.1`) | Public answer; the hairpin reaches the VIP |
+| Browsers with DNS-over-HTTPS, Android Private DNS | Public answer; the hairpin reaches the VIP |
+| IPv6 DNS | Unchanged: RAs carry no DNS since 2026-10-11 (`/ipv6 nd advertise-dns=no`) and DHCPv6 `ula-dhcp` hands out `fd00:1::1` (option `dns-router-ula`, code 23). The hairpin and its `wan-public` list are IPv4 only, so a client that resolves an AAAA still leaves over its own IPv6 route — the DDNS-kept AAAA points at the same box, but only the `rots prod (IPv6)` port is dst-nat'd there |
+| DNSSEC-validating stubs | Every answer is now the public one for these zones, so nothing is contradicted |
 
 ## Availability design
 
@@ -111,37 +126,27 @@ Zones: `2143.me`, `john2143.com`, `aross.studio`, `balabusta.homes`,
   sync and has no readiness hook of its own, so without the sidecar a pod could be
   Ready and answer nothing. `john2143.com` is the HTTP→HTTPS redirect route
   (`default/john2143-http-to-https`); if that route ever disappears, every pod goes
-  unready, MetalLB stops announcing `.30`, and the router fails over (below).
+  unready and MetalLB stops announcing `.30`.
 - **2 replicas on different nodes** (required anti-affinity), `maxUnavailable: 0`,
   PDB `minAvailable: 1`.
-- **Router failover.** Netwatch `lan-dns` resolves `john2143.com` via
-  `192.168.6.30` every 10 s (timeout 3 s). When it goes down, script
-  `lan-dns-down` starts `lan-dns-watch` (at most one copy). The watcher re-checks
-  every 5 s **for as long as netwatch stays down**: an answer inside
-  `192.168.0.0/16` resets the count; a timeout or any other answer (e.g. the
-  public IP, which lan-dns returns when the Gateway has no address) counts as bad.
-  After 3 bad results in a row it disables the `lan-dns forward` entries, flushes
-  the cache and logs `lan-dns down: LAN forwards disabled` (topic warning). LAN
-  clients then get public answers. If netwatch goes up first, the watcher logs
-  `lan-dns watch: netwatch up again, no failover` and exits. On recovery
-  `lan-dns-up` re-enables the forwards and logs `lan-dns up: LAN forwards
-  enabled`. Worst case, LAN lookups in the zones fail for about a minute before
-  failover. There is no `ignore-initial-up`, so after a router reboot the initial
-  "up" re-enables the forwards.
-
-  Why a loop (2026-10-16): netwatch runs the down-script only on the up→down
-  transition. The earlier script re-checked 3 times once; on 2026-10-16 one of
-  those checks succeeded while lan-dns was going unready, so it never failed over
-  and the forwards pointed at an unreachable resolver for 3 hours.
+- **Router failover.** The router no longer depends on lan-dns for client
+  resolution; `ingress-follow` keeps its current dst-nat target when the lookup
+  fails, which is the same fail-safe as before. The `lan-dns-up`, `lan-dns-down`
+  and `lan-dns-watch` scripts and the `lan-dns` netwatch were removed on
+  2026-12-10.
 - **WAN ingress follows lan-dns.** Router script `ingress-follow` (netwatch
-  `test-script`, every 1 min) resolves `john2143.com` through the router's DNS
-  and points the WAN 80/443 dst-nat rules at the answer when it is inside
-  `192.168.6.0/24`. While lan-dns is down the router resolves publicly, the
-  guard rejects the answer, and the last target is kept
-  ([record](2026-10-15-fungible-ingress.md)).
+  `test-script`, every 1 min) runs
+  `:resolve "john2143.com" server=192.168.6.30` — it asks lan-dns explicitly,
+  because the router no longer forwards the zones and a plain `:resolve` would
+  return the public address — and points the WAN 80/443 dst-nat rules at the
+  answer when it is inside `192.168.6.0/24`. On a timeout or any other answer the
+  guard rejects it and the last target is kept
+  ([record](2026-10-15-fungible-ingress.md)). The `lan-hairpin` mirrors copy that
+  target on their next run.
 - **Alerts** (`workloads/observability/grafana-dashboards/lan-dns-alerts.yaml`):
-  `lan-dns-replicas` (fewer than 2 available pods for 5 min) and
-  `lan-dns-failover` (any `lan-dns down` warning from the router in 15 min).
+  `lan-dns-replicas` (fewer than 2 available pods for 5 min) is live;
+  `lan-dns-failover` (any `lan-dns down` warning from the router in 15 min) can no
+  longer fire, because that script was removed on 2026-12-10.
 - **No NetworkPolicy.** The per-node SNAT `ipBlock` list used by the covered
   namespaces would turn a node addition or podCIDR change into silent partial loss
   of LAN DNS. Recorded in `workloads/network-policies/00-pattern.yaml`.
@@ -152,12 +157,16 @@ Run from office in `~/repos/argo`, in this order.
 
 1. **Which resolver is wrong?**
    ```
-   nix develop -c ./scripts/check-lan-dns.sh 192.168.5.1
    nix develop -c ./scripts/check-lan-dns.sh 192.168.6.30
    nix develop -c ./scripts/check-lan-dns.sh 10.43.0.10
    ```
-   LAN, then lan-dns itself, then pods. Exit 0 means every row is OK; the first
-   resolver that fails localizes the fault. (Pods show MISMATCHes until stage 2.)
+   lan-dns itself, then pods. Exit 0 means every row is OK; the first resolver
+   that fails localizes the fault. (Pods show MISMATCHes until stage 2.)
+   **Do not run it against `192.168.5.1` any more:** since 2026-12-10 the router
+   answers LAN clients from public DNS, so every row there is a MISMATCH by
+   design. What to check instead is the hairpin — `curl -sS -o /dev/null -w
+   '%{http_code}\n' https://john2143.com/` from a LAN host, which must print
+   `301` ([network-edge.md](network-edge.md), "LAN path to the WAN address").
 2. **Is lan-dns up?**
    `kubectl --context closet-as-admin -n lan-dns get deploy,pod,svc -o wide`:
    pods `2/2` Ready, EXTERNAL-IP `192.168.6.30,fd00:6::30`.
@@ -169,7 +178,7 @@ Run from office in `~/repos/argo`, in this order.
    these zones.
 3. **Probe from outside the cluster:**
    `mikrotik-connect r ':put [:resolve tasks.2143.me server=192.168.6.30]'`
-   must print `192.168.6.11`. Use the router, not `dig` on office or pite: those
+   must print `192.168.6.6`. Use the router, not `dig` on office or pite: those
    are k3s nodes, so `dig @192.168.6.30` from them goes through their own
    kube-proxy and proves nothing about the BGP path. The router's `:resolve`
    against v6 VIPs (`server=fd00:6::30`, and other `fd00:6::` VIPs) fails with
@@ -181,15 +190,19 @@ Run from office in `~/repos/argo`, in this order.
    `k8s-gateway.dns/ignore`.
 5. **Router side:**
    - `mikrotik-connect r '/ip dns static print terse where comment="lan-dns forward"'`:
-     6 entries. An `X` flag means they are disabled, i.e. failed over.
-   - `mikrotik-connect r '/tool netwatch print detail where name="lan-dns"'`: `status`.
-   - Failover history in Loki: `{job="mikrotik", level="warning"} |= "lan-dns"`.
-     Keep `level="warning"`: the router's info-level audit line for any script
-     edit echoes the script source, which contains the same text.
-   - Then `mikrotik-connect r '/ip dns cache flush'`.
+     empty. The six FWD entries were removed on 2026-12-10; anything here is a
+     leftover and should be deleted.
+   - `mikrotik-connect r ':put [:resolve "john2143.com" server=192.168.6.30]'`
+     must print `192.168.6.6` (the current gateway VIP). This is exactly what
+     `ingress-follow` does every minute.
+   - `mikrotik-connect r '/ip firewall nat print detail where comment="ingress https (tcp/443) -> traefik VIP (ingress-follow)"'`:
+     `to-addresses` is the VIP every WAN and hairpin client reaches.
+   - `mikrotik-connect r '/log print where topics~"script" and message~"ingress-follow"'`:
+     a `keeping current dst-nat target` warning means the lookup failed or fell
+     outside `192.168.6.0/24`; the target is then stale but working.
    - Selecting a static A record by name needs `and type=A`
      (`[find name="john2143.com" and type=A]`); a bare `find name=` also matches
-     the FWD entry for the zone apex.
+     any FWD entry for the zone apex.
 6. **Pod side (after stage 2):**
    `kubectl --context closet-as-admin -n kube-system get cm coredns-custom -o yaml`
    shows the forward. If it was just changed, delete the coredns pods one at a
@@ -201,31 +214,38 @@ Run from office in `~/repos/argo`, in this order.
    `lan-dns-failover`. Mimir:
    `sum by (rcode) (rate(coredns_dns_responses_total{instance="lan-dns-metrics.lan-dns.svc:9153"}[5m]))`
    (SERVFAIL is the alarm).
-9. **Emergency: force public answers by hand.** Disable netwatch first, or the
-   up-script re-enables the forwards as soon as lan-dns answers:
+9. **Emergency: LAN clients cannot reach a public name.** There is no resolver
+   failover to force any more — LAN clients already get public answers, so the
+   path to check is the hairpin. Turning it off restores the pre-2026-12-10
+   behaviour (UDP works through the CR1000B, TCP does not):
    ```
-   mikrotik-connect r '/tool netwatch disable [find name="lan-dns"]'
-   mikrotik-connect r '/ip dns static disable [find comment="lan-dns forward"]'
-   mikrotik-connect r '/ip dns cache flush'
+   mikrotik-connect r '/tool netwatch disable [find name="lan-hairpin"]'
+   mikrotik-connect r '/ip firewall nat remove [find comment~"lan hairpin: "]'
+   mikrotik-connect r '/ip firewall mangle remove [find comment~"lan hairpin: "]'
    ```
-   Undo with `enable` on both, in reverse order.
+   Note the mangle `remove` and the nat `remove` are separate commands because the
+   mark rule lives in the mangle table; the srcnat rule goes with the nat one.
+   Undo by re-enabling netwatch and running the script once:
+   ```
+   mikrotik-connect r '/tool netwatch enable [find name="lan-hairpin"]'
+   mikrotik-connect r '/system script run lan-hairpin'
+   ```
 
-   **Full rollback to static records:**
-   1. `mikrotik-connect r '/tool netwatch remove [find name="lan-dns"]'`, then
-      `/system script remove [find name="lan-dns-down"]`,
-      `[find name="lan-dns-watch"]` and `[find name="lan-dns-up"]`.
-   2. `mikrotik-connect r '/ip dns static remove [find comment="lan-dns forward"]'`.
-   3. Re-add one A record per route hostname (`192.168.6.11`, `ttl=1d`), plus
-      `imap.m.2143.me`/`smtp.m.2143.me` → `192.168.6.13` and
-      `temporal-grpc.john2143.com` → `192.168.6.20`. The pre-cutover export had 55
-      names; `check-lan-dns.sh 192.168.5.1` confirms the result.
-   4. `mikrotik-connect r '/ip dns cache flush'`.
+   **What is no longer a rollback here:** re-adding per-hostname static A records
+   on the router. LAN clients never query the router for these zones any more, so
+   those records would only affect the router's own `:resolve`. The old
+   "full rollback to static records" procedure was removed with the FWD entries on
+   2026-12-10.
 
 ## Known limits
 
-- While failed over, LAN clients get public answers: `.ts` names, the mail names
-  and `temporal-grpc` do not resolve usefully on the LAN; everything else
-  hairpins through the WAN.
+- LAN clients never see lan-dns answers, so the `hosts`-block exceptions
+  (`imap.m.2143.me`, `smtp.m.2143.me`, `temporal-grpc.john2143.com`) no longer
+  help them: those names resolve publicly on the LAN and take the hairpin, which
+  reaches the same VIPs. `factorio.john2143.com` is unaffected (public in both
+  schemes) and the UDP 34197 address still works.
+- The `lan-dns-failover` alert can no longer fire: its expression matches a
+  `lan-dns down` warning from a router script that was removed on 2026-12-10.
 - After stage 2, pods fall back to public answers silently if lan-dns is
   unreachable.
 - `k8s_gateway` resolves gateways from `spec.parentRefs`, not `status.parents`,
@@ -270,3 +290,14 @@ Run from office in `~/repos/argo`, in this order.
   unready both times, as designed. The router failed over on 10-15; on 10-16 the
   one-shot re-check passed once and it did not, which is why the down-script now
   starts the `lan-dns-watch` loop.
+- 2026-12-10: the client-facing split horizon was retired. The router's six
+  `comment="lan-dns forward"` FWD entries, the `lan-dns-up`/`lan-dns-down`/
+  `lan-dns-watch` scripts and the `lan-dns` netwatch were removed, and LAN clients
+  now resolve the public record and take the LAN hairpin
+  ([network-edge.md](network-edge.md), "LAN path to the WAN address"). lan-dns
+  stays deployed as the router's ingress-VIP discovery service: `ingress-follow`
+  asks it directly with `:resolve "john2143.com" server=192.168.6.30`. The trigger
+  was that any LAN client resolving the public IP could not reach a single TCP
+  service — the CR1000B loops UDP back to the MikroTik but silently drops TCP. The
+  earlier reason for the failover loop (the 10-16 stuck-forward incident) also
+  disappears with the forwards.
