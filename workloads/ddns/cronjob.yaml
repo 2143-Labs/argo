@@ -6,7 +6,9 @@
 # the next run. Any other error exits 1 and posts to ntfy. FORCE=1 rewrites
 # every record with the current IP (same value, DNS unchanged) and sends a
 # confirmation push: it proves the token can write.
-# It also keeps the AAAA record rots6.john2143.com on the home IPv6 address (sync6).
+# It also keeps the IPv6 names on the home IPv6 address (sync6): rots6.john2143.com, and
+# the apex and wildcard of john2143.com and balabusta.homes — the pair that makes every
+# name in those zones reachable over IPv6.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -120,30 +122,46 @@ spec:
                     *:*) case "$IP6" in *[!0-9a-f:]*) IP6="" ;; esac ;;
                     *) IP6="" ;;
                   esac
-                  # sync6 <domain> <subname>: one AAAA rrset, same drift rules as sync.
+                  # sync6 <domain> <subname>...   ("@" = zone apex, "*" = wildcard)
+                  # Same drift rules as sync. The apex and wildcard AAAA are what make every
+                  # name in a zone reachable over IPv6, so they must follow a Verizon renumber
+                  # as closely as the A records do.
                   sync6() {
-                    d=$1; s=$2; n="$s.$d"
+                    d=$1; shift
                     api="https://desec.io/api/v1/domains/$d/rrsets"
-                    out=$(nslookup -type=AAAA "$n" ns1.desec.io 2>&1)
-                    ans=$(printf '%s\n' "$out" | grep -E '^Address:' | grep -vE '#[0-9]+$')
-                    if [ "$FORCE" = 0 ] && printf '%s\n' "$ans" | grep -qxE "Address:[[:space:]]+$IP6"; then
-                      echo "OK $n: already $IP6"; return 0
-                    fi
-                    if [ "$FORCE" = 0 ] && [ -z "$ans" ]; then
-                      case "$out" in
-                        *"an't find"*) ;;
-                        *) echo "SKIP $n: no DNS answer; retrying next run"; return 0 ;;
+                    body=""; need=$FORCE
+                    for s in "$@"; do
+                      # A name only the wildcard can answer, worked out exactly like sync.
+                      case "$s" in
+                        "@") n="$d" ;;
+                        "*") n="ddns-check-2143.$d" ;;
+                        *)   n="$s.$d" ;;
                       esac
-                    fi
+                      out=$(nslookup -type=AAAA "$n" ns1.desec.io 2>&1)
+                      addrs=$(printf '%s\n' "$out" | grep -E '^Address:' | grep -vE '#[0-9]+$' \
+                        | sed 's/^Address:[[:space:]]*//' | sort -u | tr '\n' ' ')
+                      if [ -z "$addrs" ]; then
+                        case "$out" in
+                          *"an't find"*) need=1 ;;
+                          *) echo "SKIP $d: no DNS answer for $n; retrying next run"; return 0 ;;
+                        esac
+                      else
+                        case " $addrs " in *" $IP6 "*) ;; *) need=1 ;; esac
+                      fi
+                      sub=$s; [ "$s" = "@" ] && sub=""
+                      body="$body${body:+,}{\"subname\":\"$sub\",\"type\":\"AAAA\",\"ttl\":3600,\"records\":[\"$IP6\"]}"
+                    done
+                    if [ "$need" = 0 ]; then echo "OK $d: already $IP6"; return 0; fi
                     code=$(curl -s -o /tmp/w -w '%{http_code}' -X PUT -H "Authorization: Token $TOKEN" \
-                      -H "Content-Type: application/json" "$api/" \
-                      -d "[{\"subname\":\"$s\",\"type\":\"AAAA\",\"ttl\":3600,\"records\":[\"$IP6\"]}]") || code=000
+                      -H "Content-Type: application/json" "$api/" -d "[$body]") || code=000
                     case "$code" in
-                      2??) echo "UPDATED $n AAAA -> $IP6" ;;
-                      *) alert "$n: deSEC AAAA write returned HTTP $code: $(head -c 300 /tmp/w)" ;;
+                      2??) echo "UPDATED $d ($*) AAAA -> $IP6" ;;
+                      *) alert "$d: deSEC AAAA write returned HTTP $code: $(head -c 300 /tmp/w)" ;;
                     esac
                   }
-                  if [ -n "$IP6" ]; then sync6 john2143.com rots6
+                  if [ -n "$IP6" ]; then
+                    sync6 john2143.com rots6 @ '*'
+                    sync6 balabusta.homes @ '*'
                   else alert "could not determine the public IPv6 address"; fi
                   if [ "$FORCE" = 1 ] && [ "$fail" = 0 ]; then
                     curl -fsS -m 20 -H "Title: desec-ddns verify OK" -H "Priority: low" \

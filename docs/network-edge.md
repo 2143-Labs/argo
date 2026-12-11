@@ -40,9 +40,27 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   forward bypasses the MikroTik.
 - Inbound IPv6 reaches the WAN address `2600:4040:25fc:8d00:6f4:1cff:fee3:7127`
   (EUI-64 of the MikroTik MAC; the prefix is Verizon's and can change, which is
-  why the DDNS CronJob keeps the AAAA). It is dst-nat'd (NAT66) by
-  `/ipv6 firewall nat` rules. Only the `rots prod (IPv6)` row below uses this. LAN
-  devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
+  why the DDNS CronJob keeps the apex and wildcard AAAA). It is dst-nat'd (NAT66)
+  by `/ipv6 firewall nat` rules and admitted by a single forward rule,
+  `v6: any dst-nat flow is admitted` (`connection-nat-state=dstnat`) directly
+  above the defconf forward drop — the IPv4 `drop all from WAN not DSTNATed`
+  shape, so a new v6 port needs only its dst-nat rule.
+- **IPv6 has no delegated prefix to work with.** The CR1000B is handed
+  `2600:4040:25fc:8d00::/56` but passes none of it down: a DHCPv6-PD client on
+  `2GWAN` sat in `status=searching` and logged `couldn't acquire prefix` three
+  times (2026-12-10), and it routes only its own `::/64` on-link. Every service
+  therefore shares the one WAN address, only the port tells them apart, and every
+  AAAA record is an alias of that address.
+- **IPv6 hairpin is static.** The v6 dst-nat rules carry no `in-interface-list`,
+  so LAN clients reach the WAN address too, and a `lan-hairpin6` pair does the
+  SNAT the IPv4 mirrors need: prerouting marks `lan-hairpin6` for
+  `in-interface-list=LAN dst-address-type=local`, and a srcnat rule rewrites those
+  to `fd00:1::1`. Without it the translated flow leaves with the client's own ULA
+  and never completes (measured 2026-12-10: dst-nat counter rose, no conntrack
+  entry, TCP timed out; with the pair, 200). No script is needed, unlike the IPv4
+  side: the `fd00:6::x` targets do not move, and `dst-address-type=local` follows
+  a Verizon renumber on its own.
+- LAN devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
 - **LAN path to the WAN address.** A LAN client that resolves a public name to
   `108.56.153.222` — Tailscale MagicDNS, a DoH browser, a hardcoded resolver — is
   dst-nat'd by the MikroTik to the same `.6.x` target the WAN rule uses, matched
@@ -97,6 +115,12 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
 | (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
 | rots prod | 36000-37999 | `rots prod gameservers (udp/36000-37999) -> .6.32` (MikroTik 2026-11-10, Verizon `36000-37999 -> 192.168.0.2` added 2026-11-11) | `.6.32` | `rots-prod/rots-gs-<i>-udp`, 1000 slots in use (`36000 + i`) |
+| — (IPv6; no Verizon element) | 80, 443 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `ingress http+https (tcp/80,443) -> fd00:6::6` (2026-12-10) | `fd00:6::6` | Traefik (`shared-gateway`); every HTTPRoute and TLSRoute unchanged. Apex and wildcard AAAA on `john2143.com` and `balabusta.homes`, and `*.dsstar.us` plus the `2143.me` web names inherit them through their CNAMEs into `john2143.com` |
+| — (IPv6; no Verizon element) | 25, 587, 993 | `mail smtp+submission+imap (tcp/25,587,993) -> fd00:6::13` (2026-12-10) | `fd00:6::13` | stalwart. The ports answer over v6, but `m.2143.me` deliberately has no AAAA yet, so mail clients still dial IPv4 |
+| — (IPv6; no Verizon element) | 25565 | `minecraft (tcp/25565) -> fd00:6::29` (2026-12-10) | `fd00:6::29` | minecraft-game. `0/0` today; the v6 path answers once the app binds `::` |
+| — (IPv6; no Verizon element) | 34197 | `factorio (udp/34197) -> fd00:6::28` (2026-12-10) | `fd00:6::28` | factorio-game. `0/0` today; Factorio has IPv6 multiplayer but the container bind is unverified |
+| — (IPv6; no Verizon element) | 9987, 30033 | `teamspeak voice (udp/9987) -> fd00:6::15` and `teamspeak file transfer (tcp/30033) -> fd00:6::15` (2026-12-10) | `fd00:6::15` | ts-voice. Verified: the pod has tcp6/udp6 listeners and 30033 answers over v6 from outside |
+| — | 7777 | **none on purpose** | — | terraria-game: the tmodloader pod listens on `0.0.0.0:7777` only (`/proc/net/tcp6` empty), so a v6 rule would forward into a socket that never answers |
 | — (DMZ IPv6 Host; one redundant `36000` IPv6 pinhole) | 36000-37999 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `rots prod gameservers v6 (udp/36000-37999) -> fd00:6::32`: `/ipv6 firewall nat` dst-nat plus a `/ipv6 firewall filter` forward accept (`connection-nat-state=dstnat`) placed above `defconf: drop everything else not coming from LAN` (both added 2026-12-08) | `fd00:6::32` | rots prod (IPv6): the same `rots-gs-<i>-udp` Services, dual-stack. `rots6.john2143.com` AAAA is kept current by the DDNS CronJob, and the authserver offers it to clients as `udp6` |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
@@ -151,7 +175,17 @@ case: rule kept, Deployment `0/0`, Verizon forward gone.
    ```
 4. Verizon admin UI: nothing to do while the DMZ is on (above). To keep the port
    open even with the DMZ off, also forward it to `192.168.0.2`, same port.
-5. Prove it from outside (next section), then add a row to the table above.
+5. IPv6, when the service binds `::` (check `grep -c " 0A " /proc/net/tcp6`
+   inside the pod, and `/proc/net/udp6` for UDP): one dst-nat rule, no interface
+   restriction so LAN clients hairpin, and no forward accept — the
+   `v6: any dst-nat flow is admitted` rule covers it.
+   ```
+   mikrotik-connect r '/ipv6 firewall nat add chain=dstnat action=dst-nat protocol=<udp|tcp> dst-port=<port> to-address=fd00:6::X/128 comment="<service> (<proto>/<port>) -> fd00:6::X"'
+   ```
+   A service that listens only on `0.0.0.0` cannot use this: the rule would
+   translate packets into a socket that never answers. The apex and wildcard AAAA
+   already name the WAN address, so nothing per port is needed in DNS.
+6. Prove it from outside (next section), then add a row to the table above.
 
 Removing a port is the reverse: Verizon entry, MikroTik rule (select it by its
 exact comment, never by row number), table row.
