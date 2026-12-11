@@ -77,12 +77,16 @@ pin must name both families.
 `dst-nat to-addresses` takes an IP or range and never health-checks it, so the
 literal is made a function of cluster state. Router script `ingress-follow`
 (source `dotfiles/network-configs/scripts/ingress-follow.rsc`) resolves
-`john2143.com` through the router's own DNS (FWD -> `lan-dns` -> `k8s_gateway`
--> Gateway status address = Traefik's VIP) and rewrites both WAN rules when the
-answer differs. The guard accepts only `192.168.6.0/24`: if `lan-dns` is down the
-router resolves publicly, the guard rejects that answer, and the last target is
-kept. It runs every minute from the `test-script` of netwatch
-`ingress-follow`, because `/system scheduler` is blocked by device-mode `home`.
+`john2143.com` against `lan-dns` `192.168.6.30` explicitly — `:resolve
+"john2143.com" server=192.168.6.30` -> `k8s_gateway` -> Gateway status address =
+Traefik's VIP — and rewrites both WAN rules when the answer differs. It asks
+lan-dns directly because since 2026-12-10 the router no longer holds
+`lan-dns forward` FWD entries for clients: a plain `:resolve` would go to the
+public resolver and return the WAN address. The guard accepts only
+`192.168.6.0/24`: on a timeout, or any answer outside it, the last target is
+kept. It runs every minute from the `test-script` of netwatch `ingress-follow`,
+because `/system scheduler` is blocked by device-mode `home`. The `lan-hairpin`
+mirrors copy the new target on their next run.
 
 Verified before the move: installed source identical to the file, `done-tests`
 rising, and a deliberate `to-addresses=192.168.6.12` restored to `.6.11` within
@@ -212,12 +216,20 @@ hours.
   `scripts/validate-headscale-dns.sh` pinning the same value.
 - `clientTrustedIps` allowlists in `workloads/{stalwart,pocket-id,gateway}/
   security-middlewares.yaml`, `apps/openbao.yaml` and
-  `crowdsec-agent/agent-whitelists.yaml` carry the WAN address
-  `108.56.153.222`: Verizon's hairpin presents LAN clients as the public IP and
-  an IP list has no hostname form. Any new middleware copies it -- do not
-  "clean it up".
-- Router dst-nat for every non-HTTP WAN service; `lan-dns forward` and its
-  netwatch (`.6.30`); pite's blackbox targets; `status-page/generate.py`.
+  `crowdsec-agent/agent-whitelists.yaml` carry the household addresses, because an
+  IP list has no hostname form and LAN clients arrive NAT'd. Two sources exist:
+  `108.56.153.222`, the old Verizon hairpin, and — since 2026-12-10 —
+  `192.168.5.49`, the LAN hairpin's src-nat address, which is what every
+  hairpinned LAN client now looks like ([network-edge.md](network-edge.md), "LAN
+  path to the WAN address"). The `clientTrustedIps` lists already cover `.49` via
+  `192.168.0.0/16`; the CrowdSec whitelist needs it spelled out. Any new
+  middleware copies this set -- do not "clean it up", and do not assume LAN
+  clients present their own address.
+- Router dst-nat for every non-HTTP WAN service; `lan-dns` `.6.30` as
+  `ingress-follow`'s explicit resolver (the six `lan-dns forward` FWD entries and
+  their netwatch were removed on 2026-12-10); the LAN hairpin's src-nat address
+  `192.168.5.49` in `crowdsec-agent/agent-whitelists.yaml`; pite's blackbox
+  targets; `status-page/generate.py`.
 
 ## Rejected, with reasons
 
