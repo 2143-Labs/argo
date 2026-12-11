@@ -1,6 +1,6 @@
 # Frigate cameras
 
-Frigate runs as one pod in `default` (`workloads/frigate/`). `config-tpl.yaml` is a ConfigMap holding a config *template*; the `config-subst` init container runs `envsubst` over it into `/config/config.yml` on the `frigate-config` PVC. Every camera therefore appears twice in that template — `cameras.<name>` and `go2rtc.streams.<name>` — under the same name.
+Frigate runs as one pod in `default` (`workloads/frigate/`). `config-tpl.yaml` is a ConfigMap holding a config *template*; the `config-subst` init container renders it into `/config/config.yml` on the `frigate-config` PVC, substituting the `${VAR}` placeholders with `string.Template` on the Frigate image itself (it used to `apk add gettext` and run `envsubst`, which put an Alpine CDN round trip in front of every boot). Every camera therefore appears twice in that template — `cameras.<name>` and `go2rtc.streams.<name>` — under the same name.
 
 ## The camera name is used everywhere
 
@@ -26,7 +26,7 @@ Every camera credential lives in the single KV entry `consumers/data/john2143-co
 
 1. `cameras.<name>` — copy the closest existing block. For a direct-RTSP camera (not an NVR channel) the working defaults are: `detect: 1280x720@5`, `hwaccel_args: "preset-nvidia-h264"`, roles `record` + `detect`, the shared object list, 7-day `active_objects` recording, 30-day snapshots — and no `lpr`, `zones` or `audio` until the frame is known and audio is actually wanted.
 2. `go2rtc.streams.<name>` — the same URL. Live view resolves a camera to a stream of the same name; without it recording still works but live view breaks.
-3. Add `<NAME>_USER` / `<NAME>_PASS` to the `config-subst` init container's env, reading from `frigate-creds`.
+3. Add `<NAME>_USER` / `<NAME>_PASS` to the `config-subst` init container's env, reading from `frigate-creds` — **and to the `keys` tuple inside its script**. The tuple is the allow-list the template is rendered against: a `${NEW_VAR}` in the template that is missing from it stops the init container with `KeyError` instead of rendering an empty credential, so forgetting this step breaks the pod loudly rather than silently.
 4. Seed the keys with `bao kv patch` on the existing entry — never `put`, which replaces the entry — then force ESO. Both steps are in `adding-a-secret.md` §2 and §5.
 5. Merge, then verify below. A missing `secretKeyRef` key fails the whole pod in the init container, not just the one camera, so seed and force-sync *before* the Deployment rolls.
 
@@ -56,6 +56,38 @@ kubectl exec -n default deploy/frigate -- python3 -c "import yaml,subprocess;p=y
 ```
 
 A 2304x1296 stream from a 4MP sensor is 16:9; detect does not have to match it.
+
+## Restarts and image bumps
+
+`strategy: Recreate` is deliberate — the SQLite database and `model_cache` live on an RWO PVC, so a
+rolling update would deadlock. Every restart is therefore a visible gap, and the only lever is
+making the boot short:
+
+- **The image is fetched before the pod switches.** `prewarm-job.yaml` is a `PreSync` hook Job pinned
+  to `big` that pulls the image while the old pod still serves. A failed pull fails the sync and
+  leaves the old pod running, which is the right trade for a workload that cannot roll. The tag in
+  that Job and in `deployment.yaml` must match; renovate rewrites both.
+- **The init container is ~1 s.** It renders the config on the Frigate image the pod already pulls
+  (see above), so there is no second image and no network.
+- **Probes make the boot observable.** `startupProbe` (5 s × 60) and `readinessProbe` on
+  `/api/version`, which answers as soon as the web server binds. There is no `livenessProbe` on
+  purpose: restarting Frigate mid-recording is worse than a slow boot. `/api/version` is Frigate's
+  own API — the public host is `cams.ts.2143.me`, not `cameras.ts.2143.me` (that one is the genai
+  triggers API and does not serve `/api/version`).
+
+Measured 2026-12-11 (before/after: 23 min → ~43 s of 5xx on `cams.ts.2143.me`):
+
+| | value |
+|---|---|
+| pod creation → container start, image cached | 3 s |
+| init container | 1 s |
+| pod creation → Ready (replacement pod) | 41 s |
+| visible gap on the public host | ~43 s |
+
+Of that ~41 s, about 16 s is **not** boot: the replacement pod sits `FailedScheduling` waiting for
+the old pod to release `nvidia.com/gpu` (16 CPU / 10Gi / 1 GPU requests against a node that is
+already 55 % CPU-requested). With one GPU there is no way to overlap the two pods, so Frigate's own
+shutdown plus that handoff is the floor unless the GPU story changes.
 
 ## Known gaps
 
