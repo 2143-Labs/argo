@@ -17,14 +17,23 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   └─ DMZ host → 192.168.0.2 (MikroTik RB5009, interface 2GWAN)
        └─ dst-nat (comment "<service> (<proto>/<port>) -> .6.X") → 192.168.6.X
             └─ BGP /32 from MetalLB (one active next-hop) → node → kube-proxy → pod
+
+internet → 2600:4040:25fc:8d00::/56 (Verizon CR1000B, IPv6 firewall Low)
+  └─ static route 2600:4040:25fc:8df0::/60 → MikroTik WAN 2600:4040:25fc:8d00:6f4:1cff:fee3:7127
+       └─ forward accept (comment "v6 native: <service> (<proto>/<port>) -> 8df1::X")
+            → 2600:4040:25fc:8df1::X, no NAT
+            └─ BGP /128 from MetalLB → node → kube-proxy → pod
 ```
 
 - **The Verizon router sends everything to the MikroTik.** Since 2026-12-08 the
   CR1000B DMZ IPv4 Host is `192.168.0.2` and its DMZ IPv6 Host is `Mikrotik_Router`
-  (MAC `04:f4:1c:e3:71:27`). All unsolicited inbound IPv4 and IPv6 reaches the
-  MikroTik, so the MikroTik firewall is the only gate. That day 30 UDP probes from
+  (MAC `04:f4:1c:e3:71:27`). All unsolicited inbound IPv4 reaches the MikroTik, so
+  the MikroTik firewall is the only gate. That day 30 UDP probes from
   outside to the unlisted port 40404 hit its `defconf: drop all not coming from LAN`
-  input rule. Before the DMZ, unlisted ports never reached the MikroTik.
+  input rule. Before the DMZ, unlisted ports never reached the MikroTik. IPv6 no
+  longer rides that DMZ: since 2026-12-12 the CR1000B routes the /60 to the same
+  box, so the DMZ IPv6 Host setting no longer decides anything for the /60; the
+  routed path below is the v6 path in.
 - **A public port needs only its MikroTik dst-nat** to the service's `.6.x` address.
   The DMZ carries every port, so inbound reachability does not depend on a Verizon
   forward: with the whole forward table removed, `443 80 25 587 993 7777 30033`
@@ -38,33 +47,50 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   handed to another device.
 - `home-pi` (`192.168.0.154`) sits on the Verizon LAN beside the MikroTik, so its
   forward bypasses the MikroTik.
-- Inbound IPv6 reaches the WAN address `2600:4040:25fc:8d00:6f4:1cff:fee3:7127`
-  (EUI-64 of the MikroTik MAC; the prefix is Verizon's and can change, which is
-  why the DDNS CronJob keeps the apex and wildcard AAAA). It is dst-nat'd (NAT66)
-  by `/ipv6 firewall nat` rules and admitted by a single forward rule,
-  `v6: any dst-nat flow is admitted` (`connection-nat-state=dstnat`) directly
-  above the defconf forward drop — the IPv4 `drop all from WAN not DSTNATed`
-  shape, so a new v6 port needs only its dst-nat rule.
-- **IPv6 has no delegated prefix to work with.** The CR1000B is handed
-  `2600:4040:25fc:8d00::/56` but passes none of it down: a DHCPv6-PD client on
-  `2GWAN` sat in `status=searching` and logged `couldn't acquire prefix` three
-  times (2026-12-10), and it routes only its own `::/64` on-link. Every service
-  therefore shares the one WAN address, only the port tells them apart, and every
-  AAAA record is an alias of that address.
-- **IPv6 hairpin is static.** The v6 dst-nat rules carry no `in-interface-list`
-  but match `dst-address=2000::/3 dst-address-type=local` (only the router's own
-  global address, which follows a renumber), so LAN clients reach the WAN address
-  too, and a `lan-hairpin6` pair does the SNAT the IPv4 mirrors need: prerouting
-  marks `lan-hairpin6` for
-  `in-interface-list=LAN dst-address-type=local`, and a srcnat rule rewrites those
-  to `fd00:1::1`. Without it the translated flow leaves with the client's own ULA
-  and never completes (measured 2026-12-10: dst-nat counter rose, no conntrack
-  entry, TCP timed out; with the pair, 200). No script is needed, unlike the IPv4
-  side: the `fd00:6::x` targets do not move, and `dst-address-type=local` follows
-  a Verizon renumber on its own. Without that destination match the rules
-  captured LAN and pod IPv6 egress to the same ports anywhere on the internet
-  (2026-12-10, card #779).
-- LAN devices otherwise reach the internet over IPv6 through NAT66 on the MikroTik.
+- **Inbound IPv6 arrives on a routed /60, not through NAT66.** The CR1000B holds
+  `2600:4040:25fc:8d00::/56`. Since 2026-12-12 it routes `2600:4040:25fc:8df0::/60`
+  to the MikroTik's WAN address `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` (EUI-64 of
+  the MikroTik MAC) with a static route, and its own IPv6 firewall is set to **Low**,
+  so everything addressed into the /60 crosses to the MikroTik and the MikroTik
+  firewall is the only gate. The MikroTik keeps a blackhole for `8df0::/60`
+  (distance 250) as a floor; the connected LAN `/64` and MetalLB's `/128`s are more
+  specific and win.
+- **`2600:4040:25fc:8df0::/64` is the LAN prefix.** It is advertised from a static
+  `/ipv6 nd prefix` entry (valid 2h, preferred 1h), not from the address: the bridge
+  address `2600:4040:25fc:8df0::1` carries `advertise=no`. The `fd00:1::/64` ULA
+  stays, from a dynamic prefix entry, so every host holds both.
+- **The LAN prefix is guarded against a renumber.** Router script
+  `v6-routed-prefix-guard` (source
+  `dotfiles/network-configs/scripts/v6-routed-prefix-guard.rsc`, run every minute by
+  the `test-script` of netwatch `v6-routed-prefix-guard`) sets that static prefix's
+  preferred-lifetime to `0s` when the WAN global address leaves
+  `2600:4040:25fc:8d00::/56`, so hosts deprecate their `8df0::` addresses at the next
+  RA; it puts `1h` back when the address returns. A renumber costs clients their
+  global address, not their connectivity — see the runbook below.
+- **Public service VIPs live in `2600:4040:25fc:8df1::/64`**, one per Service from
+  the MetalLB `services` pool, with the host part of the `fd00:6::X` numbering it
+  replaces (`fd00:6::32` → `2600:4040:25fc:8df1::32`). Nothing auto-assigns a GUA:
+  every Service in this repository pins its v6 address. Traefik takes
+  `2600:4040:25fc:8df1::6` from the `ingress` pool. The router's BGP filter chain
+  `metallb-in` accepts the `/128`s inside `8df1::/64`.
+- **There is no NAT66.** An `8df1::` VIP is reached by plain forward accepts, one per
+  port, commented `v6 native: <service> (<proto>/<port>) -> 8df1::X` and placed above
+  the defconf forward drop; a reject rule
+  (`v6 native: other ports on service VIPs fail fast ...`) answers every other port
+  on `8df1::/64` with ICMP admin-prohibited, so a wildcard-AAAA name with no v6
+  listener falls back to IPv4 instead of hanging. `/ipv6 firewall nat` holds no
+  masquerade, no dst-nat and no hairpin at all any more. LAN hosts and pods egress
+  from their own `8df0::` address, so remote services see the client's real GUA; a
+  source that has only a ULA (`fd00:1::`) has no IPv6 internet and falls back to
+  IPv4.
+- **The LAN → VIP path is asymmetric, and the firewall allows it.** A LAN client
+  dials `8df1::X` over the bridge and the node answers on-link, so conntrack sees
+  one direction only. The forward rule
+  `lan -> routed service VIPs (replies return on-link)` accepts it above
+  `defconf: drop invalid`, the IPv6 twin of the IPv4 `allow inter-subnet routing`.
+- **The routed /60 is anti-spoofed in the raw table.** A raw prerouting rule drops
+  anything sourced from `2600:4040:25fc:8df0::/60` that arrives on `WAN`, so a LAN
+  address can never be spoofed in from outside.
 - **LAN path to the WAN address.** A LAN client that resolves a public name to
   `108.56.153.222` — Tailscale MagicDNS, a DoH browser, a hardcoded resolver — is
   dst-nat'd by the MikroTik to the same `.6.x` target the WAN rule uses, matched
@@ -101,11 +127,14 @@ internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
     `comment="lan-dns forward"` entries are gone, and every client resolves the
     public record and takes the path above.
 
-## Public ports (live 2026-11-10)
+## Public ports (live 2026-12-12)
 
 Verizon forwards every entry for TCP and UDP ("Both") unless noted; the MikroTik
 dst-nats only the protocol the service uses and drops the other. The `.6.x`
 addresses and services are owned by [adding-a-workload.md](adding-a-workload.md) §5.
+The IPv6 rows need nothing on the Verizon side: the CR1000B already passes the
+routed `/60` to the MikroTik, so a `v6 native:` forward accept and the
+`8df1::/64` reject decide every v6 port.
 
 | Verizon entry | WAN port | MikroTik rule (comment) | Target | Service |
 |---|---|---|---|---|
@@ -120,13 +149,10 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
 | (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
 | rots prod | 36000-37999 | `rots prod gameservers (udp/36000-37999) -> .6.32` (MikroTik 2026-11-10, Verizon `36000-37999 -> 192.168.0.2` added 2026-11-11) | `.6.32` | `rots-prod/rots-gs-<i>-udp`, 1000 slots in use (`36000 + i`) |
-| — (IPv6; no Verizon element) | 80, 443 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `ingress http+https (tcp/80,443) -> fd00:6::6` (2026-12-10) | `fd00:6::6` | Traefik (`shared-gateway`); every HTTPRoute and TLSRoute unchanged. Apex and wildcard AAAA on `john2143.com` and `balabusta.homes`, and `*.dsstar.us` plus the `2143.me` web names inherit them through their CNAMEs into `john2143.com` |
-| — (IPv6; no Verizon element) | 25, 587, 993 | `mail smtp+submission+imap (tcp/25,587,993) -> fd00:6::13` (2026-12-10) | `fd00:6::13` | stalwart. The ports answer over v6, but `m.2143.me` deliberately has no AAAA yet, so mail clients still dial IPv4 |
-| — (IPv6; no Verizon element) | 25565 | `minecraft (tcp/25565) -> fd00:6::29` (2026-12-10) | `fd00:6::29` | minecraft-game. `0/0` today; the v6 path answers once the app binds `::` |
-| — (IPv6; no Verizon element) | 34197 | `factorio (udp/34197) -> fd00:6::28` (2026-12-10) | `fd00:6::28` | factorio-game. `0/0` today; Factorio has IPv6 multiplayer but the container bind is unverified |
-| — (IPv6; no Verizon element) | 9987, 30033 | `teamspeak voice (udp/9987) -> fd00:6::15` and `teamspeak file transfer (tcp/30033) -> fd00:6::15` (2026-12-10) | `fd00:6::15` | ts-voice. Verified: the pod has tcp6/udp6 listeners and 30033 answers over v6 from outside |
+| — (IPv6; routed /60, no Verizon element) | 80, 443 on `[2600:4040:25fc:8df1::6]` | `v6 native: ingress http+https (tcp/80,443) -> 8df1::6` (2026-12-12) | `2600:4040:25fc:8df1::6` | Traefik (`shared-gateway`); every HTTPRoute and TLSRoute unchanged. Apex and wildcard AAAA name this VIP, on `john2143.com` and `balabusta.homes`; `*.dsstar.us` and the `2143.me` web names inherit them through their CNAMEs into `john2143.com` |
+| — (IPv6; routed /60) | 9987, 30033 | `v6 native: teamspeak voice (udp/9987) -> 8df1::15` and `v6 native: teamspeak file transfer (tcp/30033) -> 8df1::15` (2026-12-12) | `2600:4040:25fc:8df1::15` | ts-voice. Clients find it through SRV `_ts3._udp.john2143.com` → `ts.john2143.com`, whose AAAA is this VIP; `ts` also keeps an A, so a client that ignores SRV falls back to IPv4 |
+| — (IPv6; routed /60) | 36000-37999 | `v6 native: rots prod gameservers (udp/36000-37999) -> 8df1::32` (2026-12-12) | `2600:4040:25fc:8df1::32` | rots prod (IPv6): the same `rots-gs-<i>-udp` Services, dual-stack. `rots6.john2143.com` AAAA names the VIP, and the authserver offers it to clients as `udp6` |
 | — | 7777 | **none on purpose** | — | terraria-game: the tmodloader pod listens on `0.0.0.0:7777` only (`/proc/net/tcp6` empty), so a v6 rule would forward into a socket that never answers |
-| — (DMZ IPv6 Host; one redundant `36000` IPv6 pinhole) | 36000-37999 on `2600:4040:25fc:8d00:6f4:1cff:fee3:7127` | `rots prod gameservers v6 (udp/36000-37999) -> fd00:6::32`: `/ipv6 firewall nat` dst-nat plus a `/ipv6 firewall filter` forward accept (`connection-nat-state=dstnat`) placed above `defconf: drop everything else not coming from LAN` (both added 2026-12-08) | `fd00:6::32` | rots prod (IPv6): the same `rots-gs-<i>-udp` Services, dual-stack. `rots6.john2143.com` AAAA is kept current by the DDNS CronJob, and the authserver offers it to clients as `udp6` |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
 | wg | 51821 | none: input rule `wireguard platform access` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below |
@@ -136,6 +162,14 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 Every other `.6.x` service has no WAN path by design (LAN and tailnet only),
 including LiveKit's `50000/udp`. No TURN listener lives in this cluster at all
 any more: TURN is on the edges as plain `tcp/3478`, with no `turns:`/443 path.
+
+Those three VIPs are the whole forwarded IPv6 surface. Everything else keeps its
+`fd00:6::X` address for LAN and tailnet use and has no v6 path from outside:
+stalwart `fd00:6::13` (`m.2143.me` deliberately has no AAAA), minecraft
+`fd00:6::29` and factorio `fd00:6::28` (no v6 listener), terraria (binds
+`0.0.0.0`). Ports on `8df1::/64` with no accept are rejected, not dropped, so a
+client that resolves a wildcard AAAA to a VIP with no listener there falls back
+to IPv4 immediately.
 
 ### Platform tunnel (`wg-platform`)
 
@@ -201,6 +235,7 @@ case until 2026-12-12, when the Matrix LiveKit was deleted and the rule was repo
 ## Adding a public port
 
 1. Give the service a pinned `.6.x` address ([adding-a-workload.md](adding-a-workload.md) §5).
+   A public service also gets its `8df1::X` twin, in step 5.
 2. Check that no existing MikroTik dst-nat range already covers the port: a
    covering range steals the packet before anything else sees it.
    ```
@@ -212,20 +247,33 @@ case until 2026-12-12, when the Matrix LiveKit was deleted and the rule was repo
    ```
 4. Verizon admin UI: nothing to do while the DMZ is on (above). To keep the port
    open even with the DMZ off, also forward it to `192.168.0.2`, same port.
-5. IPv6, when the service binds `::` (check `grep -c " 0A " /proc/net/tcp6`
-   inside the pod, and `/proc/net/udp6` for UDP): one dst-nat rule, no interface
-   restriction so LAN clients hairpin, but always the destination match above,
-   and no forward accept — the `v6: any dst-nat flow is admitted` rule covers it.
-   ```
-   mikrotik-connect r '/ipv6 firewall nat add chain=dstnat action=dst-nat dst-address=2000::/3 dst-address-type=local protocol=<udp|tcp> dst-port=<port> to-address=fd00:6::X/128 comment="<service> (<proto>/<port>) -> fd00:6::X"'
-   ```
-   A service that listens only on `0.0.0.0` cannot use this: the rule would
-   translate packets into a socket that never answers. The apex and wildcard AAAA
-   already name the WAN address, so nothing per port is needed in DNS.
+5. IPv6, when the service is public **and** binds `::` (check
+   `grep -c " 0A " /proc/net/tcp6` inside the pod, and `/proc/net/udp6` for UDP):
+   - Pin the GUA VIP at the same host offset as the IPv4, in the Service:
+     `metallb.io/loadBalancerIPs: "192.168.6.X,2600:4040:25fc:8df1::X"`. Every
+     Service pins its v6 address, because the `services` pool also holds
+     `2600:4040:25fc:8df1::10-ff` and nothing may auto-assign from it.
+   - One WAN forward accept per port, above the reject:
+     ```
+     mikrotik-connect r '/ipv6 firewall filter add chain=forward action=accept in-interface-list=WAN dst-address=2600:4040:25fc:8df1::X/128 protocol=<udp|tcp> dst-port=<port> comment="v6 native: <service> (<proto>/<port>) -> 8df1::X" place-before=[find comment="v6 native: other ports on service VIPs fail fast (wildcard-AAAA names fall back to IPv4)"]'
+     ```
+     No NAT anywhere: the node replies on-link and the
+     `lan -> routed service VIPs` accept covers that half. Add nothing to
+     `/ipv6 firewall nat`.
+   - DNS: give the service a name whose AAAA is that VIP. The values are the
+     `V6_*` constants at the top of `workloads/ddns/cronjob.yaml`, next to the
+     MetalLB pins, so a new name is a `sync6 <domain> "$V6_X" <subname>` line
+     there. Create the name's A record by hand first: an explicit name hides the
+     zone wildcard for both families.
+   - A service that listens on `0.0.0.0` only cannot use this: the accept would
+     forward into a socket that never answers. Keep it IPv4.
+   - LAN-only services (frigate, lan-dns, observability, …) keep their `fd00:6::X`
+     VIP and get no router accept and no AAAA.
 6. Prove it from outside (next section), then add a row to the table above.
 
-Removing a port is the reverse: Verizon entry, MikroTik rule (select it by its
-exact comment, never by row number), table row.
+Removing a port is the reverse: Verizon entry, MikroTik rule (or the
+`v6 native:` accept; select either by its exact comment, never by row number),
+DNS name, table row.
 
 ## Proving reachability from outside
 
@@ -238,18 +286,51 @@ WAN address always fails (ICMP is filtered upstream).
 - UDP: check-host's own UDP verdicts are useless, but its packets are real. Read
   the MikroTik rule's counter before and after a `check-udp` request:
   `mikrotik-connect r ':put [/ip firewall nat get [find comment="<comment>"] packets]'`.
+- IPv6, from a host outside the house (plat-nyc: `ssh root@31.132.60.154`): with
+  DNS live, `curl -6 -s -o /dev/null -w '%{http_code}' https://rots.john2143.com/`.
+  While DNS still names an older address, pin the VIP instead —
+  `curl -6 -s -o /dev/null -w '%{http_code}' --resolve rots.john2143.com:443:[2600:4040:25fc:8df1::6] https://rots.john2143.com/`.
+  A 200 proves the forward accept, the BGP `/128` and kube-proxy together.
+- IPv6 ports with no listener on a VIP must fail fast, not hang: the
+  `v6 native: other ports on service VIPs fail fast` reject answers with ICMP
+  admin-prohibited, so `time timeout 5 bash -c 'echo > /dev/tcp/2600:4040:25fc:8df1::6/25565'`
+  is refused in under a second. A timeout means something above the reject is
+  swallowing the packet, or the /60 is not arriving at all.
+- IPv6 UDP: the same counter method, on the filter rule rather than a NAT rule:
+  `mikrotik-connect r ':put [/ipv6 firewall filter get [find comment="v6 native: rots prod gameservers (udp/36000-37999) -> 8df1::32"] packets]'`.
 - check-host rate-limits (`{"error":"limit_exceeded"}`) after roughly a dozen
   requests in a few minutes; space them out.
 
 ## Router behaviour around the edge
 
-- **Unannounced `.6.x` addresses fail closed.** The router has blackhole routes
+- **Unannounced addresses fail closed.** The router has blackhole routes
   (distance 250, comments starting `fail-closed:`) for `192.168.6.0/24`,
-  `192.168.7.0/24`, `fd00:6::/64` and `fd00:7::/64`. A VIP that MetalLB does not
-  announce (no Ready endpoints, e.g. openrct2) is dropped instead of being ARPed
-  on the bridge. MetalLB's `/32` and `/128` routes override them. Rollback, if a
-  `.6.x` address must ever be on the bridge again:
+  `192.168.7.0/24`, `fd00:6::/64` and `fd00:7::/64`, plus one for the routed
+  `2600:4040:25fc:8df0::/60`. A VIP that MetalLB does not announce (no Ready
+  endpoints, e.g. openrct2) is dropped instead of being ARPed on the bridge, and
+  an address inside the routed /60 that is neither the connected LAN `/64` nor a
+  MetalLB `/128` is dropped rather than sent back out the default route.
+  MetalLB's `/32` and `/128` routes override them. Rollback, if a `.6.x` address
+  must ever be on the bridge again:
   `/ip address add address=192.168.6.1/24 interface=bridge comment="rollback: service pool connected"`.
+- **The IPv6 forward chain is ordered around the VIPs.** Above
+  `defconf: drop invalid` sits `lan -> routed service VIPs (replies return
+  on-link)`: a LAN client dials a VIP over the bridge and the node answers
+  on-link, so conntrack sees only one direction and would mark the rest invalid —
+  the same shape as the IPv4 `allow inter-subnet routing` rule. Below it come the
+  `v6 native:` per-port accepts, then the `8df1::/64` reject, then nine
+  `block camera subnet WAN egress (v6, by MAC)` drops that keep the camera VLAN
+  off the IPv6 internet should a camera ever SLAAC a GUA from `8df0::/64` (they
+  were link-local only on 2026-12-12). LAN hosts
+  and pods are not masqueraded: they egress from their own `8df0::` address, and
+  a ULA-only source has no IPv6 internet at all. Rollback for the v6 rules is
+  `remove [find comment="<exact comment>"]` in `/ipv6 firewall filter`.
+- **The LAN `/64` is advertised from a static prefix, not from its address.** The
+  `/ipv6 nd prefix` entry (comment `routed /60: LAN /64`) carries the lifetimes
+  while the bridge address `2600:4040:25fc:8df0::1` carries `advertise=no`, so
+  `nd` is the only place to edit: `v6-routed-prefix-guard` drives its
+  preferred-lifetime (Path, above), and disabling the entry leaves the address in
+  place for the LAN while hosts deprecate at the next RA.
 - **WAN 80/443 follow the cluster.** Script `ingress-follow` (source
   `dotfiles/network-configs/scripts/ingress-follow.rsc`), run every minute by the
   `test-script` of netwatch `ingress-follow`, resolves `john2143.com` through the
@@ -258,11 +339,48 @@ WAN address always fails (ICMP is filtered upstream).
   script reverts them within a minute.
 - **Traefik's address is not pinned anywhere.** The k3s HelmChartConfig in
   `dotfiles/nixos/closet-configuration.nix` sets
-  `metallb.io/address-pool: ingress`; the pair (`192.168.6.6`, `fd00:6::6`)
-  lives only in the `ingress` IPAddressPool. A single-family
+  `metallb.io/address-pool: ingress`; the pair (`192.168.6.6`,
+  `2600:4040:25fc:8df1::6`) lives only in the `ingress` IPAddressPool. A single-family
   `metallb.io/loadBalancerIPs` pin on this dual-stack Service made MetalLB
   release the address and took every public site down on 2026-10-15 and 10-16
   ([record](2026-10-15-fungible-ingress.md)).
+
+### Renumber runbook
+
+Verizon changes the `/56` rarely, and nothing breaks at once: the guard sets the
+LAN `/64`'s preferred-lifetime to `0s` so hosts deprecate their `8df0::`
+addresses at the next RA, and the DDNS job logs `prefix renumbered` and leaves
+AAAA alone. Clients fall back to IPv4 until these steps are done, in this order.
+
+1. **CR1000B.** Add a static route for the new `/60` to the MikroTik's new WAN
+   address; check its IPv6 firewall is still **Low**.
+2. **Router**, in this order: the `/ipv6 nd prefix` entry (comment
+   `routed /60: LAN /64`), the `8df0::1` bridge address, the `8df0::/60` blackhole,
+   the raw anti-spoof rule's source, the `metallb-in` routing-filter rule, the
+   `8df1::/64` forward accepts and reject, and the guard script's `lanPrefix` and
+   `wanNet`.
+3. **argo:** the `8df1::` ranges in `workloads/metallb/values.yaml` and
+   `values-prod.yaml`, the pins in `workloads/teamspeak/service.yaml` and
+   `apps/rots-web.yaml`, the `V6_INGRESS`/`V6_TS`/`V6_ROTS` constants and the
+   `/56` case pattern in `workloads/ddns/cronjob.yaml`, and every allowlist —
+   `git grep 2600:4040 -- apps workloads` lists them (gateway lan-only and
+   security middlewares, openbao, argocd, longhorn-ui, pocket-id, stalwart,
+   crowdsec's whitelist cidr).
+4. The `2600:4040:25fc:8df1::6` comment next to Traefik in
+   `dotfiles/nixos/closet-configuration.nix`.
+
+Then run the DDNS job by hand and confirm `dig +short AAAA rots.john2143.com
+@ns1.desec.io` is the new VIP:
+
+```
+kubectl --context closet-as-admin -n ddns create job --from=cronjob/desec-ddns ddns-v6-renumber
+kubectl --context closet-as-admin -n ddns wait --for=condition=complete --timeout=180s job/ddns-v6-renumber
+kubectl --context closet-as-admin -n ddns logs job/ddns-v6-renumber
+kubectl --context closet-as-admin -n ddns delete job ddns-v6-renumber
+```
+
+The guard restores `1h` by itself once the WAN address is back inside the new
+`/56`.
 
 ## Router access and recovery
 
@@ -311,3 +429,15 @@ WAN address always fails (ICMP is filtered upstream).
   deferred. Region 901 and `s1.edge.2143.me` remain in the DERP map, and s1 stays under
   edge-tofu's daily drift check. The primaries are 902 and 903 for DERP, and
   `turn1`/`turn2` for TURN.
+- 2026-12-12: **native IPv6 on the routed /60, NAT66 removed.** The CR1000B routes
+  `2600:4040:25fc:8df0::/60` to the MikroTik with its own IPv6 firewall on **Low**;
+  the LAN `/64` is advertised from a static `/ipv6 nd prefix` under router script
+  `v6-routed-prefix-guard`. Traefik, ts-voice and rots-prod moved to
+  `2600:4040:25fc:8df1::6`, `::15` and `::32`, reached through `v6 native:` forward
+  accepts with a fail-fast reject for every other port in `8df1::/64`, and the
+  apex/wildcard, `rots6` and new `ts` AAAA records name those VIPs from DDNS
+  constants. The IPv6 masquerade, every v6 dst-nat and the `lan-hairpin6` pair
+  (`fd00:1::1`) are gone: LAN hosts and pods egress from their own `8df0::`
+  address, a ULA-only source has no IPv6 internet and falls back to IPv4, and the
+  crowdsec whitelist gained the LAN `/64` instead of the hairpin address. argo
+  PRs #299 and #300; the flip ran the DDNS job by hand as `ddns-v6-cutover`.
