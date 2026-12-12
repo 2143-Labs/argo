@@ -105,11 +105,13 @@
 #   (router API, NAS SMB, SSH) out of reach.
 #
 # ipBlock rules are IPv4-only and NetworkPolicy is per-family, so an absent
-# IPv6 rule is a deny. That is acceptable today because no IPv6 pod traffic
-# exists (0 conntrack entries for fd42:42:42::/56 or fd00:6::/64 across the
-# cluster) and the selector-based rules above are family-agnostic. If IPv6 pod
-# traffic is ever introduced, mirror the ipBlocks: fd42:42:42::/56 pod network,
-# fd00:1::/64 node ULA, fd00:6::/64 service VIPs, and per-node gateways
+# IPv6 rule is a deny. The selector-based rules above are family-agnostic and
+# this set was written while no IPv6 pod traffic existed; since 2026-12-12 it
+# does exist (LAN clients reach the public 8df1:: VIPs from their own 8df0:: GUA,
+# and pods egress over fd42:42:42::/56), so mirror the ipBlocks when you touch a
+# namespace: fd42:42:42::/56 pod network, fd00:1::/64 node ULA, fd00:6::/64 LAN
+# service VIPs, 2600:4040:25fc:8df0::/64 the routed LAN GUA,
+# 2600:4040:25fc:8df1::/64 the public service VIPs, and per-node gateways
 # fd42:42:42:<n>::/64.
 #
 # ---------------------------------------------------------------------------

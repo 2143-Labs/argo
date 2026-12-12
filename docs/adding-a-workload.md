@@ -199,15 +199,20 @@ Notes:
   apply — the LB IP becomes the only access path (frigate, lan-dns). Older
   LB services (mosquitto, …) still carry auto-assigned nodePorts;
   add the flag when you touch them to reclaim the node-port exposure.
-- **Keep v4 and v6 offsets identical** (`192.168.6.2X` ↔ `fd00:6::2X`).
+- **Keep v4 and v6 offsets identical** (`192.168.6.2X` ↔ `fd00:6::2X`). A
+  **public** service — one that listens on `::` and has a name — takes
+  `2600:4040:25fc:8df1::X` at the same offset instead of `fd00:6::X`, and needs
+  two more things: a `v6 native:` forward accept on the router and an AAAA for its
+  name through the DDNS constants ([network-edge.md](network-edge.md), "Adding a
+  public port"). LAN-only services keep `fd00:6::X` and need neither.
 
 ### IP allocation table (current)
 
 | Service | v4 | v6 |
 |---|---|---|
-| traefik (kube-system; `ingress` pool via `metallb.io/address-pool` in the k3s HelmChartConfig in dotfiles, no address pin) | 192.168.6.6 | fd00:6::6 |
+| traefik (kube-system; `ingress` pool via `metallb.io/address-pool` in the k3s HelmChartConfig in dotfiles, no address pin) | 192.168.6.6 | 2600:4040:25fc:8df1::6 (public; pool holds only this v6 VIP) |
 | stalwart (smtp/submission/imaps) | 192.168.6.13 | fd00:6::13 |
-| ts-voice (9987/udp + 30033/tcp file transfer) | 192.168.6.15 | fd00:6::15 |
+| ts-voice (9987/udp + 30033/tcp file transfer) | 192.168.6.15 | 2600:4040:25fc:8df1::15 (public; no ULA) |
 | openrct2-game | 192.168.6.17 | fd00:6::17 |
 | mosquitto (1883) | 192.168.6.19 | fd00:6::19 |
 | temporal-frontend | 192.168.6.20 | v4-only (chart limitation) |
@@ -220,16 +225,17 @@ Notes:
 | minecraft-game | 192.168.6.29 | fd00:6::29 |
 | lan-dns (53 → k8s_gateway) | 192.168.6.30 | fd00:6::30 |
 | seaweedfs-s3-lan (S3 8333, WireGuard/LAN) | 192.168.6.31 | fd00:6::31 |
-| rots-prod gameserver UDP (slot `k` on `36000 + k`; 1,000 slots so `36000-36999` of the forwarded `36000-37999` is in use, and one Service per slot shares the VIP via `allow-shared-ip: rots-prod`) | 192.168.6.32 | fd00:6::32 |
+| rots-prod gameserver UDP (slot `k` on `36000 + k`; 1,000 slots so `36000-36999` of the forwarded `36000-37999` is in use, and one Service per slot shares the VIP via `allow-shared-ip: rots-prod`) | 192.168.6.32 | 2600:4040:25fc:8df1::32 (public; no ULA) |
 | rots-preview gameservers UDP (31000-34999; every `rots-pr-*` shares it via `allow-shared-ip: rots-preview`) | 192.168.6.33 | fd00:6::33 |
 | typesense-lan (8108, WireGuard/LAN) | 192.168.6.34 | fd00:6::34 |
 | terraria-game (7777/TCP) | 192.168.6.35 | fd00:6::35 |
 | kubernetes-api (control-plane VIP) | 192.168.5.10 | v4-only by design |
 
 **Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.22` and `192.168.6.36–.200` (`.201–.254` reserved
-headroom); v6 `fd00:6::11`, `::12`, `::14`, `::20`, `::21`, `::22`, `::2a–::2f`, `::36–::ff`. Never
-reuse an in-use address; a collision surfaces as `AllocationFailed: address also
-in use by <ns>/<svc>`.
+headroom); v6 `fd00:6::11`, `::12`, `::14`, `::15`, `::20`, `::21`, `::22`, `::2a–::2f`, `::32`,
+`::36–::ff`, plus the rest of `2600:4040:25fc:8df1::/64` for public VIPs (pin every
+one you use; nothing auto-assigns there). Never reuse an in-use address; a
+collision surfaces as `AllocationFailed: address also in use by <ns>/<svc>`.
 
 ### Rules of thumb
 
@@ -249,7 +255,9 @@ in use by <ns>/<svc>`.
   pite are k3s nodes, so their kube-proxy intercepts VIPs locally and their
   probes prove nothing about the router path.
 - **WAN access?** Two forwards are needed: the Verizon router to `192.168.0.2`
-  and a MikroTik dst-nat to the `.6.x` IP (LAN-only services need neither).
+  and a MikroTik dst-nat to the `.6.x` IP (LAN-only services need neither). A
+  public IPv6 path needs neither of those: a `2600:4040:25fc:8df1::X` VIP plus one
+  `v6 native:` forward accept on the router, since the CR1000B routes the /60 in.
   Steps, the live port table and how to prove it from outside:
   [network-edge.md](network-edge.md). WAN 80/443 are the exception: their target
   is the ingress VIP and router script `ingress-follow` keeps it current
