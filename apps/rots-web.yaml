@@ -96,7 +96,7 @@ spec:
         - { name: gameserver.shards, value: '8' }
         - { name: gameserver.udpPortBase, value: '36000' }
         - { name: gameserver.lbIP, value: 192.168.6.32 }
-        - { name: gameserver.lbIPv6, value: 'fd00:6::32' }
+        - { name: gameserver.lbIPv6, value: '2600:4040:25fc:8df1::32' }
         - { name: gameserver.bindIP, value: '::' }
         # Offer clients the IPv6 path as `udp6` in /play (docs/network-edge.md, rots prod
         # IPv6 row). Removing this line is the rollback; clients then dial IPv4 only.

@@ -91,7 +91,7 @@ data:
                 datasourceUid: loki
                 model:
                   editorMode: code
-                  expr: sum(count_over_time({cluster="home", namespace="stalwart"} |= "security.ip-blocked" |~ "remoteIp = (10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|f[cd][0-9a-f][0-9a-f]:|fe80:)" [15m]))
+                  expr: sum(count_over_time({cluster="home", namespace="stalwart"} |= "security.ip-blocked" |~ "remoteIp = (10\\.|192\\.168\\.|172\\.(1[6-9]|2[0-9]|3[01])\\.|f[cd][0-9a-f][0-9a-f]:|fe80:|2600:4040:25fc:8df0:)" [15m]))
                   queryType: range
                   intervalMs: 60000
                   maxDataPoints: 43200

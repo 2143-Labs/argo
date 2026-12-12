@@ -189,7 +189,7 @@ gameserver:
   shards: 1
   udpPortBase: 0   # 36000 (prod) or 31000 + 4*(N % 1000) (previews)
   lbIP: ""         # 192.168.6.32 (prod) or 192.168.6.33 (previews)
-  lbIPv6: ""       # fd00:6::32 (prod) or fd00:6::33 (previews)
+  lbIPv6: ""       # 2600:4040:25fc:8df1::32 (public prod) or fd00:6::33 (previews)
   bindIP: "0.0.0.0" # game pod ROTS_BIND_IP; "::" listens dual-stack (prod). Needs a gameserver image with the axum tuple bind.
   udpHost6: ""      # authserver GAME_UDP6_HOST: AAAA-only name in /play's server.udp6; empty = no IPv6 offered
   shareKey: ""     # metallb.io/allow-shared-ip: rots-prod (prod) or rots-preview (previews)
