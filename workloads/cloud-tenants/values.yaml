@@ -1,7 +1,7 @@
 image: docker.io/library/python:3.13.18-alpine3.24
-# Kept at */5 on purpose: a run now reads DNS, not the deSEC API, so the only
-# deSEC requests are a daily audit and a write when a tenant record drifts.
-# DNS-01 after a new tenant is what a new tenant waits for (~5-10 min).
+# */5 so a new tenant's DNS-01 wait stays short (~5-10 min). The deSEC API is
+# only touched inside the 15-minute policy window, so this is a few token reads
+# an hour and no writes at all once every wildcard tenant has its policy.
 schedule: "*/5 * * * *"
 # true: print every write instead of sending it.
 dryRun: false
@@ -12,9 +12,7 @@ env:
   # cloud-argocd, cloud-kube, cloud-openbao, cloud-headscale (public ids)
   OIDC_CLIENT_IDS: b3a1409e-f402-4de7-8f9a-2afd73b5c491,098b557c-c4f5-4c7d-89af-cf97ef653114,7ed0ae9d-184b-4f8d-9297-95bfd63bd744,9e53309a-0389-494d-a8e1-f0cbc1e6801e
   DESEC_DOMAIN: 2143.me
-  DESEC_AUTH_NS: ns1.desec.io
-  CLOUD_SUBNAME: cloud
-  EDGE_IPS: 2.25.220.79,31.132.60.154
+  ACME_SUBNAME: acme
   CERT_TOKEN_NAME: cloud-cert-manager
   GITHUB_ORG: 2143-Labs
   TEMPLATE_REPO: tenant-template
