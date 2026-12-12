@@ -114,7 +114,8 @@ addresses and services are owned by [adding-a-workload.md](adding-a-workload.md)
 | — (on the edge slot, not through home) | 8443, 3479 | none: the slot's own provider firewall, built from `image/ports.json` (`tcp-8443`, `udp-3479`) | `s1.edge.2143.me` | derper, the tailnet's DERP relay + STUN (region 901; the two platform relays are 902 and 903). Self-signed cert pinned by SHA-256 in headscale's DERP map (no CA chain); clients are admitted through `https://net.2143.me/verify` |
 | (9987 entry) | 9987 | `teamspeak voice (udp/9987) -> .6.15` | `.6.15` | ts-voice |
 | ts-files | 30033 | `teamspeak file transfer (tcp/30033) -> .6.15` | `.6.15` | ts-voice |
-| LiveKit WebRTC TCP (TCP only) — **dark, kept** | 7881 | `livekit webrtc tcp (tcp/7881) -> .6.22` (rule present, no Verizon forward) | `.6.22` | matrix/livekit-server-rtc, Deployment `0/0` |
+| — (DMZ; no Verizon entry) | 7881 | `livekit dc webrtc tcp (tcp/7881) -> .5.50` | `192.168.5.50` | cloud-argo `livekit/livekit-dc` on plat-home (hostNetwork), the Fluxer `dc` voice server's media TCP. Admitted by plat-home's Proxmox firewall (bigp-tofu `platform/main.tf`) |
+| — (DMZ; no Verizon entry) | 7882 | `livekit dc webrtc udp (udp/7882) -> .5.50` | `192.168.5.50` | same, media UDP |
 | factorio | 34197 | `factorio (udp/34197) -> .6.28` | `.6.28` | factorio-game |
 | mc | 25565 | `minecraft (tcp/25565) -> .6.29` | `.6.29` | minecraft-game |
 | (7777 entry) | 7777 | `terraria (tcp/7777) -> .6.35` (MikroTik and Verizon `7777 -> 192.168.0.2` added 2026-12-04) | `.6.35` | terraria-game |
@@ -193,8 +194,9 @@ remains in the house. s2 (Hetzner) was dropped on 2026-12-03; s1 is now the only
 
 All of them had already stopped arriving (found 2026-11-11 with the counter method: flat under a
 probe while `34197/udp` moved), so removing the rules changed no traffic — it only stopped the
-config from claiming doors that were not there. `7881` (livekit) is the last remnants-of-a-move
-case: rule kept, Deployment `0/0`, Verizon forward gone.
+config from claiming doors that were not there. `7881` (livekit) stayed a remnants-of-a-move
+case until 2026-12-12, when the Matrix LiveKit was deleted and the rule was repointed at
+`192.168.5.50` for the Fluxer `dc` voice server (with a new `7882/udp` twin).
 
 ## Adding a public port
 

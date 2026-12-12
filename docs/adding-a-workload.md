@@ -211,7 +211,6 @@ Notes:
 | openrct2-game | 192.168.6.17 | fd00:6::17 |
 | mosquitto (1883) | 192.168.6.19 | fd00:6::19 |
 | temporal-frontend | 192.168.6.20 | v4-only (chart limitation) |
-| livekit-server-rtc (7881/50000) | 192.168.6.22 | fd00:6::22 |
 | mimir-lb | 192.168.6.23 | fd00:6::23 |
 | loki-push-lb | 192.168.6.24 | fd00:6::24 |
 | syslog-lb (514/UDP → Alloy) | 192.168.6.25 | fd00:6::25 |
@@ -227,8 +226,8 @@ Notes:
 | terraria-game (7777/TCP) | 192.168.6.35 | fd00:6::35 |
 | kubernetes-api (control-plane VIP) | 192.168.5.10 | v4-only by design |
 
-**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21` and `192.168.6.36–.200` (`.201–.254` reserved
-headroom); v6 `fd00:6::11`, `::12`, `::14`, `::20`, `::21`, `::2a–::2f`, `::36–::ff`. Never
+**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.22` and `192.168.6.36–.200` (`.201–.254` reserved
+headroom); v6 `fd00:6::11`, `::12`, `::14`, `::20`, `::21`, `::22`, `::2a–::2f`, `::36–::ff`. Never
 reuse an in-use address; a collision surfaces as `AllocationFailed: address also
 in use by <ns>/<svc>`.
 
