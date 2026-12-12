@@ -88,6 +88,13 @@ CONSUMERS = {
                                   es=("default", "seaweedfs-credentials"), es_context="2143prod"),
                              dict(kind="kube", context="2143prod", secret=("default", "seaweedfs-credentials"),
                                   keys=("SEAWEEDFS_ACCESS_KEY", "SEAWEEDFS_SECRET_KEY"), patch=False)],
+    # The timestone tenant's log pipeline on the platform cluster: its upload server spools
+    # to the PVC and the ship sidecar PUTs to the timestone-logs bucket over wg-home. The
+    # credential is consumed by the tenant's own OpenBao (a separate instance this script
+    # does not manage), which the tenant's ExternalSecret reads; hence es=None.
+    "timestone-logs": [dict(kind="bao", path="cloud/timestone/logs-s3",
+                            keys=("TIMESTONE_S3_ACCESS_KEY", "TIMESTONE_S3_SECRET_KEY"),
+                            es=None)],
 }
 
 SCOPES = {
@@ -102,6 +109,7 @@ SCOPES = {
     "edge-tofu": ["edge-tofu-state"],
     "penpot": ["penpot-assets"],
     "john2143-worker-doks": ["imagehost-files"],
+    "timestone-logs": ["timestone-logs"],
 }
 
 

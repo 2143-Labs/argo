@@ -47,6 +47,7 @@ Seven identities remain. Each is scoped with one `Read:`/`Write:`/`List:` triple
 | `rots4-ci` | `rots4-releases` | OpenBao `consumers/john2143-com/default/rots4-ci-s3` (read at CI build time) |
 | `edge-tofu` | `edge-tofu-state` | OpenBao `consumers/edge/s3` (read per command) |
 | `john2143-worker-doks` | `imagehost-files` | DOKS `default/seaweedfs-credentials`, rendered by DOKS ESO from OpenBao `consumers/doks/default/seaweedfs-credentials` |
+| `timestone-logs` | `timestone-logs` | OpenBao `consumers/cloud/timestone/logs-s3` (`TIMESTONE_S3_ACCESS_KEY` / `TIMESTONE_S3_SECRET_KEY`), read by the timestone tenant's OpenBao; the tenant's ExternalSecret feeds the logs app and its ship sidecar. `es=None`: that OpenBao is a separate instance this script does not manage. |
 
 The identity file itself is `consumers/data/john2143-com/default/seaweedfs-s3-config`, key
 `s3.json`, rendered by `workloads/secrets/default-seaweedfs-s3-config.yaml` into
