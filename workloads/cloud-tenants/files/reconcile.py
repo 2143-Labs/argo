@@ -7,8 +7,10 @@ tenant this ensures, and never deletes:
     otherwise), the shared group tenant-members (the union of every tenant
     group's members), and tenant-members on the cloud OIDC clients that are
     group-restricted;
-  * deSEC: a TXT policy for _acme-challenge.<t>.cloud on every token named
-    cloud-cert-manager, and the wildcard A record *.<t>.cloud (wildcardTLS);
+  * deSEC: a TXT policy for _acme-challenge.<t>.acme on every token named
+    cloud-cert-manager, for each tenant with wildcard TLS, inside a 15-minute
+    window. The records themselves are served by the cloud cluster's own
+    nameservers, so this process writes policies, never zone data;
   * GitHub: 2143-Labs/tenant-<t> from the template repository, its README
     filled in, and the tenant's `github:` user invited with push (only when
     the tenant file does not list its own repos).
@@ -25,10 +27,7 @@ import datetime
 import io
 import json
 import os
-import random
 import re
-import socket
-import struct
 import sys
 import tarfile
 import urllib.error
@@ -37,10 +36,6 @@ import urllib.request
 
 DRY_RUN = os.environ.get("DRY_RUN", "1") != "0"
 TIMEOUT = 20
-# The zone's authoritative server. A later delegation of cloud.<domain> to our
-# own servers changes this value, not the code.
-AUTH_NS = os.environ.get("DESEC_AUTH_NS", "ns1.desec.io")
-DNS_TIMEOUT = 3
 
 changes = 0
 errors = []
@@ -284,120 +279,26 @@ def missing_policies(policies, domain, subnames):
     return not has_default, [s for s in subnames if s not in have]
 
 
-def dns_query(name, qtype=1, attempts=2):
-    """Raw UDP query with EDNS0 and the DO bit. The response bytes, or None."""
-    labels = b"".join(bytes([len(p)]) + p.encode("ascii")
-                      for p in name.split(".") if p) + b"\x00"
-    qid = random.randrange(0, 65536)
-    packet = (struct.pack("!HHHHHH", qid, 0, 1, 0, 0, 1)
-              + labels + struct.pack("!HH", qtype, 1)
-              + struct.pack("!BHHIH", 0, 41, 4096, 0x8000, 0))  # OPT, DO set
-    try:
-        addr = socket.getaddrinfo(AUTH_NS, 53, socket.AF_INET, socket.SOCK_DGRAM)[0][4]
-    except OSError:
-        return None
-    for _ in range(attempts):
-        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        sock.settimeout(DNS_TIMEOUT)
-        try:
-            sock.sendto(packet, addr)
-            data = sock.recv(4096)
-        except OSError:
-            continue
-        finally:
-            sock.close()
-        if len(data) >= 12 and struct.unpack("!H", data[:2])[0] == qid:
-            return data
-    return None
+def desec_window(now):
+    """True inside the minutes this process may call deSEC (UTC).
 
-
-def dns_skip_name(buf, off):
-    """Step over a possibly compressed domain name."""
-    while True:
-        size = buf[off]
-        if size == 0:
-            return off + 1
-        if size & 0xC0 == 0xC0:
-            return off + 2
-        off += 1 + size
-
-
-def dns_parse(buf):
-    """(rcode, [A addresses], RRSIG label count) or None when unusable."""
-    if buf is None or len(buf) < 12:
-        return None
-    _, flags, questions, answers = struct.unpack("!HHHH", buf[:8])
-    if flags & 0x0200:  # truncated: do not guess
-        return None
-    off = 12
-    for _ in range(questions):
-        off = dns_skip_name(buf, off) + 4
-    ips, labels = [], None
-    for _ in range(answers):
-        off = dns_skip_name(buf, off)
-        rtype, _, _, rdlen = struct.unpack("!HHIH", buf[off:off + 10])
-        off += 10
-        rdata = buf[off:off + rdlen]
-        if rtype == 1 and rdlen == 4:
-            ips.append(".".join(str(b) for b in rdata))
-        elif rtype == 46 and rdlen >= 4:  # RRSIG: covered type, alg, labels
-            labels = rdata[3]
-        off += rdlen
-    return flags & 0x000F, sorted(ips), labels
-
-
-def auth_a(name):
-    """(A addresses, RRSIG label count), or (None, None) when there is no reply."""
-    parsed = dns_parse(dns_query(name))
-    if parsed is None:
-        return None, None
-    _, ips, labels = parsed
-    return ips, labels
-
-
-def tenant_record(tenant, domain, cloud, edge, query=auth_a):
-    """'ok' | 'missing' | 'drift' | 'unknown' for *.<tenant>.<cloud>.<domain>."""
-    ips, labels = query(f"*.{tenant}.{cloud}.{domain}")
-    if ips is None:
-        return "unknown"
-    if labels != len(domain.split(".")) + 2:
-        return "missing"  # NXDOMAIN, or synthesised from *.<cloud>
-    return "ok" if sorted(ips) == sorted(edge) else "drift"
+    Four short windows an hour keep this far below deSEC's 300 writes/day limit
+    while retrying soon after a failure; the 03:00 stretch is the nightly
+    backstop. Policy writes are idempotent, so a repeat costs nothing.
+    """
+    return now.minute % 15 < 5 or (now.hour == 3 and now.minute < 10)
 
 
 def desec(tenants):
     base = "https://desec.io/api/v1"
     hdr = {"Authorization": f"Token {secret('desec_token')}", "Accept": "application/json"}
     domain = os.environ["DESEC_DOMAIN"]
-    cloud = os.environ["CLOUD_SUBNAME"]
-    edge = [ip for ip in os.environ["EDGE_IPS"].split(",") if ip]
+    acme = os.environ["ACME_SUBNAME"]
     wild = [t["tenant"] for t in tenants if t["wildcard"]]
     if not wild:
         return
-    # PUT with records=[] deletes the RRset, so an empty EDGE_IPS would wipe
-    # every tenant record. Refuse instead of writing.
-    if not edge:
-        error("desec: EDGE_IPS is empty; refusing to touch tenant records")
-        return
-
-    # One authoritative query per tenant decides everything below, so a run
-    # with nothing to do makes no deSEC API request at all.
-    stale, unknown = [], []
-    for t in wild:
-        state = tenant_record(t, domain, cloud, edge)
-        if state == "unknown":
-            unknown.append(t)
-        elif state != "ok":
-            stale.append((t, state))
-    if unknown:
-        log(f"desec: no DNS answer for {', '.join(unknown)}; leaving them alone")
-
-    now = datetime.datetime.now(datetime.timezone.utc)
-    audit = now.hour == 3 and now.minute < 10
-    if not stale and not unknown and not audit:
-        log("desec: records match, no API calls")
-        return
-    if not stale and not audit:
+    if not desec_window(datetime.datetime.now(datetime.timezone.utc)):
+        log("desec: outside policy window")
         return
 
     def call(method, url, body=None, summary=""):
@@ -409,6 +310,7 @@ def desec(tenants):
             raise Throttled()
         return status, resp
 
+    subnames = [f"_acme-challenge.{t}.{acme}" for t in wild]
     try:
         status, tokens = call("GET", f"{base}/auth/tokens/")
         if not ok(status):
@@ -423,7 +325,6 @@ def desec(tenants):
             if not ok(status):
                 error(f"desec: token {tok['id'][:8]} policies: HTTP {status} {short(policies)}")
                 continue
-            subnames = [f"_acme-challenge.{t}.{cloud}" for t in wild]
             need_default, missing = missing_policies(policies, domain, subnames)
             if need_default:
                 status, resp = call("POST", purl, {"domain": None, "subname": None, "type": None},
@@ -438,18 +339,6 @@ def desec(tenants):
                     log(f"desec: policy added for {sub} on token {tok['id'][:8]}")
                 else:
                     error(f"desec: policy {sub} on token {tok['id'][:8]}: HTTP {status} {short(resp)}")
-
-        # Bulk PUT on the collection creates a missing RRset or replaces a
-        # drifted one; the per-RRset PUT can only replace (404 when missing).
-        for t, state in stale:
-            sub = f"*.{t}.{cloud}"
-            status, resp = call("PUT", f"{base}/domains/{domain}/rrsets/",
-                                [{"subname": sub, "type": "A", "ttl": 900, "records": edge}],
-                                f"{sub} A {edge} ({state})")
-            if DRY_RUN or ok(status):
-                log(f"desec: {'would write' if DRY_RUN else 'wrote'} {sub} A {edge} ({state})")
-            else:
-                error(f"desec: write {sub} A: HTTP {status} {short(resp)}")
     except Throttled:
         log("desec: throttled, retrying next run")
 
@@ -641,42 +530,20 @@ def selftest():
     assert member_union({}) == []
 
     pol = [{"domain": None, "subname": None, "type": None},
-           {"domain": "2143.me", "subname": "_acme-challenge.ewan.cloud", "type": "TXT"},
-           {"domain": "2143.me", "subname": "_acme-challenge.x.cloud", "type": "A"}]
-    subs = ["_acme-challenge.ewan.cloud", "_acme-challenge.x.cloud", "_acme-challenge.demo.cloud"]
+           {"domain": "2143.me", "subname": "_acme-challenge.ewan.acme", "type": "TXT"},
+           {"domain": "2143.me", "subname": "_acme-challenge.x.acme", "type": "A"}]
+    subs = ["_acme-challenge.ewan.acme", "_acme-challenge.x.acme", "_acme-challenge.demo.acme"]
     assert missing_policies(pol, "2143.me", subs) == (False, subs[1:])
     assert missing_policies([], "2143.me", subs[:1]) == (True, subs[:1])
-    # DNS answer parsing: one A RRset plus RRSIG(labels), a synthesised answer
-    # (labels 3), an empty answer, and a truncated reply.
-    def _resp(ips, labels):
-        q = b"\x08_dnstest\x03lan\x00" + struct.pack("!HH", 1, 1)
-        body = b""
-        for ip in ips:
-            body += b"\xc0\x0c" + struct.pack("!HHIH", 1, 1, 30, 4) + bytes(int(x) for x in ip.split("."))
-        if labels is not None:
-            rdata = struct.pack("!HBB", 1, 13, labels) + b"\x00" * 21
-            body += b"\xc0\x0c" + struct.pack("!HHIH", 46, 1, 30, len(rdata)) + rdata
-        count = len(ips) + (1 if labels is not None else 0)
-        return struct.pack("!HHHHHH", 0x1234, 0x8000, 1, count, 0, 0) + q + body
+    # The 15-minute policy window: open at 0-4 past each quarter and through
+    # 03:00-03:09, closed otherwise.
+    def _utc(h, m):
+        return datetime.datetime(2026, 12, 12, h, m, tzinfo=datetime.timezone.utc)
 
-    assert dns_parse(_resp(["1.2.3.4"], 4)) == (0, ["1.2.3.4"], 4)
-    assert dns_parse(_resp(["1.2.3.4"], 3)) == (0, ["1.2.3.4"], 3)
-    assert dns_parse(_resp([], None)) == (0, [], None)
-    assert dns_parse(struct.pack("!HH", 0x1234, 0x8200) + b"\x00" * 10) is None
-    assert dns_parse(None) is None
-    assert dns_parse(b"\x00") is None
-
-    edge = ["2.25.220.79", "31.132.60.154"]
-    assert tenant_record("t", "2143.me", "cloud", edge,
-                         lambda n: (edge, 4)) == "ok"
-    assert tenant_record("t", "2143.me", "cloud", edge,
-                         lambda n: (edge, 3)) == "missing"
-    assert tenant_record("t", "2143.me", "cloud", edge,
-                         lambda n: (["192.0.2.1"], 4)) == "drift"
-    assert tenant_record("t", "2143.me", "cloud", edge,
-                         lambda n: ([], None)) == "missing"
-    assert tenant_record("t", "2143.me", "cloud", edge,
-                         lambda n: (None, None)) == "unknown"
+    for h, m in ((0, 0), (0, 4), (3, 5), (3, 9), (12, 30)):
+        assert desec_window(_utc(h, m)), (h, m)
+    for h, m in ((0, 5), (0, 14), (3, 10), (23, 59)):
+        assert not desec_window(_utc(h, m)), (h, m)
     print("selftest: ok")
     return 0
 
