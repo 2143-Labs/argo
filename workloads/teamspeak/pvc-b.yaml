@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  annotations:
+    offsite.backup/enabled: "true"
+    longhorn.io/number-of-replicas: "2"
+  name: teamspeak-b
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10G
+  storageClassName: longhorn-2
+  # Cloned from the live slot-a volume so slot b starts warm (live-live swap,
+  # see deployment-b.yaml). Pin volumeName instead once teamspeak-all-lh is gone.
+  dataSource:
+    kind: PersistentVolumeClaim
+    name: teamspeak-all-lh

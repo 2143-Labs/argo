@@ -6,8 +6,9 @@ metadata:
     app: teamspeak
 spec:
   type: ClusterIP
+  # Live slot: teamspeak (a, closet) or teamspeak-b. Swap both Services together.
   selector:
-    app: teamspeak
+    app: teamspeak-b
   ports:
     - port: 9987
       targetPort: 9987
@@ -46,4 +47,4 @@ spec:
     name: file-transfer
 
   selector:
-    app: teamspeak
+    app: teamspeak-b

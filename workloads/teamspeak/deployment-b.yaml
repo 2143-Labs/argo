@@ -1,0 +1,59 @@
+
+# Slot b of a live-live swap: a second TeamSpeak on a clone of slot a's volume.
+# It runs warm while the Services still select slot a, so the cutover is a
+# selector change (~0 s server-side gap) instead of a Longhorn detach/reattach
+# (60-80 s). Connected clients reconnect once at the flip.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teamspeak-b
+  labels:
+    app: teamspeak-b
+spec:
+  revisionHistoryLimit: 3
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: teamspeak-b
+  template:
+    metadata:
+      labels:
+        app: teamspeak-b
+    spec:
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            preference:
+              matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [big]
+      volumes:
+      - name: ts-all
+        persistentVolumeClaim:
+          claimName: teamspeak-b
+      containers:
+        - name: teamspeak
+          image: docker.io/teamspeak:3.13.9
+          env:
+          - name: TS3SERVER_LICENSE
+            value: accept
+          ports:
+            - containerPort: 9987
+              protocol: UDP
+              name: voice
+            - containerPort: 30033
+              name: file-transfer
+          resources:
+            requests:
+              cpu: 100m
+              memory: 300Mi
+            limits:
+              cpu: 500m
+              memory: 500Mi
+          volumeMounts:
+          - mountPath: /var/ts3server/
+            name: ts-all
