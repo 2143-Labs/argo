@@ -37,7 +37,7 @@ spec:
                       - closet
       containers:
         - name: home-assistant
-          image: ghcr.io/home-assistant/home-assistant:2026.11.3
+          image: ghcr.io/home-assistant/home-assistant:2026.12.2
           imagePullPolicy: Always
           securityContext:
             privileged: true
