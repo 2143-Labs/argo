@@ -3,8 +3,8 @@
 Date: 2026-12-13
 Commits: `69f98e27` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)), this record ([PR #314](https://github.com/2143-Labs/argo/pull/314)).
 
-**Status: clamp verified on the k3s nodes and live; `arch` rebuilt from the branch, the other
-five nodes carry it as a runtime rule until the fleet rollout, and `office` has not been touched.**
+**Status: clamp verified on all six k3s nodes and live; only `arch` has been rebuilt, so the
+other five carry it as a runtime rule until the fleet rollout.**
 
 ## 1. Symptom
 
@@ -60,7 +60,7 @@ All from the LAN, 2026-12-13.
 | check | before | after |
 |---|---|---|
 | `curl -6 https://au.2143.me/` ×10 from arch | 3–5/10 | **10/10** |
-| same from office | 0/10 | not retested — office has no IPv6 |
+| same from office | 0/10 | **10/10** |
 | same from pite / nas / big | 10/10 | 10/10 |
 | `curl -6 https://grafana.john2143.com/` ×10 | hung to the 12 s timeout; one probe died at 60 s with `unexpected eof` | **10/10 `302`**, under a second each |
 | `curl -6 https://llm.2143.me/health/liveliness` ×10 | 4/6 failures | **10/10 `200`** |
@@ -139,10 +139,14 @@ scope, not a wrong approach — check the counters first.
 
 ## 7. Watch items
 
-- **Not yet verified: the fleet rollout.** Only `arch` has been rebuilt. `closet`, `nas`, `big` and
-  `pite` carry the rule as a runtime `ip6tables` entry (applied by hand during this investigation),
-  so a `firewall.service` restart or reboot drops it until they are switched. `office` was never
-  reached: ssh times out on port 22 over v4 and the name does not resolve over v6.
+- **Not yet verified: the fleet rollout.** Only `arch` has been rebuilt. `closet`, `nas`, `big`,
+  `pite` and `office` carry the rule as a runtime `ip6tables` entry (applied by hand during this
+  investigation), so a `firewall.service` restart or reboot drops it until they are switched.
+
+  `office` is reachable, just not as `ssh office`: the name resolves to an address whose port 22 is
+  filtered, while `ssh 100.64.0.3` (tailscale) and `ssh john@2600:4040:25fc:8df0:609a:34ad:4b27:ae34`
+  both work. Its clamp went in over the tailscale path, and it went from 0/10 to 10/10 — worst case
+  to fixed case.
 - **The clamp is TCP-only.** A future UDP listener on IPv6 (HTTP/3, QUIC) would still black-hole
   on the 20 B gap; the fix for that is the pod MTU, not this rule.
 - **Big transfers were not benchmarked.** The clamp costs 80 B of MSS ceiling on cluster IPv6
