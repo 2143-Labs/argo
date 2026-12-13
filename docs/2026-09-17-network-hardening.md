@@ -1,5 +1,7 @@
 # Network hardening — state and design
 
+> **Correction 2026-12-13:** IPv6 pod traffic exists. Pods hold `fd42:42:42::/56` addresses and cross nodes over `flannel-v6.1` (MTU 1430, 20 B less than the IPv4 tunnel), which is enough to black-hole every IPv6 TLS handshake to a Gateway VIP until the MSS is clamped. The "0 conntrack entries" measurement below held only because nothing used it in 2026-09. See [2026-12-13-ipv6-pmtu-blackhole.md](2026-12-13-ipv6-pmtu-blackhole.md).
+
 > **Correction 2026-10-15:** Traefik's VIP pair (`192.168.6.6`, `fd00:6::6`) comes from the dedicated MetalLB `ingress` pool and the Service pins no address; both addresses sit outside the `services` ranges. See [2026-10-15-fungible-ingress.md](2026-10-15-fungible-ingress.md).
 
 Written 2026-09-17, finalised 2026-09-18 after the outage described below.
