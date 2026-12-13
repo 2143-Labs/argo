@@ -1,7 +1,7 @@
 # IPv6 pod-overlay MTU black hole: TLS stalls to every Gateway VIP over IPv6
 
 Date: 2026-12-13
-Commits: `efbba411` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)).
+Commits: `efbba411` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)), this record ([PR #314](https://github.com/2143-Labs/argo/pull/314)).
 
 **Status: clamp verified on the k3s nodes and live; `arch` rebuilt from the branch, the other
 five nodes carry it as a runtime rule until the fleet rollout, and `office` has not been touched.**
