@@ -20,6 +20,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [CI validations: what each check protects, and how to add one](ci-validations.md)
 - [Exposing an Unauthenticated App (humans + federated machines)](exposing-an-unauthenticated-app.md)
 - [Longhorn iSCSI Recovery](longhorn-iscsi-recovery.md)
+- [Longhorn: a manual volume snapshot before a change](longhorn-volume-snapshots.md)
 - [Matter server: fabric, restore and the start-up guard](matter-server.md)
 - [k3s store paths: why GC must not break a node](k3s-store-paths.md)
 - [Multi-cluster: prod + bigp nonprod, ApplicationSet cutover](multi-cluster.md)
