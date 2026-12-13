@@ -88,21 +88,23 @@ internet → 2600:4040:25fc:8d00::/56 (Verizon CR1000B, IPv6 firewall Low)
   one direction only. The forward rule
   `lan -> routed service VIPs (replies return on-link)` accepts it above
   `defconf: drop invalid`, the IPv6 twin of the IPv4 `allow inter-subnet routing`.
-- **A VIP is answered only by nodes with a local backend, but the router keeps one
-  v6 next-hop.** Traefik's Service is `externalTrafficPolicy: Local`, so a node
-  serves `8df1::6` only while it runs a ready Traefik pod; MetalLB advertises the
-  `/128` from each such node, and RouterOS installs exactly one active route (three
-  candidates, one `DA`). When the chosen node is drained, rebooted or deployed,
-  every public IPv6 name blackholes: TCP times out with no RST until BGP reconverges
-  on a node with a backend. Observed 2026-12-13 across a closet deploy and reboot,
-  with `arch` and `nas` healthy throughout and the IPv4 VIP on the same Service
-  still answering `192.168.6.6`. Deploying or draining a node that holds the active
-  route is the trigger; withdraw its announcement first, or give the speakers a
-  shared `/128` (multipath) so one node's outage cannot blackhole the VIP.
+- **A VIP is answered only by the nodes running a backend, but the router keeps one
+  active v6 next-hop.** Traefik's Service is `externalTrafficPolicy: Local`, so a
+  node serves `8df1::6` only while it runs a ready Traefik pod; MetalLB advertises
+  the `/128` from each such node, and RouterOS installs exactly one active route
+  (three candidates, one `DA`). Draining or rebooting the node that holds it
+  blackholes the VIPs until frr there goes down and the router picks another
+  speaker, so withdraw the announcement first — or give the speakers a shared
+  `/128` (multipath) so one node's outage cannot take the name down. Latent: this
+  is not what broke IPv6 on 2026-12-13 (that was the pod-overlay MTU black hole,
+  [2026-12-13-ipv6-pmtu-blackhole.md](2026-12-13-ipv6-pmtu-blackhole.md)).
 - **`ping`/`traceroute` to a VIP is not a health check.** There is no ICMP service
   mapping, so the packet bounces router ↔ node until the hop limit runs out and the
   router answers `hop limit exceeded` — it does that even when TLS to the same VIP
-  answers in milliseconds. Prove reachability with a TCP probe.
+  answers in milliseconds. Prove reachability with a TCP probe, and when a TLS
+  handshake stalls while a small response from the same VIP succeeds, suspect MTU
+  before routing: the certificate stream is the first thing big enough to be
+  dropped.
 - **The routed /60 is anti-spoofed in the raw table.** A raw prerouting rule drops
   anything sourced from `2600:4040:25fc:8df0::/60` that arrives on `WAN`, so a LAN
   address can never be spoofed in from outside.
