@@ -24,7 +24,7 @@ spec:
     spec:
       containers:
       - name: crowdsec-agent
-        image: crowdsecurity/crowdsec:v1.8.2
+        image: crowdsecurity/crowdsec:v1.8.3
         imagePullPolicy: IfNotPresent
         command:
         - sh
@@ -125,7 +125,7 @@ spec:
           readOnly: true
       initContainers:
       - name: wait-for-lapi-and-register
-        image: crowdsecurity/crowdsec:v1.8.2
+        image: crowdsecurity/crowdsec:v1.8.3
         imagePullPolicy: IfNotPresent
         command:
         - sh
