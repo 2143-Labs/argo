@@ -38,6 +38,7 @@ data:
                 {"patterns": ["^.+-pr-[0-9]+-[0-9a-f]{40}$"], "pushedWithin": "336h", "pulledWithin": "336h"},
                 {"patterns": ["^webserver-wasm-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^gameserver-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
+                {"patterns": ["^items-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^authserver-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^replays-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^render-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
