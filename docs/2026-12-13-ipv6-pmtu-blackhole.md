@@ -1,5 +1,10 @@
 # IPv6 pod-overlay MTU black hole: TLS stalls to every Gateway VIP over IPv6
 
+> **Correction 2026-12-13:** `office` does have IPv6 — it holds a `2600:4040:25fc:8df0::/64`
+> address and, after the clamp, `curl -6 https://net.john2143.com/health` from it returns `200` in
+> 2 ms. Its `0/10` row in §3 is a real measurement, not an absent stack, so include it in the
+> retest instead of skipping it.
+
 Date: 2026-12-13
 Commits: `69f98e27` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)), this record ([PR #314](https://github.com/2143-Labs/argo/pull/314)).
 
