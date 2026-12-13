@@ -16,7 +16,7 @@ spec:
       serviceAccountName: frigate-genai
       containers:
         - name: mqtt-listener
-          image: ghcr.io/john2143/frigate-genai-genai:v411
+          image: ghcr.io/john2143/frigate-genai-genai:v412
           args: ["--mode=mqtt-listener"]
           envFrom:
             - secretRef: {name: frigate-genai-worker-creds}
