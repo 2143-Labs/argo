@@ -7,7 +7,8 @@ metadata:
     app: teamspeak
 spec:
   revisionHistoryLimit: 3
-  replicas: 1
+  # Slot a (closet) retired 2026-12-13: teamspeak-b on big is live.
+  replicas: 0
   strategy:
     type: Recreate
   selector:
