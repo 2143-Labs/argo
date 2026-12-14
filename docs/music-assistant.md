@@ -52,9 +52,42 @@ configuration:
 - `51593` — Spotify Connect pairing port
 
 UDP `5353` is already accepted on the fleet by the Avahi firewall rule.
+The VBAN Receiver plugin adds UDP `6980` (arch) and `6981` (office) on the
+same system hosts (see below).
 If the pod reschedules to a different host, its LAN IP changes; Spotify
-Connect pairing may need to be repeated, while `music.ts.2143.me` keeps
+Connect pairing may need to be repeated, and the VBAN senders' destination IP
+must be updated if MA leaves `closet`, while `music.ts.2143.me` keeps
 working through the Service.
+
+### VBAN live input (arch and office)
+
+The desktops expose a PipeWire output sink **`Public (VBAN)`** via
+`services.vbanSend` in dotfiles (`nixos/modules/vban-send.nix`). Selecting it
+in pavucontrol or the desktop sound dialog streams that application's audio
+(or the system) to Music Assistant as VBAN over UDP. This is the "aux input"
+for PC audio; a small delay is expected and it is not for A/V-synced video.
+
+| Sender | LAN IP | UDP port | VBAN stream name | Format |
+|---|---|---|---|---|
+| `arch` | `192.168.5.76` | `6980` | `public` | S16LE, 44100 Hz, 2 channels |
+| `office` | `192.168.5.209` | `6981` | `public` | S16LE, 44100 Hz, 2 channels |
+
+Music Assistant's VBAN Receiver registers one sender IP per plugin instance,
+so add two instances in MA via **Settings → Plugins → Add a plugin → VBAN
+Receiver**:
+
+- arch: **UDP Port** `6980`, **Sender: VBAN Stream Name** `public`, **Sender:
+  VBAN Sender hostname/IP** `192.168.5.76`, PCM format `S16LE`, sample rate
+  `44100`, channels `2`
+- office: **UDP Port** `6981`, **Sender: VBAN Stream Name** `public`, **Sender:
+  VBAN Sender hostname/IP** `192.168.5.209`, PCM format `S16LE`, sample rate
+  `44100`, channels `2`
+
+Both senders use the default Music Assistant host `192.168.5.36` (closet) and
+the `public` stream name. Once both instances are loaded, select **Speaker Test
+1** as the player, open **Browse**, and play the `public` live input from the
+VBAN Receiver source. VBAN is unauthenticated and unencrypted; keep UDP
+`6980`/`6981` on the home LAN/firewall only.
 
 ## Configuration notes
 
@@ -86,9 +119,10 @@ a dedicated Pi. When that migration happens:
    `music-assistant-data` PVC to the Pi's data directory, then remove the PVC
    after the Pi is verified.
 3. **Close the firewall ports**: remove TCP `8095`, `8097`, `8927` and
-   `51593` from `nixos/closet-configuration.nix`,
-   `nixos/nas-configuration.nix`, `nixos/big-configuration.nix` and
-   `nixos/pite-canary.nix`. Leave UDP `5353` (Avahi) alone.
+   `51593`, and UDP `6980`/`6981` (VBAN Receiver, if not kept on the Pi), from
+   `nixos/closet-configuration.nix`, `nixos/nas-configuration.nix`,
+   `nixos/big-configuration.nix` and `nixos/pite-canary.nix`. Leave UDP `5353`
+   (Avahi) alone.
 4. **Remove the node label** from `custom.k3sNet.nodeLabels` on those hosts
    if no other workload uses `host-role=system`.
 5. **Repoint clients**: update the Home Assistant Music Assistant integration
@@ -97,3 +131,6 @@ a dedicated Pi. When that migration happens:
 6. **Finish the Pi setup**: enable mDNS/Avahi on its LAN interface, open only
    the ports it needs (or none, with host firewall rules), and remove the
    Sendspin manual discovery IP so the Pi discovers the speaker automatically.
+   If the arch/office `Public (VBAN)` sinks are kept, update
+   `services.vbanSend.destinationAddress` in dotfiles to the Pi's LAN IP and
+   keep its VBAN Receiver UDP ports reachable on the Pi.
