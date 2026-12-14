@@ -3,7 +3,8 @@
 # mDNS/UPnP on the home LAN, and players connect back to the stream port
 # (8097, plus the 8095 web/API port). A normal pod network has no layer-2
 # presence on 192.168.5.0/24. The wifi-node-policy skips hostNetwork pods,
-# hence the explicit node pin to wired big (matter-server shares the pattern).
+# hence the explicit node pin to a wired node. big is at the kubelet 110-pod
+# limit, so use closet (wired, 17Gi free).
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -34,7 +35,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       nodeSelector:
-        kubernetes.io/hostname: big
+        kubernetes.io/hostname: closet
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
