@@ -1,0 +1,103 @@
+# Music Assistant server: the Sendspin server and music library/streamer.
+# Host networking is required: Sendspin, AirPlay, Cast and DLNA discovery is
+# mDNS/UPnP on the home LAN, and players connect back to the stream port
+# (8097, plus the 8095 web/API port). A normal pod network has no layer-2
+# presence on 192.168.5.0/24. The wifi-node-policy skips hostNetwork pods,
+# hence the explicit node pin to wired big (matter-server shares the pattern).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: music-assistant
+  namespace: default
+  labels:
+    app: music-assistant
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate            # single SQLite data volume: never two writers
+  selector:
+    matchLabels:
+      app: music-assistant
+  template:
+    metadata:
+      labels:
+        app: music-assistant
+    spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext:
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      nodeSelector:
+        kubernetes.io/hostname: big
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: workload-type
+                    operator: In
+                    values: [general]
+      containers:
+        - name: music-assistant
+          image: ghcr.io/music-assistant/server:2.10.16
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 8095
+              name: http
+              protocol: TCP
+            - containerPort: 8097
+              name: stream
+              protocol: TCP
+          env:
+            - name: TZ
+              value: America/New_York
+            - name: LOG_LEVEL
+              value: info
+            - name: HOME
+              value: /tmp
+            - name: TMPDIR
+              value: /tmp
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp
+              mountPath: /tmp
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            failureThreshold: 4
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+            failureThreshold: 6
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: music-assistant-data
+        - name: tmp
+          emptyDir: {}

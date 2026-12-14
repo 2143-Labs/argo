@@ -311,6 +311,10 @@ data:
         - name: "book.aross.studio"
           type: "A"
           value: "192.168.6.6"
+        # music.ts.2143.me
+        - name: "music.ts.2143.me"
+          type: "A"
+          value: "192.168.6.6"
     unix_socket: /var/run/headscale/headscale.sock
     unix_socket_permission: "0770"
 
