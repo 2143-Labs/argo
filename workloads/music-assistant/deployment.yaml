@@ -1,10 +1,10 @@
 # Music Assistant server: the Sendspin server and music library/streamer.
-# Host networking is required: Sendspin, AirPlay, Cast and DLNA discovery is
-# mDNS/UPnP on the home LAN, and players connect back to the stream port
-# (8097, plus the 8095 web/API port). A normal pod network has no layer-2
-# presence on 192.168.5.0/24. The wifi-node-policy skips hostNetwork pods,
-# hence the explicit node pin to a wired node. big is at the kubelet 110-pod
-# limit, so use closet (wired, 17Gi free).
+# Runs on the pod network, not hostNetwork: Sendspin's server connects outbound
+# to the speaker's WebSocket server (192.168.5.71:8928), so no inbound LAN port
+# or host firewall opening is needed. Add the speaker's IP in the Sendspin
+# provider's manual discovery settings (pod mDNS cannot see the LAN). AirPlay,
+# Cast and DLNA are not used here; those need hostNetwork plus the node
+# firewall opened for their ports.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,8 +25,6 @@ spec:
       labels:
         app: music-assistant
     spec:
-      hostNetwork: true
-      dnsPolicy: ClusterFirstWithHostNet
       enableServiceLinks: false
       automountServiceAccountToken: false
       securityContext:
@@ -34,8 +32,6 @@ spec:
         fsGroupChangePolicy: OnRootMismatch
         seccompProfile:
           type: RuntimeDefault
-      nodeSelector:
-        kubernetes.io/hostname: closet
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:

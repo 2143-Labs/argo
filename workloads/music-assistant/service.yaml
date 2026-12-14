@@ -1,7 +1,7 @@
 # v4-only ClusterIP on purpose: the gateway service is dual-stack and a
 # dual-stack backend with an IPv4-only listener flakes 50% 502s (see
-# docs/adding-a-workload.md "Pitfalls"). The gateway reaches the hostNetwork
-# pod at big's node address through this ClusterIP.
+# docs/adding-a-workload.md "Pitfalls"). The gateway and Home Assistant reach
+# the pod through this ClusterIP.
 apiVersion: v1
 kind: Service
 metadata:
