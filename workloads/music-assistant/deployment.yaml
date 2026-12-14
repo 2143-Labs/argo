@@ -1,10 +1,15 @@
 # Music Assistant server: the Sendspin server and music library/streamer.
-# Runs on the pod network, not hostNetwork: Sendspin's server connects outbound
-# to the speaker's WebSocket server (192.168.5.71:8928), so no inbound LAN port
-# or host firewall opening is needed. Add the speaker's IP in the Sendspin
-# provider's manual discovery settings (pod mDNS cannot see the LAN). AirPlay,
-# Cast and DLNA are not used here; those need hostNetwork plus the node
-# firewall opened for their ports.
+#
+# hostNetwork is required for LAN presence: Spotify Connect (Soloist) and
+# AirPlay/Cast/DLNA discovery advertise and answer on the pod's LAN interface
+# over mDNS, and players connect back to the host's webserver/streamserver/
+# pairing ports. The pod therefore runs on a host-role=system node: the
+# NixOS-managed servers whose firewalls allow TCP 8095/8097/8927/51593 and
+# whose Avahi already opens UDP 5353. See docs/music-assistant.md.
+#
+# TEMPORARY: when Music Assistant moves to a dedicated Pi, remove hostNetwork,
+# dnsPolicy and the host-role affinity, and close the Music Assistant firewall
+# ports on the system hosts. See the migration checklist in that doc.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -25,6 +30,8 @@ spec:
       labels:
         app: music-assistant
     spec:
+      hostNetwork: true
+      dnsPolicy: ClusterFirstWithHostNet
       enableServiceLinks: false
       automountServiceAccountToken: false
       securityContext:
@@ -34,6 +41,12 @@ spec:
           type: RuntimeDefault
       affinity:
         nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: host-role
+                    operator: In
+                    values: [system]
           preferredDuringSchedulingIgnoredDuringExecution:
             - weight: 100
               preference:
@@ -41,6 +54,14 @@ spec:
                   - key: workload-type
                     operator: In
                     values: [general]
+            # Prefer closet while available so the speaker/Spotify pairing IP
+            # stays stable (.36); nas is the same-label fallback.
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [closet]
       containers:
         - name: music-assistant
           image: ghcr.io/music-assistant/server:2.10.16
