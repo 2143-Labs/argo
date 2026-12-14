@@ -6,10 +6,10 @@
 > retest instead of skipping it.
 
 Date: 2026-12-13
-Commits: `69f98e27` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)), this record ([PR #314](https://github.com/2143-Labs/argo/pull/314)).
+Commits: `69f98e27` (module, router exports and the guides — [dotfiles#164](https://github.com/John2143/dotfiles/pull/164)), `3d29fcc5` (check-drift ignores address-list ordering — [dotfiles#167](https://github.com/John2143/dotfiles/pull/167)), this record ([PR #314](https://github.com/2143-Labs/argo/pull/314)) with its corrections ([#317](https://github.com/2143-Labs/argo/pull/317), [#318](https://github.com/2143-Labs/argo/pull/318)).
 
-**Status: clamp verified on all six k3s nodes and live; only `arch` has been rebuilt, so the
-other five carry it as a runtime rule until the fleet rollout.**
+**Status: COMPLETE and verified.** All six k3s nodes were rebuilt with the module and each one's
+generated `firewall-start` carries the single destination-side clamp (re-verified 2026-12-14).
 
 ## 1. Symptom
 
@@ -144,14 +144,13 @@ scope, not a wrong approach — check the counters first.
 
 ## 7. Watch items
 
-- **Not yet verified: the fleet rollout.** Only `arch` has been rebuilt. `closet`, `nas`, `big`,
-  `pite` and `office` carry the rule as a runtime `ip6tables` entry (applied by hand during this
-  investigation), so a `firewall.service` restart or reboot drops it until they are switched.
-
-  `office` is reachable, just not as `ssh office`: the name resolves to an address whose port 22 is
-  filtered, while `ssh 100.64.0.3` (tailscale) and `ssh john@2600:4040:25fc:8df0:609a:34ad:4b27:ae34`
-  both work. Its clamp went in over the tailscale path, and it went from 0/10 to 10/10 — worst case
-  to fixed case.
+- **The fleet rollout is done.** Every k3s node runs a system whose generated `firewall-start`
+  contains the `-d fd42:42:42::/56` clamp, re-verified 2026-12-14: arch (12-13 05:48), pite (05:56),
+  closet (05:58), nas (06:02), office (06:05), big (12-14 16:05). The hand-applied runtime rules
+  from the investigation were superseded by the switches.
+- **`office` is reachable again as `ssh office`** (2026-12-14). On 12-13 the name resolved to an
+  address whose port 22 was filtered, so its clamp was installed over tailscale
+  (`100.64.0.3`); what made the port reachable again was not determined.
 - **The clamp is TCP-only.** A future UDP listener on IPv6 (HTTP/3, QUIC) would still black-hole
   on the 20 B gap; the fix for that is the pod MTU, not this rule.
 - **Big transfers were not benchmarked.** The clamp costs 80 B of MSS ceiling on cluster IPv6
