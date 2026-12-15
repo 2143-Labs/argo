@@ -69,25 +69,29 @@ for PC audio; a small delay is expected and it is not for A/V-synced video.
 
 | Sender | LAN IP | UDP port | VBAN stream name | Format |
 |---|---|---|---|---|
-| `arch` | `192.168.5.76` | `6980` | `public` | S16LE, 44100 Hz, 2 channels |
-| `office` | `192.168.5.209` | `6981` | `public` | S16LE, 44100 Hz, 2 channels |
+| `arch` | `192.168.5.76` | `6980` | `arch` | S16LE, 44100 Hz, 2 channels |
+| `office` | `192.168.5.209` | `6981` | `office` | S16LE, 44100 Hz, 2 channels |
+
+The stream names are deliberately distinct: Music Assistant uses the stream
+name both for the VBAN source title and as the provider instance postfix, so
+identical names produce two indistinguishable entries in the UI.
 
 Music Assistant's VBAN Receiver registers one sender IP per plugin instance,
 so add two instances in MA via **Settings → Plugins → Add a plugin → VBAN
 Receiver**:
 
-- arch: **UDP Port** `6980`, **Sender: VBAN Stream Name** `public`, **Sender:
+- arch: **UDP Port** `6980`, **Sender: VBAN Stream Name** `arch`, **Sender:
   VBAN Sender hostname/IP** `192.168.5.76`, PCM format `S16LE`, sample rate
   `44100`, channels `2`
-- office: **UDP Port** `6981`, **Sender: VBAN Stream Name** `public`, **Sender:
+- office: **UDP Port** `6981`, **Sender: VBAN Stream Name** `office`, **Sender:
   VBAN Sender hostname/IP** `192.168.5.209`, PCM format `S16LE`, sample rate
   `44100`, channels `2`
 
-Both senders use the default Music Assistant host `192.168.5.36` (closet) and
-the `public` stream name. Once both instances are loaded, select **Speaker Test
-1** as the player, open **Browse**, and play the `public` live input from the
-VBAN Receiver source. VBAN is unauthenticated and unencrypted; keep UDP
-`6980`/`6981` on the home LAN/firewall only.
+Both senders use the default Music Assistant host `192.168.5.36` (closet).
+Once both instances are loaded, select **Speaker Test 1** as the player, open
+**Browse**, and play the desired live input from the VBAN Receiver source. VBAN
+is unauthenticated and unencrypted; keep UDP `6980`/`6981` on the home
+LAN/firewall only.
 
 ## Configuration notes
 
