@@ -5,8 +5,8 @@
 # over mDNS, and players connect back to the host's webserver/streamserver/
 # pairing ports. The pod therefore runs on a host-role=system node: the
 # NixOS-managed servers whose firewalls allow TCP 8095/8097/8927/51593,
-# UDP 5353 via Avahi, and UDP 6980/6981 for the arch/office VBAN inputs.
-# See docs/music-assistant.md.
+# UDP 5353 via Avahi, and source-restricted UDP 6980/6981 for the arch/office
+# VBAN inputs. See docs/music-assistant.md.
 #
 # TEMPORARY: when Music Assistant moves to a dedicated Pi, remove hostNetwork,
 # dnsPolicy and the host-role affinity, and close the Music Assistant firewall

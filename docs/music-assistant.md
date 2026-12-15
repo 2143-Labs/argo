@@ -52,8 +52,9 @@ configuration:
 - `51593` — Spotify Connect pairing port
 
 UDP `5353` is already accepted on the fleet by the Avahi firewall rule.
-The VBAN Receiver plugin adds UDP `6980` (arch) and `6981` (office) on the
-same system hosts (see below).
+The VBAN Receiver plugin adds UDP `6980`/`6981` on the same system hosts,
+restricted by source IP to the arch/office senders (see below); this is
+implemented by `nixos/modules/music-assistant-vban-firewall.nix` in dotfiles.
 If the pod reschedules to a different host, its LAN IP changes; Spotify
 Connect pairing may need to be repeated, and the VBAN senders' destination IP
 must be updated if MA leaves `closet`, while `music.ts.2143.me` keeps
@@ -90,8 +91,8 @@ Receiver**:
 Both senders use the default Music Assistant host `192.168.5.36` (closet).
 Once both instances are loaded, select **Speaker Test 1** as the player, open
 **Browse**, and play the desired live input from the VBAN Receiver source. VBAN
-is unauthenticated and unencrypted; keep UDP `6980`/`6981` on the home
-LAN/firewall only.
+is unauthenticated and unencrypted; the host firewall therefore accepts UDP
+`6980` only from `192.168.5.76` and UDP `6981` only from `192.168.5.209`.
 
 ## Configuration notes
 
@@ -123,10 +124,12 @@ a dedicated Pi. When that migration happens:
    `music-assistant-data` PVC to the Pi's data directory, then remove the PVC
    after the Pi is verified.
 3. **Close the firewall ports**: remove TCP `8095`, `8097`, `8927` and
-   `51593`, and UDP `6980`/`6981` (VBAN Receiver, if not kept on the Pi), from
-   `nixos/closet-configuration.nix`, `nixos/nas-configuration.nix`,
-   `nixos/big-configuration.nix` and `nixos/pite-canary.nix`. Leave UDP `5353`
-   (Avahi) alone.
+   `51593` from `nixos/closet-configuration.nix`,
+   `nixos/nas-configuration.nix`, `nixos/big-configuration.nix` and
+   `nixos/pite-canary.nix`; drop the
+   `nixos/modules/music-assistant-vban-firewall.nix` import from those hosts
+   and delete the module if the VBAN Receiver is not kept on the Pi. Leave UDP
+   `5353` (Avahi) alone.
 4. **Remove the node label** from `custom.k3sNet.nodeLabels` on those hosts
    if no other workload uses `host-role=system`.
 5. **Repoint clients**: update the Home Assistant Music Assistant integration
