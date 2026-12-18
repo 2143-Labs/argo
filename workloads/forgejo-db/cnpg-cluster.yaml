@@ -28,13 +28,16 @@ spec:
               - key: kubernetes.io/hostname
                 operator: In
                 values: [big, closet]
+  # Sized for a small forge, and to fit: with arch excluded and big holding the
+  # other instance, the second one must land on closet (~350m CPU free) or nas
+  # (~0.5Gi memory free). 500m/1Gi left forgejo-db-2 Pending on 2026-12-18.
   resources:
     requests:
-      cpu: 500m
-      memory: 1Gi
+      cpu: 250m
+      memory: 512Mi
     limits:
-      cpu: 500m
-      memory: 1Gi
+      cpu: 250m
+      memory: 512Mi
   storage:
     size: 20Gi
     storageClass: longhorn-cnpg
