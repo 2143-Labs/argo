@@ -149,8 +149,8 @@ data:
           },
           "id": 3,
           "title": "Newest stored hour — age",
-          "description": "time() - poe_exchange_last_hour_timestamp. Green under 2h, amber under 3h, red beyond: the collector stores an hour about two minutes after it closes.",
-          "type": "stat",
+          "description": "time() - poe_exchange_last_hour_timestamp, per realm. Green under 2h, amber under 3h, red beyond: the collector stores an hour about two minutes after it closes. A backfilling realm is far in the past until it reaches the live edge.",
+          "type": "timeseries",
           "gridPos": {
             "h": 5,
             "w": 6,
@@ -164,9 +164,10 @@ data:
                 "uid": "mimir"
               },
               "editorMode": "code",
-              "expr": "time() - max(poe_exchange_last_hour_timestamp)",
+              "expr": "time() - poe_exchange_last_hour_timestamp",
               "refId": "A",
-              "range": true
+              "range": true,
+              "legendFormat": "{{realm}}"
             }
           ],
           "fieldConfig": {
@@ -196,16 +197,18 @@ data:
             "overrides": []
           },
           "options": {
-            "reduceOptions": {
+            "legend": {
               "calcs": [
                 "lastNotNull"
               ],
-              "fields": "",
-              "values": false
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
             },
-            "textMode": "auto",
-            "colorMode": "value",
-            "graphMode": "area"
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
           }
         },
         {
@@ -230,7 +233,7 @@ data:
               },
               "editorMode": "code",
               "expr": "poe_exchange_markets",
-              "legendFormat": "{{league}}",
+              "legendFormat": "{{realm}} / {{league}}",
               "refId": "A",
               "range": true
             }
@@ -261,6 +264,73 @@ data:
               "sort": "none"
             }
           }
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "mimir"
+          },
+          "id": 5,
+          "title": "PoE2 — Divine Orb chaos price",
+          "type": "timeseries",
+          "gridPos": {
+            "h": 8,
+            "w": 24,
+            "x": 0,
+            "y": 13
+          },
+          "targets": [
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "mimir"
+              },
+              "editorMode": "code",
+              "expr": "poe_exchange_chaos{realm=\"poe2\",league=\"Conquerors of Wraeclast\",item=\"Metadata/Items/Currency/CurrencyModValues\"}",
+              "legendFormat": "Conquerors of Wraeclast",
+              "refId": "A",
+              "range": true
+            },
+            {
+              "datasource": {
+                "type": "prometheus",
+                "uid": "mimir"
+              },
+              "editorMode": "code",
+              "expr": "poe_exchange_chaos{realm=\"poe2\",league=\"HC Conquerors of Wraeclast\",item=\"Metadata/Items/Currency/CurrencyModValues\"}",
+              "legendFormat": "HC Conquerors of Wraeclast",
+              "refId": "B",
+              "range": true
+            }
+          ],
+          "fieldConfig": {
+            "defaults": {
+              "unit": "short",
+              "custom": {
+                "drawStyle": "line",
+                "lineWidth": 1,
+                "fillOpacity": 10,
+                "showPoints": "never"
+              }
+            },
+            "overrides": []
+          },
+          "options": {
+            "legend": {
+              "calcs": [
+                "lastNotNull",
+                "min",
+                "max"
+              ],
+              "displayMode": "table",
+              "placement": "bottom",
+              "showLegend": true
+            },
+            "tooltip": {
+              "mode": "multi",
+              "sort": "none"
+            }
+          }
         }
       ],
       "refresh": "5m",
@@ -280,7 +350,7 @@ data:
       "timezone": "browser",
       "title": "PoE exchange",
       "uid": "big-oil",
-      "version": 1
+      "version": 2
     }
 ---
 # Notifies ntfy via the contact point in
@@ -291,6 +361,8 @@ data:
 # Three hours of silence is the threshold: the collector stores an hour about two
 # minutes after the boundary, so 3h means at least two hours were missed. noDataState
 # is Alerting because no series at all is the failure this exists to catch.
+# Evaluated per realm; a realm that stored an hour in the last 15 minutes is
+# catching up (a backfill), not stale — the same rule as the collector's /healthz.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -318,7 +390,7 @@ data:
                 datasourceUid: mimir
                 model:
                   editorMode: code
-                  expr: time() - max(poe_exchange_last_hour_timestamp)
+                  expr: (time() - max by (realm) (poe_exchange_last_hour_timestamp)) unless on (realm) (max by (realm) (changes(poe_exchange_hours[15m])) > 0)
                   instant: true
                   intervalMs: 60000
                   maxDataPoints: 43200
@@ -354,8 +426,9 @@ data:
             labels:
               severity: warning
             annotations:
-              summary: 'The PoE exchange collector has stored no hour for {{ printf "%.0f" $values.A.Value }}s'
+              summary: 'The PoE exchange collector ({{ $labels.realm }}) has stored no hour for {{ printf "%.0f" $values.A.Value }}s'
               description: >-
-                Check `kubectl -n default logs deploy/big-oil-exchange` and
-                `kubectl -n default exec deploy/big-oil-exchange -- big_oil exchange verify`.
+                Per realm: for poe1 check `kubectl -n default logs deploy/big-oil-exchange` and
+                `kubectl -n default exec deploy/big-oil-exchange -- big_oil exchange verify`;
+                for poe2 `deploy/big-oil-exchange-poe2` and `big_oil exchange verify --realm poe2`.
                 The hours are re-fetchable from GGG, so nothing is lost while this is broken.

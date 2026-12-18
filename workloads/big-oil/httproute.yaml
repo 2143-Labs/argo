@@ -20,6 +20,31 @@ spec:
   hostnames:
     - "big-oil.john2143.com"
   rules:
+    # PoE2's API is served by its own collector (deployment-poe2.yaml). The
+    # longer prefix wins over /v1 below.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/poe2
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+      backendRefs:
+        - name: big-oil-exchange-poe2
+          port: 9100
     # The JSON API goes straight to the app behind the same gates as
     # rots-web's /auth (game-edge.urlGates): Anubis would answer API clients
     # with its challenge page.
