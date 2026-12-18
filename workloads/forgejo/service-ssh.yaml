@@ -1,0 +1,29 @@
+# Forgejo SSH (builtin server on pod 2222) on its own VIP. Never .6.6: Traefik's
+# Service is externalTrafficPolicy: Local, so MetalLB cannot share the address,
+# and Traefik has no entrypoint for these ports. v4-only: DNS is A-only.
+apiVersion: v1
+kind: Service
+metadata:
+  name: forgejo-ssh
+  namespace: default
+  labels: {app: forgejo}
+  annotations:
+    metallb.io/loadBalancerIPs: "192.168.6.36"
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Local
+  # v4-only by design (DNS is A-only; no public SSH IPv6 rule). Without
+  # this a dual-stack cluster may allocate an IPv6 VIP from MetalLB too.
+  ipFamilyPolicy: SingleStack
+  ipFamilies: [IPv4]
+  selector: {app: forgejo}
+  ports:
+    - name: ssh
+      port: 22
+      targetPort: ssh
+      protocol: TCP
+    - name: ssh-alt
+      port: 2222
+      targetPort: ssh
+      protocol: TCP

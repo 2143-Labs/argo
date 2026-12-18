@@ -114,7 +114,7 @@ spec:
                     esac
                   }
                   sync john2143.com @ '*' ts
-                  sync 2143.me m
+                  sync 2143.me m git
                   sync dsstar.us @
                   sync balabusta.homes @ '*'
                   IP6=$(curl -6sf --connect-timeout 10 https://ifconfig.me 2>/dev/null \

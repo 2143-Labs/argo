@@ -1,0 +1,116 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: forgejo
+  namespace: default
+  labels:
+    app: forgejo
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  # RWO volume and a single writer: never run two pods at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: forgejo
+  template:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      labels:
+        app: forgejo
+    spec:
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+      initContainers:
+        # Renders ConfigMap app.ini + secret env vars (FORGEJO__<section>__<KEY>)
+        # into an emptyDir, so secrets never land on the backed-up PVC or in git.
+        - name: config
+          image: codeberg.org/forgejo/forgejo:17.0.4-rootless
+          imagePullPolicy: IfNotPresent
+          command:
+            - /usr/local/bin/environment-to-ini
+            - --config
+            - /etc/forgejo/app.ini
+            - --out
+            - /run/forgejo/app.ini
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: FORGEJO__security__SECRET_KEY
+              valueFrom:
+                secretKeyRef: {name: forgejo-secrets, key: SECRET_KEY}
+            - name: FORGEJO__security__INTERNAL_TOKEN
+              valueFrom:
+                secretKeyRef: {name: forgejo-secrets, key: INTERNAL_TOKEN}
+            - name: FORGEJO__oauth2__JWT_SECRET
+              valueFrom:
+                secretKeyRef: {name: forgejo-secrets, key: JWT_SECRET}
+            - name: FORGEJO__database__PASSWD
+              valueFrom:
+                secretKeyRef: {name: forgejo-db-password, key: password}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/forgejo
+              readOnly: true
+            - name: config-rendered
+              mountPath: /run/forgejo
+      containers:
+        - name: forgejo
+          image: codeberg.org/forgejo/forgejo:17.0.4-rootless
+          imagePullPolicy: IfNotPresent
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          env:
+            # Read by the image entrypoint. `forgejo admin …` in an exec does not
+            # read it: pass --config /run/forgejo/app.ini.
+            - name: GITEA_APP_INI
+              value: /run/forgejo/app.ini
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+            - name: ssh
+              containerPort: 2222
+              protocol: TCP
+          volumeMounts:
+            - name: data
+              mountPath: /var/lib/gitea
+            - name: config-rendered
+              mountPath: /run/forgejo
+              readOnly: true
+          startupProbe:
+            httpGet: {path: /api/healthz, port: http}
+            failureThreshold: 60
+            periodSeconds: 5
+          readinessProbe:
+            httpGet: {path: /api/healthz, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /api/healthz, port: http}
+            periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
+          resources:
+            requests: {cpu: 200m, memory: 512Mi}
+            limits: {cpu: "1", memory: 1Gi}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: forgejo-data
+        - name: config
+          configMap:
+            name: forgejo-config
+        - name: config-rendered
+          emptyDir: {}
