@@ -113,8 +113,13 @@ spec:
       protocol: TCP
 ---
 # Every request that reaches Anubis is challenged: /v1 never gets here, and
-# nothing else on this host is meant for non-browser clients. Anubis serves its
-# own challenge assets under /.within.website/ before policy evaluation.
+# nothing else on this host is meant for non-browser clients. The exception is
+# cluster-internal: a browser on a k8s node arrives through kube-proxy from the
+# pod range, with a source that changes per connection, so the X-Real-IP-bound
+# cookie would keep failing (helm_modules/game-edge/templates/_anubis.tpl has
+# the full reasoning; the CIDRs are dotfiles k3s-net.nix clusterCidr). Anubis
+# serves its own challenge assets under /.within.website/ before policy
+# evaluation.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -123,6 +128,11 @@ metadata:
 data:
   policy.yaml: |
     bots:
+      - name: cluster-internal
+        action: ALLOW
+        remote_addresses:
+          - 10.42.0.0/16
+          - fd42:42:42::/56
       - name: challenge-every-request
         path_regex: .*
         action: CHALLENGE

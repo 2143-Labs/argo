@@ -5,10 +5,23 @@ Order matters. (data)/meta/default-config.yaml imports Anubis's own bot rules
 (Googlebot/Bingbot/… are ALLOWed from their published address ranges,
 HeadlessChrome and the AI crawlers are DENYed, well-known/robots.txt are
 ALLOWed) and it is imported first, so those verdicts win; embed-image keeps the
-link-preview image fetchable from the target; and game-everyone is the
-catch-all, so every client that is neither explicitly allowed nor denied is
-challenged. Nothing depends on a challengeable client's user agent, which is
-what makes the link preview deterministic.
+link-preview image fetchable from the target; cluster-internal lets node- and
+pod-originated traffic through (below); and game-everyone is the catch-all, so
+every client that is neither explicitly allowed nor denied is challenged.
+Nothing depends on a challengeable client's user agent, which is what makes the
+link preview deterministic.
+
+cluster-internal ALLOWs an X-Real-IP inside the k3s cluster CIDRs (10.42.0.0/16,
+fd42:42:42::/56: dotfiles nixos/modules/k3s-net.nix clusterCidr; change both
+together). Only node- and pod-originated traffic carries one. kube-proxy sends a
+node's own connection to a LoadBalancer IP to any endpoint and masquerades it,
+so a browser on a k8s node arrives as fd42:42:42:N:: on one connection and
+fd42:42:42:N::1 on the next. The cookie is bound to X-Real-IP
+(JWT_RESTRICTION_HEADER default), so the anubis-ws gate 401s it. Outside
+clients cannot claim the range: Traefik replaces X-Real-Ip with the socket
+peer. It sits after the default-config import so Anubis's DENY rules still
+apply to it; adding it does not change game-everyone's rule hash, so existing
+cookies stay valid.
 
 The Open Graph block is the link-preview payload: Discord, Slack and Telegram
 fetch the HTML without running JS and cannot solve a challenge, so the challenge
@@ -42,6 +55,11 @@ bots:
     path_regex: ^{{ regexQuoteMeta . }}$
     action: ALLOW
 {{- end }}
+  - name: cluster-internal
+    action: ALLOW
+    remote_addresses:
+      - 10.42.0.0/16
+      - fd42:42:42::/56
   - name: game-everyone
     path_regex: .*
     action: CHALLENGE
@@ -414,8 +432,8 @@ spec:
 # entrypoint has no forwardedHeaders.trustedIPs, so it already deletes every
 # client-sent X-Forwarded-*/X-Real-Ip and sets X-Real-Ip to the socket peer;
 # with false, forwardAuth deletes that header too and Anubis can only derive
-# a *public* address from X-Forwarded-For, so every private client (LAN
-# hairpin 192.168.5.49 / fd00:1::1, direct 192.168.5.x) got a 500
+# a *public* address from X-Forwarded-For, so every private client (the IPv4
+# LAN hairpin, a k8s node's own connection) got a 500
 # "X-Real-IP header is not set". Adding entrypoint trustedIPs changes this.
 apiVersion: traefik.io/v1alpha1
 kind: Middleware

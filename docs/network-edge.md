@@ -342,6 +342,21 @@ WAN address always fails (ICMP is filtered upstream).
   and pods are not masqueraded: they egress from their own `8df0::` address, and
   a ULA-only source has no IPv6 internet at all. Rollback for the v6 rules is
   `remove [find comment="<exact comment>"]` in `/ipv6 firewall filter`.
+- **A k8s node never reaches a VIP through the router.** kube-proxy matches a
+  node's own connection to any LoadBalancer IP (`8df1::/64`, `fd00:6::/64`,
+  `192.168.6.0/24`) in OUTPUT, sends it to any endpoint and masquerades it, so the
+  service sees `fd42:42:42:N::` (endpoint on another node, via `flannel-v6.1`) or
+  `fd42:42:42:N::1` (endpoint on the same node, via `cni0`) — over IPv4
+  `10.42.N.0` or `10.42.N.1` — never the node's own address, and the two
+  alternate per connection
+  (`pkg/proxy/iptables/proxier.go`, "route LOCAL traffic"; no traffic policy
+  changes it). Anything that binds state to the client address must treat the pod
+  range as one client per node: every Anubis policy ALLOWs it (rule
+  `cluster-internal` in `helm_modules/game-edge/templates/_anubis.tpl`,
+  `workloads/anubis-aross-files/policy.yaml`, `workloads/big-oil/anubis.yaml`),
+  and the CrowdSec agent whitelists `fd42:42:42::/56`
+  (`workloads/crowdsec-agent/agent-whitelists.yaml`; `10.42.0.0/16` is covered
+  by the hub's `crowdsecurity/whitelists`).
 - **The LAN `/64` is advertised from a static prefix, not from its address.** The
   `/ipv6 nd prefix` entry (comment `routed /60: LAN /64`) carries the lifetimes
   while the bridge address `2600:4040:25fc:8df0::1` carries `advertise=no`, so

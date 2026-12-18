@@ -1,4 +1,4 @@
-# Household addresses that must never feed CrowdSec's shared signal. Two paths
+# Household addresses that must never feed CrowdSec's shared signal. These paths
 # produce them:
 #   - 108.56.153.222: the old Verizon hairpin (LAN -> CR1000B -> back in) and any
 #     LAN client that still leaves through the CR1000B.
@@ -9,6 +9,13 @@
 #     with CAPI. See argo docs/network-edge.md, "LAN path to the WAN address".
 #   - 2600:4040:25fc:8df0:: LAN clients: since NAT66 is gone, LAN clients reach
 #     Traefik directly from their own GUA, so that routed LAN /64 is whitelisted.
+#   - fd42:42:42::/56, the k3s pod range (dotfiles nixos/modules/k3s-net.nix
+#     clusterCidr; change both together): a k8s node's own requests reach Traefik
+#     through kube-proxy, which masquerades them into the node's pod CIDR
+#     (fd42:42:42:N:: or ::1), not from the node's 8df0:: address (argo
+#     docs/network-edge.md, "A k8s node never reaches a VIP through the router").
+#     10.42.0.0/16 needs no entry: the hub's crowdsecurity/whitelists covers
+#     10.0.0.0/8.
 # Keep in sync with clientTrustedIps in workloads/{gateway,pocket-id,stalwart}/security-middlewares.yaml and apps/openbao.yaml.
 apiVersion: v1
 kind: ConfigMap
@@ -26,3 +33,4 @@ data:
         - "192.168.5.49"
       cidr:
         - "2600:4040:25fc:8df0::/64"
+        - "fd42:42:42::/56"
