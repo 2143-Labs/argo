@@ -29,3 +29,6 @@ assertions:
 
   - hosts: ["penpot.john2143.com"]
     gates: [uploads-rate-limit, uploads-inflight-limit, crowdsec-bouncer-noappsec]
+
+  - hosts: ["git.2143.me"]
+    gates: [public-rate-limit, public-inflight-limit, crowdsec-bouncer-noappsec]

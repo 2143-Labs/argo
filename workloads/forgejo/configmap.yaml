@@ -1,0 +1,60 @@
+# Forgejo app.ini without secrets. The Deployment's init container
+# (environment-to-ini) adds SECRET_KEY, INTERNAL_TOKEN, JWT_SECRET and the DB
+# password from Secrets and writes the result to an emptyDir. docs/forgejo.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: forgejo-config
+  namespace: default
+data:
+  app.ini: |
+    APP_NAME = 2143 Forge
+    RUN_USER = git
+    RUN_MODE = prod
+
+    [server]
+    PROTOCOL = http
+    DOMAIN = git.2143.me
+    ROOT_URL = https://git.2143.me/
+    HTTP_ADDR = 0.0.0.0
+    HTTP_PORT = 3000
+    APP_DATA_PATH = /var/lib/gitea/data
+    DISABLE_SSH = false
+    START_SSH_SERVER = true
+    SSH_DOMAIN = git.2143.me
+    SSH_PORT = 22
+    SSH_LISTEN_PORT = 2222
+    BUILTIN_SSH_SERVER_USER = git
+    LFS_START_SERVER = false
+
+    [database]
+    DB_TYPE = postgres
+    HOST = forgejo-db-rw:5432
+    NAME = forgejo
+    USER = forgejo
+    SSL_MODE = disable
+
+    [security]
+    INSTALL_LOCK = true
+    REVERSE_PROXY_LIMIT = 1
+    REVERSE_PROXY_TRUSTED_PROXIES = 10.42.0.0/16
+
+    [service]
+    DISABLE_REGISTRATION = true
+    SHOW_REGISTRATION_BUTTON = false
+    ENABLE_INTERNAL_SIGNIN = false
+    ENABLE_BASIC_AUTHENTICATION = false
+    REQUIRE_SIGNIN_VIEW = false
+    DEFAULT_PRIVATE = public
+    DEFAULT_KEEP_EMAIL_PRIVATE = true
+
+    [oauth2]
+    ENABLED = true
+    JWT_SIGNING_ALGORITHM = HS256
+
+    [oauth2_client]
+    OPENID_CONNECT_SCOPES = openid email profile groups
+    ENABLE_AUTO_REGISTRATION = true
+    USERNAME = preferred_username
+    UPDATE_AVATAR = true
+    ACCOUNT_LINKING = login

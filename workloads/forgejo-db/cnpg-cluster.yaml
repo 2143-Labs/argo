@@ -1,0 +1,66 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: forgejo-db
+  namespace: default
+  annotations:
+    # An Argo prune must never delete a database. Remove it only by hand.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 2
+  primaryUpdateMethod: switchover
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values: [arch]
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [big, closet]
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  storage:
+    size: 20Gi
+    storageClass: longhorn-cnpg
+  walStorage:
+    size: 8Gi
+    storageClass: longhorn-cnpg
+  bootstrap:
+    initdb:
+      database: forgejo
+      owner: forgejo
+      # Forgejo uses trigram indexes for issue/code search on Postgres.
+      postInitApplicationSQL:
+        - "CREATE EXTENSION IF NOT EXISTS pg_trgm;"
+  managed:
+    roles:
+      - name: forgejo
+        ensure: present
+        login: true
+        passwordSecret:
+          name: forgejo-db-password
+  postgresql:
+    pg_hba:
+      - host all all 0.0.0.0/0 scram-sha-256
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: forgejo-db-offsite

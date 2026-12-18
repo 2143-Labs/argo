@@ -229,9 +229,10 @@ Notes:
 | rots-preview gameservers UDP (31000-34999; every `rots-pr-*` shares it via `allow-shared-ip: rots-preview`) | 192.168.6.33 | fd00:6::33 |
 | typesense-lan (8108, WireGuard/LAN) | 192.168.6.34 | fd00:6::34 |
 | terraria-game (7777/TCP) | 192.168.6.35 | fd00:6::35 |
+| forgejo-ssh (22, 2222 → Forgejo SSH) | 192.168.6.36 | v4-only by design (`git.2143.me` is A-only) |
 | kubernetes-api (control-plane VIP) | 192.168.5.10 | v4-only by design |
 
-**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.22` and `192.168.6.36–.200` (`.201–.254` reserved
+**Free:** v4 `192.168.6.10`, `.12`, `.14`, `.21`, `.22` and `192.168.6.37–.200` (`.201–.254` reserved
 headroom); v6 `fd00:6::11`, `::12`, `::14`, `::15`, `::20`, `::21`, `::22`, `::2a–::2f`, `::32`,
 `::36–::ff`, plus the rest of `2600:4040:25fc:8df1::/64` for public VIPs (pin every
 one you use; nothing auto-assigns there). Never reuse an in-use address; a
