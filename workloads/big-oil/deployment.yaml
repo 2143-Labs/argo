@@ -19,6 +19,8 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: big-oil-exchange
+        # Alloy discovers both realms' collectors by this label.
+        app.kubernetes.io/part-of: big-oil
     spec:
       securityContext:
         runAsNonRoot: true
@@ -40,7 +42,7 @@ spec:
                       - general
       containers:
         - name: big-oil
-          image: ghcr.io/2143-labs/big-oil:7
+          image: ghcr.io/2143-labs/big-oil:9
           # --since is ignored once the database holds hours; it exists so the
           # very first start backfills the league from its first hour.
           args:

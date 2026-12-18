@@ -359,8 +359,8 @@ alloy:
 
 
       // big_oil currency-exchange collector (:9100): ingest liveness and the
-      // league's chaos prices. Scraped per pod, matching the Deployment's pod
-      // label. 60s is enough: the data changes hourly, so a tighter interval
+      // league's chaos prices. Scraped per pod, matching both realms' collectors
+      // (PoE1 and PoE2) by their shared part-of label. 60s is enough: the data changes hourly, so a tighter interval
       // only adds samples.
       discovery.kubernetes "big_oil" {
         role = "pod"
@@ -369,7 +369,7 @@ alloy:
         }
         selectors {
           role  = "pod"
-          label = "app.kubernetes.io/name=big-oil-exchange"
+          label = "app.kubernetes.io/part-of=big-oil"
         }
       }
 

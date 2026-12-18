@@ -67,6 +67,7 @@ the same name in different namespaces are selected independently. Current set (1
 | `default` | `vikunja-data` | `workloads/vikunja/pvc.yaml` — the task board's SQLite DB + attachments |
 | `pocket-id` | `pocket-id-data-pocket-id-0` | `workloads/pocket-id/templates/pvc.yaml` — SSO users and passkeys |
 | `default` | `big-oil-exchange` | `workloads/big-oil/pvc.yaml` — collected currency-exchange hours, not re-fetchable |
+| `default` | `big-oil-exchange-poe2` | `workloads/big-oil/pvc-poe2.yaml` — PoE2's currency-exchange hours |
 | `default` | `seaweedfs-filer-data` | `workloads/seaweedfs/pvc.yaml` — filer index for `imagehost-files` (see §1b) |
 
 The job only mirrors what Longhorn has already backed up to the NAS (`RecurringJob/nightly-backup`),

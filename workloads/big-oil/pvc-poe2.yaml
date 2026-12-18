@@ -1,0 +1,22 @@
+# PoE2's ledger and raw archive. Sized for the full history since 2024-12-06
+# (~17,500 hours, an estimated 2-4 GB with the raw archive).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: big-oil-exchange-poe2
+  namespace: default
+  annotations:
+    offsite.backup/enabled: "true"
+    longhorn.io/number-of-replicas: "3"
+    # The collected hours are the deliverable: never let a sync prune or a
+    # deleting Application take the volume with it.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  # No volumeName: the older claims pin one only because they were adopted from
+  # pre-existing PVs. A new claim must let Longhorn provision.
+  storageClassName: longhorn-3
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
