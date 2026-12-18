@@ -71,12 +71,15 @@ spec:
               value: john@2143.me
             - name: RUST_LOG
               value: info
+          # More CPU than PoE1: the full-history backfill writes continuously, and
+          # at 200m it was throttled 86% of the time. Reads (/metrics, /healthz)
+          # then queued for 30s+ and the probes pulled the pod out of the Service.
           resources:
             requests:
-              cpu: 20m
+              cpu: 100m
               memory: 64Mi
             limits:
-              cpu: 200m
+              cpu: "1"
               memory: 256Mi
           readinessProbe:
             httpGet:
