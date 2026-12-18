@@ -15,6 +15,15 @@
 # openGraph passthrough reads a share page's tags anonymously and cached, so a
 # preview shows the shared file or folder name. The login page has no tags, so
 # a bare link keeps the Anubis title.
+#
+# cluster-internal ALLOWs the k3s cluster CIDRs (dotfiles nixos/modules/k3s-net.nix
+# clusterCidr; change both together). A browser on a k8s node reaches Traefik
+# through kube-proxy, which masquerades it to fd42:42:42:N:: or ::1 per
+# connection, so the X-Real-IP-bound cookie would fail on every other request.
+# Outside clients cannot carry these addresses (Traefik sets X-Real-Ip from the
+# socket peer). Adding the rule does not change challenge-every-request's hash,
+# so existing cookies stay valid. helm_modules/game-edge/templates/_anubis.tpl
+# has the full reasoning.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -26,6 +35,11 @@ data:
       - name: share-preview-image
         path_regex: ^/media/img/
         action: ALLOW
+      - name: cluster-internal
+        action: ALLOW
+        remote_addresses:
+          - 10.42.0.0/16
+          - fd42:42:42::/56
       - name: challenge-every-request
         path_regex: .*
         action: CHALLENGE
