@@ -1,0 +1,38 @@
+# Applies the filer's path rules (filer.conf, stored inside the filer store, not a file in
+# this repo). `/buckets/` gets fsync=true so filer metadata writes (create/update/delete)
+# are synced to the leveldb2 store before the S3 call is acknowledged; without it an
+# unclean nas/Longhorn event drops recently acknowledged deletes and creates, leaving
+# entries that point at deleted needles (2026-12-13 and 2026-12-19, see
+# docs/2026-12-19-seaweedfs-filer-metadata-fsync.md). The same rule makes volume needle
+# writes for those paths fsync too. fs.configure is idempotent, so this runs on every sync.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seaweedfs-filer-conf
+  namespace: default
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
+spec:
+  backoffLimit: 3
+  activeDeadlineSeconds: 600
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: configure
+          image: chrislusf/seaweedfs:4.54
+          command:
+            - /bin/sh
+            - -c
+            - |
+              set -eu
+              printf 'fs.configure -locationPrefix=/buckets/ -fsync=true -apply\n' \
+                | weed shell -master=seaweedfs-master:9333
+              conf=$(printf 'fs.configure\n' | weed shell -master=seaweedfs-master:9333)
+              printf '%s\n' "$conf"
+              printf '%s\n' "$conf" | grep -Eq '"locationPrefix": *"/buckets/"'
+              printf '%s\n' "$conf" | grep -Eq '"fsync": *true'
+          resources:
+            requests: {cpu: 10m, memory: 64Mi}
+            limits:   {cpu: 500m, memory: 256Mi}
