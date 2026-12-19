@@ -11,6 +11,9 @@ data:
     APP_NAME = 2143 Forge
     RUN_USER = git
     RUN_MODE = prod
+    # Forgejo writes WORK_PATH into app.ini on first start when it is missing;
+    # the rendered file is read-only here, so set it explicitly.
+    WORK_PATH = /var/lib/gitea
 
     [server]
     PROTOCOL = http
