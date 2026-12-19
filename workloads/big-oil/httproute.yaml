@@ -4,8 +4,9 @@
 # Deliberately not named game-...: an API should not get the game flood
 # threshold (workloads/crowdsec-agent/agent-game-hosts.yaml) or the game-edge library.
 #
-# Class B throughout (docs/public-edge.md): the host's consumers are scripts, and
-# its only browser content is the Anubis challenge page, so AppSec body
+# Class B throughout (docs/public-edge.md): the host's consumers are scripts and
+# a static, read-only charts page at / (behind Anubis) that only reads /v1 JSON.
+# Nothing here takes a request body, a form or a login, so AppSec body
 # inspection buys nothing and its false positives would ban the household WAN
 # address for every public host. gates: crowdsec-bouncer-noappsec.
 apiVersion: gateway.networking.k8s.io/v1
