@@ -62,8 +62,10 @@ kubectl -n default exec "$PRIMARY" -c postgres -- psql -U postgres -d forgejo -A
 
 - Forgejo's builtin SSH server listens on pod port 2222. `forgejo-ssh` publishes it as 22 and 2222 on `192.168.6.36`. Clone URLs show `ssh://git@git.2143.me/<owner>/<repo>.git` (port 22). Port 2222 is a fallback for networks that block outbound 22.
 - `.6.36` is a separate VIP, not `.6.6`, for two reasons. Traefik's Service is `externalTrafficPolicy: Local`, so MetalLB cannot share its address with another pod set. And Traefik has no entrypoint for 22.
+- With `externalTrafficPolicy: Local` and one replica, MetalLB advertises `.6.36` only from the node whose Forgejo pod is Ready. While the pod restarts, or while it waits on the database (for example during a CNPG switchover), the router has no route and SSH times out. Check `/ip route print where dst-address=192.168.6.36/32` on the router before suspecting the dst-nat rules.
 - One hostname serves web and SSH because LAN split-horizon is off: clients resolve the public IP, and the router splits by port, sending 443 to `.6.6` and 22 to `.6.36`. **If the `lan-dns forward` entries on the router are restored**, LAN clients will get `.6.6` for `git.2143.me` and SSH from the LAN breaks. Fix it with a second name: an A record `git-ssh.2143.me`, a `lan-dns` hosts entry pointing at `192.168.6.36`, and `SSH_DOMAIN = git-ssh.2143.me`.
-- Host keys are on the PVC at `/var/lib/gitea/data/ssh/` (`gitea.rsa`, `gogs.rsa`). Forgejo generates them on first start, and they survive restarts and PVC restores.
+- The host key is on the PVC at `/var/lib/gitea/data/ssh/gitea.rsa` (RSA 4096, fingerprint `SHA256:lj20x3rImNV9Tu6QyoEanVZ00ToCGrivnY19nn373+M`). Forgejo generated it on first start, and it survives restarts and PVC restores (checked 2026-12-19 across a rollout restart).
+- Users add their SSH keys under **Settings → SSH / GPG Keys** in the browser. `POST /api/v1/user/keys` refuses token auth (it needs password basic auth, which is off). An admin token can add a key for any user with `POST /api/v1/admin/users/{username}/keys`.
 
 ## Backups and restore
 
