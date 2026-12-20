@@ -12,7 +12,8 @@ metadata:
   labels:
     app: terraria
 spec:
-  replicas: 1
+  # Idled 2026-12-19 to free closet (no players in 72h); PVC kept. Set 1 to bring back.
+  replicas: 0
   revisionHistoryLimit: 3
   # RWO volume, single replica: a rolling update would deadlock two pods on one
   # PVC.
