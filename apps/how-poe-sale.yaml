@@ -24,7 +24,7 @@ spec:
         - { name: host, value: how.john2143.com }
         - { name: poeSaleHost, value: how.poe.sale }
         - { name: routeName, value: how-poe-sale }
-        - { name: image.tag, value: sha-ae330f346c4ee66ba595159dbb7cefc9c054b527 }
+        - { name: image.tag, value: sha-e8eedf2467514b68182580918b2106c1dca5b611 }
         - { name: keda.enabled, value: 'false' }
         - { name: replicas, value: '1' }
   destination:
