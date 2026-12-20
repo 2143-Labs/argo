@@ -71,7 +71,20 @@ spec:
                   tracesToLogsV2:
                     datasourceUid: loki
 
+        # The chart injects GOMEMLIMIT at 0.9x this limit (goMemLimit default).
+        resources:
+          requests:
+            memory: 368Mi
+          limits:
+            memory: 1536Mi
         sidecar:
+          # One shared resources block for sc-alerts and sc-dashboard (the chart
+          # has no per-sidecar knob); sized for the larger of the two.
+          resources:
+            requests:
+              memory: 80Mi
+            limits:
+              memory: 192Mi
           dashboards:
             enabled: true
             label: grafana_dashboard

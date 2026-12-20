@@ -51,6 +51,11 @@ spec:
         # The chart's default kubernetes.io/os: linux merges alongside this.
         nodeSelector:
           node-role.kubernetes.io/control-plane: "true"
+        resources:
+          limits:
+            memory: 112Mi
+          requests:
+            memory: 16Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: kured

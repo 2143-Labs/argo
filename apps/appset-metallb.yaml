@@ -33,11 +33,22 @@ spec:
         helm:
           releaseName: metallb
           values: |
+            controller:
+              resources:
+                limits:
+                  memory: 448Mi
+                requests:
+                  memory: 112Mi
             speaker:
               tolerations:
                 - key: pi
                   operator: Exists
                   effect: NoSchedule
+              resources:
+                limits:
+                  memory: 192Mi
+                requests:
+                  memory: 80Mi
             # Subchart values nest under "frr-k8s:" (hyphen), NOT "frrk8s:" —
             # the parent chart only accepts enabled/external/namespace there.
             frr-k8s:
@@ -46,6 +57,35 @@ spec:
                   - key: pi
                     operator: Exists
                     effect: NoSchedule
+                resources:
+                  limits:
+                    memory: 96Mi
+                  requests:
+                    memory: 32Mi
+                frr:
+                  resources:
+                    limits:
+                      memory: 112Mi
+                    requests:
+                      memory: 32Mi
+                frrMetrics:
+                  resources:
+                    limits:
+                      memory: 112Mi
+                    requests:
+                      memory: 16Mi
+                frrStatus:
+                  resources:
+                    limits:
+                      memory: 96Mi
+                    requests:
+                      memory: 16Mi
+                reloader:
+                  resources:
+                    limits:
+                      memory: 96Mi
+                    requests:
+                      memory: 16Mi
       destination:
         server: '{{ .server }}'
         namespace: metallb-system

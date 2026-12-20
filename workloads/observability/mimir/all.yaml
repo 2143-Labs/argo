@@ -49,6 +49,11 @@ spec:
               mountPath: /etc/mimir
             - name: storage
               mountPath: /data
+          resources:
+            requests:
+              memory: 752Mi
+            limits:
+              memory: 4608Mi
       volumes:
         - name: config
           configMap:

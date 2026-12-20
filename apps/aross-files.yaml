@@ -35,6 +35,11 @@ spec:
               volumeInfo:
                 configMap:
                   name: seafile-oauth-config
+          extraResources:
+            requests:
+              memory: 992Mi
+            limits:
+              memory: 2560Mi
           configs:
             seafileDataVolume:
               storageClassName: longhorn-3

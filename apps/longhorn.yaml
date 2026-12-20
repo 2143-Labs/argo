@@ -94,7 +94,13 @@ spec:
           # operator Exists here. Changing this setting is refused while any volume
           # is attached, so it is intentionally left as-is.
           taintToleration: "seated=true:NoSchedule; wifi=true:NoSchedule; pi=true:NoSchedule"
+          systemManagedCSIComponentsResourceLimits: '{"csi-attacher":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-provisioner":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-resizer":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-snapshotter":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"longhorn-csi-plugin":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"longhorn-liveness-probe":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"node-driver-registrar":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}}}'
         longhornManager:
+          resources:
+            limits:
+              memory: 320Mi
+            requests:
+              memory: 16Mi
           tolerations:
             - key: seated
               operator: Equal
@@ -108,6 +114,12 @@ spec:
               operator: Equal
               value: "true"
               effect: NoSchedule
+        longhornGlobalManager:
+          resources:
+            limits:
+              memory: 96Mi
+            requests:
+              memory: 16Mi
         longhornDriver:
           tolerations:
             - key: seated

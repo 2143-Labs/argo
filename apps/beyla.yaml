@@ -16,6 +16,11 @@ spec:
       values: |
         nodeSelector:
           beyla.enabled: "true"
+        resources:
+          requests:
+            memory: 304Mi
+          limits:
+            memory: 7168Mi
         image:
           tag: "3.35.0"
         config:
