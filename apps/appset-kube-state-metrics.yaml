@@ -37,6 +37,11 @@ spec:
             # and the kube_secret_* metrics are dropped in Alloy anyway.
             collectorsExclude:
               - secrets
+            resources:
+              limits:
+                memory: 192Mi
+              requests:
+                memory: 64Mi
       destination:
         server: '{{ .server }}'
         namespace: kube-state-metrics

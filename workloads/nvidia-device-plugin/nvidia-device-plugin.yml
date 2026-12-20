@@ -24,6 +24,11 @@ spec:
       containers:
       - image: nvcr.io/nvidia/k8s-device-plugin:v0.20.2
         name: nvidia-device-plugin-ctr
+        resources:
+          limits:
+            memory: 96Mi
+          requests:
+            memory: 32Mi
         env:
         - name: DEVICE_LIST_STRATEGY
           value: cdi-annotations

@@ -801,6 +801,11 @@ alloy:
       port: 3500
       targetPort: 3500
       protocol: TCP
+  resources:
+    requests:
+      memory: 384Mi
+    limits:
+      memory: 4608Mi
 controller:
   volumes:
     extra:
@@ -816,9 +821,8 @@ controller:
         hostPath:
           path: /etc/machine-id
           type: File
-resources:
-  requests:
-    cpu: 100m
-    memory: 512Mi
-  limits:
-    memory: 2Gi
+configReloader:
+  # Keep the chart default 50Mi request; only cap memory.
+  resources:
+    limits:
+      memory: 80Mi

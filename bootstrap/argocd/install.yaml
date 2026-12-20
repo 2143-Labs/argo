@@ -6,6 +6,12 @@
 # argocd-cm, argocd-rbac-cm, the three HTTPRoutes and the lan-only Middleware. Two Applications
 # must never manage the same object, so this file must never re-add those two documents.
 #
+# Local edits (2026-12-20), re-apply when re-vendoring: every Argo CD container has a memory
+# request and limit (application-controller 960Mi/4352Mi, repo-server 64Mi/512Mi, server
+# 48Mi/160Mi, applicationset-controller 64Mi/192Mi, notifications-controller 80Mi/224Mi,
+# dex 32Mi/96Mi, redis 32Mi/128Mi). The upstream manifest sets none. Limits are about 2x the
+# 30-day RSS peak.
+#
 # This file is reconciled by apps/argocd-core.yaml (automated sync, prune:false, selfHeal:false).
 # This is an auto-generated file. DO NOT EDIT
 apiVersion: apiextensions.k8s.io/v1
@@ -31998,6 +32004,11 @@ spec:
         image: quay.io/argoproj/argocd:v3.5.2
         imagePullPolicy: Always
         name: argocd-applicationset-controller
+        resources:
+          limits:
+            memory: 192Mi
+          requests:
+            memory: 64Mi
         ports:
         - containerPort: 7000
           name: webhook
@@ -32140,6 +32151,11 @@ spec:
         image: ghcr.io/dexidp/dex:v2.45.1
         imagePullPolicy: Always
         name: dex
+        resources:
+          limits:
+            memory: 96Mi
+          requests:
+            memory: 32Mi
         ports:
         - containerPort: 5556
         - containerPort: 5557
@@ -32293,6 +32309,11 @@ spec:
           tcpSocket:
             port: 9001
         name: argocd-notifications-controller
+        resources:
+          limits:
+            memory: 224Mi
+          requests:
+            memory: 80Mi
         securityContext:
           allowPrivilegeEscalation: false
           capabilities:
@@ -32389,6 +32410,11 @@ spec:
         image: public.ecr.aws/docker/library/redis:8.2.3-alpine
         imagePullPolicy: Always
         name: redis
+        resources:
+          limits:
+            memory: 128Mi
+          requests:
+            memory: 32Mi
         ports:
         - containerPort: 6379
         securityContext:
@@ -32728,6 +32754,11 @@ spec:
           periodSeconds: 30
           timeoutSeconds: 5
         name: argocd-repo-server
+        resources:
+          limits:
+            memory: 512Mi
+          requests:
+            memory: 64Mi
         ports:
         - containerPort: 8081
         - containerPort: 8084
@@ -33248,6 +33279,11 @@ spec:
           periodSeconds: 30
           timeoutSeconds: 5
         name: argocd-server
+        resources:
+          limits:
+            memory: 160Mi
+          requests:
+            memory: 48Mi
         ports:
         - containerPort: 8080
         - containerPort: 8083
@@ -33710,6 +33746,11 @@ spec:
         image: quay.io/argoproj/argocd:v3.5.2
         imagePullPolicy: Always
         name: argocd-application-controller
+        resources:
+          limits:
+            memory: 4352Mi
+          requests:
+            memory: 960Mi
         ports:
         - containerPort: 8082
         readinessProbe:

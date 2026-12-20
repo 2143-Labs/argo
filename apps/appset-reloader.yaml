@@ -32,6 +32,14 @@ spec:
         targetRevision: 2.2.21
         helm:
           releaseName: reloader
+          values: |
+            reloader:
+              deployment:
+                resources:
+                  limits:
+                    memory: 144Mi
+                  requests:
+                    memory: 48Mi
       destination:
         server: '{{ .server }}'
         namespace: reloader

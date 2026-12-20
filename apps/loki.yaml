@@ -219,6 +219,17 @@ spec:
                   app.kubernetes.io/component: backend
                   app.kubernetes.io/instance: loki
         gateway:
+          resources:
+            requests:
+              memory: 16Mi
+            limits:
+              memory: 80Mi
+          metrics:
+            resources:
+              requests:
+                memory: 16Mi
+              limits:
+                memory: 80Mi
           affinity:
             nodeAffinity:
               preferredDuringSchedulingIgnoredDuringExecution:
@@ -228,6 +239,12 @@ spec:
                       - key: kubernetes.io/hostname
                         operator: In
                         values: ["big"]
+        lokiCanary:
+          resources:
+            requests:
+              memory: 16Mi
+            limits:
+              memory: 96Mi
         # Memory request == limit matches the memcached container (keeps the
         # eviction baseline); no CPU limit so the sidecar can burst with it.
         memcachedExporter:
