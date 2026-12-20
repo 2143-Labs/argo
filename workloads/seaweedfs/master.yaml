@@ -27,8 +27,8 @@ spec:
         resources:
           # 30d peak is 213 MiB, p95 is 74 MiB; 512Mi keeps ~2.4x over the worst
           # observation while staying Guaranteed (requests == limits).
-          requests: {memory: "512Mi", cpu: "500m"}
-          limits: {memory: "512Mi", cpu: "500m"}
+          requests: {memory: "512Mi", cpu: "200m"}
+          limits: {memory: "512Mi", cpu: "200m"}
         volumeMounts:
         - name: data
           mountPath: /data

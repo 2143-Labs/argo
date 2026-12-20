@@ -47,12 +47,14 @@ spec:
               name: voice
             - containerPort: 30033
               name: file-transfer
+          # Guaranteed (request == limit) like the other stateful pods; 400m
+          # covers the 30-day 1-minute CPU peak (294m).
           resources:
             requests:
-              cpu: 100m
-              memory: 300Mi
+              cpu: 400m
+              memory: 500Mi
             limits:
-              cpu: 500m
+              cpu: 400m
               memory: 500Mi
           volumeMounts:
           - mountPath: /var/ts3server/
