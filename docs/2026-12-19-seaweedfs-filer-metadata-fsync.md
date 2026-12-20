@@ -1,7 +1,8 @@
 # SeaweedFS filer: fsync metadata writes under `/buckets/`
 
 **Date:** 2026-12-19
-**Status:** recovery done; prevention in `workloads/seaweedfs/filer-conf-job.yaml`.
+**Status:** recovery done. The fsync rule has been live since 2026-12-20 01:12:53Z; it was applied by
+hand because the hook Job did not run (see [Prevention](#prevention)).
 **Scope:** SeaweedFS filer (`workloads/seaweedfs/`), Loki index objects in bucket `loki-chunks`.
 
 ## What broke
@@ -56,6 +57,18 @@ fsync flag:
 the volume server's ZFS pool for each upload. Expect some extra write latency for
 Loki/Mimir/Tempo uploads. The workloads are small batched objects, so this should be
 noticeable but well within limits. Watch the filer's S3 PUT latency after the change.
+
+**The hook only runs on a full sync.** Argo CD runs PostSync hooks during a sync operation, and
+adding a hook-only resource does not make the app OutOfSync. Auto-sync therefore never started
+an operation after the merge. Two manual sync attempts on 2026-12-20 were replaced by
+self-heal syncs scoped to `Deployment/seaweedfs-master`, and those skip hooks. So the rule was
+applied by hand at 2026-12-20 01:12:53Z, using the Job's exact command and checks. It lives in the
+filer store (`/etc/seaweedfs/filer.conf`) and survived the filer restart at 01:13:17Z. The Job re-applies it on the next full
+sync, which happens when a commit changes `workloads/seaweedfs/`.
+
+Check that the rule is present:
+`printf 'fs.configure\n' | kubectl -n default exec -i deploy/seaweedfs-filer -- weed shell -master=seaweedfs-master:9333`
+must list `"locationPrefix": "/buckets/"` with `"fsync": true`.
 
 **Rollback:** remove the Job, then run
 `printf 'fs.configure -locationPrefix=/buckets/ -delete -apply\n' | kubectl -n default exec -i deploy/seaweedfs-filer -- weed shell -master=seaweedfs-master:9333`.
