@@ -29,6 +29,13 @@ data:
         hosts {
             192.168.6.13 imap.m.2143.me smtp.m.2143.me
             192.168.6.20 temporal-grpc.john2143.com
+            # Platform Mongo replica set over wg-home (cloud-argo
+            # platform/mongo: `wg` split horizons + NodePorts 30017-30019 on the
+            # voters). Any voter node port answers for any member; one address
+            # per name.
+            10.97.0.11 mongo-rs0-0.wg.2143.me
+            10.97.0.12 mongo-rs0-1.wg.2143.me
+            10.97.0.11 mongo-rs0-2.wg.2143.me
             ttl 60
             fallthrough
         }
