@@ -190,17 +190,15 @@ spec:
             - mountPath: /data
               name: data
           resources:
-            # Guaranteed: request == limit for cpu and memory, so the pod keeps
-            # oom_score_adj -997 and is evicted last. 7G heap (MEMORY above)
-            # plus ~1Gi for metaspace, JIT code cache and Netty buffers fits in
-            # the 8Gi limit; the live working set was 7.44Gi under the old 8G
-            # heap. 2 CPU is below the observed 3.08-core load — the server
-            # throttles above it, which is what closet can reserve.
+            # Memory request == limit (8Gi): 7G heap (MEMORY above) plus ~1Gi
+            # for metaspace, JIT code cache and Netty buffers; the live working
+            # set was 7.44Gi under the old 8G heap. No CPU limit: the observed
+            # load reached 3.08 cores, so the server bursts onto idle cores
+            # instead of throttling at a fixed share (Burstable QoS).
             requests:
-              cpu: "2"
+              cpu: "1"
               memory: 8Gi
             limits:
-              cpu: "2"
               memory: 8Gi
           # First boot applies the pack, verifies Forge and generates a
           # skyblock world across 164 mods; startup can take many minutes.

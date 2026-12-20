@@ -228,31 +228,28 @@ spec:
                       - key: kubernetes.io/hostname
                         operator: In
                         values: ["big"]
-        # Required for the caches to reach Guaranteed QoS: every container in
-        # a pod needs request == limit, and the exporter sidecar otherwise
-        # keeps them Burstable no matter what the memcached container sets.
+        # Memory request == limit matches the memcached container (keeps the
+        # eviction baseline); no CPU limit so the sidecar can burst with it.
         memcachedExporter:
           resources:
             requests:
-              cpu: 50m
+              cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 50m
               memory: 64Mi
         chunksCache:
           # 5 GiB of cache inside a 6 GiB pod: the chart's default request is
           # 1.2x allocatedMemory, and memcached must stay below its own limit
           # or it is OOM-killed instead of evicting.
           allocatedMemory: 5120
-          # Guaranteed QoS: request == limit for cpu and memory. That keeps
-          # oom_score_adj at -997 so the cache is the last thing killed when
-          # big is short of memory, at the cost of a hard 1-core cap.
+          # Memory request == limit (6Gi) keeps the fixed cache size as the
+          # eviction baseline; no CPU limit, so memcached bursts on idle cores
+          # instead of being held to a 1-core cap.
           resources:
             requests:
-              cpu: 1
+              cpu: 10m
               memory: 6Gi
             limits:
-              cpu: 1
               memory: 6Gi
           # Required, not preferred: as preferred they drifted onto closet
           # during the 2026-10-14 big reboot and stayed. While big is down
@@ -268,6 +265,15 @@ spec:
                         operator: In
                         values: ["big"]
         resultsCache:
+          # The chart default (1.2x the 1024 MiB allocatedMemory) is 1229Mi
+          # request and limit with a 500m CPU request and no CPU limit; keep the
+          # memory as it was and lower the CPU request to 10m.
+          resources:
+            requests:
+              cpu: 10m
+              memory: 1229Mi
+            limits:
+              memory: 1229Mi
           affinity:
             nodeAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:

@@ -46,7 +46,6 @@ spec:
               # core, ~100 MiB on big); measured ~3 MiB live on 2026-12-11.
               memory: 32Mi
             limits:
-              cpu: 500m
               memory: 256Mi
 
           livenessProbe:

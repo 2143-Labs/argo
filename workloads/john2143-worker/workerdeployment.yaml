@@ -79,5 +79,5 @@ spec:
               value: "production"
           readinessProbe: {httpGet: {path: /ready, port: 3000}, periodSeconds: 10, failureThreshold: 3}
           resources:
-            requests: {memory: "256Mi", cpu: "100m"}
-            limits: {memory: "2Gi", cpu: "2000m"}
+            requests: {memory: "256Mi", cpu: "30m"}
+            limits: {memory: "2Gi"}

@@ -99,11 +99,10 @@ spec:
             failureThreshold: 3
           resources:
             requests:
-              cpu: 50m
+              cpu: 10m
               memory: 128Mi
             limits:
               # Measured 94MiB idle with 2.75% CPU after a cold SPA load and a
               # room create. The cap covers one 100 MB seed/snapshot buffer plus
               # a few live rooms; the API rejects uploads over 100 MB.
-              cpu: "1"
               memory: 768Mi

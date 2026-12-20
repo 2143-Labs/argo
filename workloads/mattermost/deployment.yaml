@@ -79,7 +79,6 @@ spec:
               cpu: 250m
             limits:
               memory: 1Gi
-              cpu: 1
       volumes:
         - name: mattermost-data
           persistentVolumeClaim:

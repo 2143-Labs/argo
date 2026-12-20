@@ -255,7 +255,6 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 500m
               memory: 128Mi
           securityContext:
             runAsUser: 1000
@@ -394,7 +393,6 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 500m
               memory: 128Mi
           securityContext:
             runAsUser: 1000

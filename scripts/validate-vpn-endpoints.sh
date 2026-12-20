@@ -395,7 +395,7 @@ validate_manifest() {
     deployment($name) as $d |
     init($d; "enroll").resources == {"requests":{"cpu":"50m","memory":"64Mi"},"limits":{"cpu":"250m","memory":"128Mi"}} and
     init($d; "gluetun").resources == {"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"cpu":"1","memory":"512Mi"}} and
-    container($d; "tailscale").resources == {"requests":{"cpu":"50m","memory":"128Mi"},"limits":{"cpu":"2","memory":"512Mi"}}
+    container($d; "tailscale").resources == {"requests":{"cpu":"10m","memory":"128Mi"},"limits":{"memory":"512Mi"}}
   ' 'container resource requests and limits must remain bounded' --arg name "${name}"
 
   assert_jq "${json}" '

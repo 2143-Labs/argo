@@ -57,7 +57,6 @@ spec:
               cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 500m
               memory: 256Mi
           # timeoutSeconds defaults to 1s, which a single slow hop over the
           # NAS link was enough to trip; 5 consecutive failures then killed the
