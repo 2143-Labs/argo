@@ -93,7 +93,7 @@ spec:
       restartPolicy: Never
       initContainers:
         - name: stop-workloads
-          image: docker.io/alpine/k8s:1.37.3
+          image: docker.io/alpine/k8s:1.37.4
           command: ["/bin/sh", "-c"]
           args:
             - |-
@@ -116,7 +116,7 @@ spec:
               memory: 128Mi
       containers:
         - name: terminate-workflows
-          image: docker.io/temporalio/admin-tools:1.32.2
+          image: docker.io/temporalio/admin-tools:1.32.3
           env:
             - name: TEMPORAL_ADDRESS
               value: "temporal-frontend.default.svc:7233"
