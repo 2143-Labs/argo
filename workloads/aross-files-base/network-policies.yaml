@@ -17,8 +17,7 @@
 # unauthenticated Longhorn UI), the kube-apiserver (no pod mounts a token), the
 # LAN, every other namespace, the internet. Anubis needs no egress beyond
 # Seafile: its policy disables DNSBL, and it has no GeoIP or Thoth configured.
-# Lives with the namespace, not in workloads/network-policies (that
-# ApplicationSet also syncs nonprod, where this namespace does not exist).
+# Lives with the namespace, not in workloads/network-policies.
 # Not enforceable by NetworkPolicy: kube-router accepts traffic from the pod's
 # own node, so host processes and hostNetwork pods on that node can connect.
 # If pocket-id ever gets an ingress policy, it must admit

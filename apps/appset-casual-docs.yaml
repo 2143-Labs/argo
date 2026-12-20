@@ -1,6 +1,6 @@
 # Converted from apps/casual-docs.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `casual-docs` on prod
-# (name unchanged, re-adopts via tracking-id) and `casual-docs-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `casual-docs` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'casual-docs{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

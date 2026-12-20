@@ -95,20 +95,6 @@ spec:
       ports:
         - port: 8080
           protocol: TCP
-    # bigp nonprod nodes (np1-3) shipping their Alloy telemetry to prod via
-    # loki-push-lb/mimir-lb/tempo-otlp-lb. Same no-SNAT case as DOKS above
-    # when the endpoint pod runs on the node the VIP lands on (loki-gateway on
-    # closet rejected every nonprod push, 2026-10-30). 8080: loki-gateway and
-    # mimir's nginx; 4317: tempo OTLP gRPC. Harmless in nonprod's own copy.
-    - from:
-        - ipBlock: {cidr: 192.168.5.40/32}
-        - ipBlock: {cidr: 192.168.5.41/32}
-        - ipBlock: {cidr: 192.168.5.42/32}
-      ports:
-        - port: 8080
-          protocol: TCP
-        - port: 4317
-          protocol: TCP
     # pite's wg-home Mimir proxy (dotfiles nixos/pite-canary.nix) forwards the
     # platform cluster's Alloy push to mimir-lb. socat connects from pite's LAN
     # address, 192.168.5.9, so the SNAT allowance above does not apply; when
@@ -136,7 +122,7 @@ spec:
         - port: 8080
           protocol: TCP
     # frigate-genai's dispatcher asks Mimir for the inference gate on every
-    # drain. Same no-SNAT case as DOKS/nonprod/gallery above: when mimir-lb's
+    # drain. Same no-SNAT case as DOKS/gallery above: when mimir-lb's
     # VIP lands on the node that also runs the mimir endpoint, kube-proxy does
     # not SNAT and the source stays a pod address, so the allowances above miss
     # it (observed 2026-12-01: 8/8 refused via the Service and ClusterIP, ~6/8

@@ -1,6 +1,6 @@
 # Converted from apps/gateway-api-crds.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `gateway-api-crds` on prod
-# (name unchanged, re-adopts via tracking-id) and `gateway-api-crds-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `gateway-api-crds` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'gateway-api-crds{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

@@ -1,6 +1,6 @@
 # Converted from apps/cert-manager.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `cert-manager` on prod
-# (name unchanged, re-adopts via tracking-id) and `cert-manager-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `cert-manager` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'cert-manager{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'
