@@ -611,29 +611,6 @@ alloy:
         }
         output {
           traces  = [otelcol.processor.batch.traces.input]
-          metrics = [otelcol.processor.filter.beyla_metrics.input]
-        }
-      }
-
-      // Beyla histograms nothing reads: the four HTTP body-size families, and the
-      // Kubernetes-API client calls made by the CNPG instance manager inside every
-      // *-db pod (most of those services' series). db.* and http.server.* stay.
-      // OTTL string literals take Go-style escapes, so "\." must be written "[.]".
-      otelcol.processor.filter "beyla_metrics" {
-        error_mode = "ignore"
-
-        metric_conditions {
-          context    = "metric"
-          conditions = [
-            `metric.name == "http.server.request.body.size"`,
-            `metric.name == "http.server.response.body.size"`,
-            `metric.name == "http.client.request.body.size"`,
-            `metric.name == "http.client.response.body.size"`,
-            `resource.attributes["service.name"] != nil and IsMatch(resource.attributes["service.name"], "-db$") and IsMatch(metric.name, "^http[.]client[.]")`,
-          ]
-        }
-
-        output {
           metrics = [otelcol.processor.batch.metrics.input]
         }
       }

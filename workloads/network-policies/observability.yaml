@@ -5,8 +5,8 @@
 #     receiver; Traefik's tracing exporter in the closet HelmChartConfig points
 #     at alloy.observability.svc:4317). Traefik has a pod IP, so the source is
 #     its pod, not a node.
-#   * observability/beyla -> alloy:4318, and Alloy -> tempo:4317 - both inside
-#     this namespace, so the same-namespace rule carries them.
+#   * Alloy -> tempo:4317 - inside this namespace, so the same-namespace rule
+#     carries it.
 #   * rots-* and dino-* game pods -> alloy:4318 - the OTel SDKs in the game
 #     servers and the authserver push traces and metrics over OTLP/HTTP. The
 #     namespaceSelector matches `app.kubernetes.io/part-of`, which every
