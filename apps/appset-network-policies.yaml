@@ -1,6 +1,6 @@
 # Converted from apps/network-policies.yaml (bigp nonprod plan, Step 6.0).
-# One Application per cluster labelled env=prod|nonprod: `network-policies`
-# on prod (name unchanged, re-adopts via tracking-id), `network-policies-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `network-policies` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,16 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
-  # nonprod has no keda namespace (keda is prod-only), so skip its policies
-  # there. templatePatch keeps the prod Application spec unchanged.
-  templatePatch: |
-    {{- if ne (index .metadata.labels "env") "prod" }}
-    spec:
-      source:
-        directory:
-          exclude: keda.yaml
-    {{- end }}
+              values: [prod]
   template:
     metadata:
       name: 'network-policies{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

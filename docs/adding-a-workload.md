@@ -220,7 +220,6 @@ Notes:
 | loki-push-lb | 192.168.6.24 | fd00:6::24 |
 | syslog-lb (514/UDP → Alloy) | 192.168.6.25 | fd00:6::25 |
 | frigate (5000/1984/8554/8555) | 192.168.6.26 | fd00:6::26 |
-| tempo-otlp-lb | 192.168.6.27 | fd00:6::27 |
 | factorio-game (34197/UDP) | 192.168.6.28 | fd00:6::28 |
 | minecraft-game | 192.168.6.29 | fd00:6::29 |
 | lan-dns (53 → k8s_gateway) | 192.168.6.30 | fd00:6::30 |

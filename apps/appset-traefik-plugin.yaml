@@ -1,6 +1,6 @@
 # Converted from apps/traefik-plugin.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `traefik-plugin` on prod
-# (name unchanged, re-adopts via tracking-id) and `traefik-plugin-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `traefik-plugin` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'traefik-plugin{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

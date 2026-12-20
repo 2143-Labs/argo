@@ -1,6 +1,6 @@
 # Converted from apps/kube-state-metrics.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `kube-state-metrics` on prod
-# (name unchanged, re-adopts via tracking-id) and `kube-state-metrics-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `kube-state-metrics` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'kube-state-metrics{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

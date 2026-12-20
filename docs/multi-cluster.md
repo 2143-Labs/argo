@@ -1,5 +1,8 @@
 # Multi-cluster: prod + the bigp nonprod cluster
 
+> **Retired 2026-12-19.** The bigp nonprod cluster (np1-3) is gone; the
+> ApplicationSets now generate prod only. This guide is kept as history.
+
 Prod Argo manages two clusters:
 
 | Cluster Secret (`argocd` ns) | Label `env` | Server | Defined in |
@@ -78,9 +81,9 @@ Then check the nonprod side:
 Anything that names a prod-only namespace, IP, hostname or Secret needs a
 nonprod value or a `templatePatch`.
 
-## Prod-side pieces that exist for nonprod
+## Prod-side pieces that existed for nonprod (all removed 2026-12-19)
 
-- `workloads/gateway/templates/dev-route.yaml` + listener
+- the gateway chart's `dev-route.yaml` template + listener
   `dev-john2143-wildcard-https`: `*.dev.john2143.com` and `au-dev.2143.me` →
   `192.168.7.7`, re-encrypted through the `nonprod-traefik-tls` /
   `nonprod-traefik-2143me-tls` ServersTransports, validated against

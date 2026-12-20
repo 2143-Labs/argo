@@ -1,6 +1,6 @@
 # Converted from apps/pocket-id.yaml (bigp nonprod plan, Step 6.0); spec verbatim.
-# One Application per cluster labelled env=prod|nonprod: `pocket-id` on prod
-# (name unchanged, re-adopts via tracking-id) and `pocket-id-nonprod`.
+# Prod-only since nonprod was retired 2026-12-19: `pocket-id` on the env=prod cluster
+# (name unchanged, re-adopts via tracking-id).
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -18,7 +18,7 @@ spec:
           matchExpressions:
             - key: env
               operator: In
-              values: [prod, nonprod]
+              values: [prod]
   template:
     metadata:
       name: 'pocket-id{{ if ne (index .metadata.labels "env") "prod" }}-{{ index .metadata.labels "env" }}{{ end }}'

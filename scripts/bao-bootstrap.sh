@@ -22,7 +22,8 @@
 # in as that role.
 #
 # Not managed here: the kubernetes-doks and jwt-timestone mounts, the nonprod
-# AppRole, the openbao-snapshot role and OIDC — see
+# AppRole (nonprod retired 2026-12-19; its OpenBao AppRole/scope can be
+# removed by the owner), the openbao-snapshot role and OIDC — see
 # docs/2026-11-11-doks-openbao-auth.md, docs/2026-09-13-secrets-inventory.md and
 # the chart values. Rewriting them from a guess would drop parameters this
 # script cannot see.
