@@ -37,3 +37,6 @@ data:
             name: "Pocket ID"
             authurl: "https://au.2143.me"
             scope: "openid email profile"
+    # Prometheus metrics at /api/v1/metrics, scraped by Alloy (job="vikunja").
+    metrics:
+      enabled: true

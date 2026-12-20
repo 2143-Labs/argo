@@ -40,6 +40,7 @@ spec:
           imagePullPolicy: IfNotPresent
           args:
             - "--provider=oidc"
+            - "--metrics-address=0.0.0.0:44180"
             - "--oidc-issuer-url=https://au.2143.me"
             - "--client-id=$(OAUTH2_PROXY_CLIENT_ID)"
             - "--client-secret=$(OAUTH2_PROXY_CLIENT_SECRET)"
@@ -89,6 +90,9 @@ spec:
           ports:
             - containerPort: 4180
               name: http
+              protocol: TCP
+            - containerPort: 44180
+              name: metrics
               protocol: TCP
           securityContext:
             readOnlyRootFilesystem: true
