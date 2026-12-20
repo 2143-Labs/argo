@@ -71,6 +71,10 @@ spec:
               value: john@2143.me
             - name: RUST_LOG
               value: info
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.observability.svc:4318"
+            - name: OTEL_SERVICE_NAME
+              value: "big-oil-exchange-poe2"
           # Full-history backfill writes continuously; at 200m it was throttled 86%
           # of the time. Reads (/metrics, /healthz) then queued for 30s+ and the
           # probes pulled the pod out of the Service. CPU is now uncapped.

@@ -152,7 +152,7 @@ spec:
             {{- end }}
             - name: RUST_LOG
               value: info
-            # Trace-only: the authserver's RED signals come from Beyla and Tempo span metrics.
+            # Trace-only: RED comes from Tempo span metrics.
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: {{ .Values.otel.endpoint | quote }}
             - name: OTEL_TRACES_SAMPLER_ARG

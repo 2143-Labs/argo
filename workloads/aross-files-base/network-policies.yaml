@@ -73,6 +73,14 @@ spec:
       ports:
         - port: 8080
           protocol: TCP
+    # Alloy's job="anubis" scrape of the metrics port.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - port: 9090
+          protocol: TCP
   egress:
     - to:
         - podSelector:

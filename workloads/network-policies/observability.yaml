@@ -5,8 +5,8 @@
 #     receiver; Traefik's tracing exporter in the closet HelmChartConfig points
 #     at alloy.observability.svc:4317). Traefik has a pod IP, so the source is
 #     its pod, not a node.
-#   * observability/beyla -> alloy:4318, and Alloy -> tempo:4317 - both inside
-#     this namespace, so the same-namespace rule carries them.
+#   * Alloy -> tempo:4317 - inside this namespace, so the same-namespace rule
+#     carries it.
 #   * rots-* and dino-* game pods -> alloy:4318 - the OTel SDKs in the game
 #     servers and the authserver push traces and metrics over OTLP/HTTP. The
 #     namespaceSelector matches `app.kubernetes.io/part-of`, which every
@@ -165,7 +165,43 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/part-of
                 operator: In
-                values: ["rots-web", "dino-dash"]
+                values: ["rots-web", "dino-dash", "how-poe-sale"]
+      ports:
+        - port: 4318
+          protocol: TCP
+    # App OTel SDKs in default (big_oil, john2143.com and its worker, frigate-genai,
+    # LiteLLM, Bulwark) and in the steam-lobby and stalwart namespaces export traces
+    # over OTLP/HTTP. These replaced Beyla, which exported from inside this namespace.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/part-of
+                operator: In
+                values: [big-oil, john2143-com, frigate-genai]
+      ports:
+        - port: 4318
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [john2143-com, litellm, bulwark]
+      ports:
+        - port: 4318
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [steam-lobby, stalwart]
       ports:
         - port: 4318
           protocol: TCP

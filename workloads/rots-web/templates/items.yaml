@@ -90,6 +90,14 @@ spec:
               value: http://rots-items.{{ $ns }}.svc:{{ int .Values.items.port }}
             - name: RUST_LOG
               value: info
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.otel.sampleRatio | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: rots-items
+            - name: ROTS_ENV
+              value: {{ $ns | quote }}
           # ITEMS_COORDINATOR_TOKEN, ITEMS_ADMIN_TOKEN and ITEMS_VERIFIER_TOKEN: the whole
           # item-server path, which is all its own Secret holds (externalsecret.yaml).
           envFrom:

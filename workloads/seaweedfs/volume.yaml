@@ -39,7 +39,8 @@ spec:
         # 10.9TB of 11.5TB was free. 800 leaves headroom for new collections;
         # SeaweedFS still refuses writes once the disk itself is full.
         - "-max=800"
-        ports: [{containerPort: 8080}]
+        - "-metricsPort=9325"
+        ports: [{containerPort: 8080}, {containerPort: 9325, name: metrics}]
         resources:
           requests: {memory: "4Gi", cpu: "1000m"}
           limits: {memory: "4Gi", cpu: "1000m"}

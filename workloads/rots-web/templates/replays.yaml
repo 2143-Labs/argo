@@ -70,6 +70,14 @@ spec:
               value: {{ int .Values.replays.port | quote }}
             - name: RUST_LOG
               value: info
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.otel.sampleRatio | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: rots-replays
+            - name: ROTS_ENV
+              value: {{ $ns | quote }}
           ports:
             - containerPort: {{ int .Values.replays.port }}
               name: http

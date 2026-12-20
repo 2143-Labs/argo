@@ -98,6 +98,10 @@ spec:
           value: "8080"
         - name: RUST_LOG
           value: "info,lobby_server=debug"
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://alloy.observability.svc:4318"
+        - name: OTEL_SERVICE_NAME
+          value: "steam-lobby"
         - name: GAME_MODES
           value: "pong_1v1:p2p,rps_1v1:p2p"
         # Temporal: the in-process worker runs in this pod and connects to the

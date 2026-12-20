@@ -18,7 +18,8 @@ spec:
         - "-port=9333"
         - "-volumeSizeLimitMB=30000"
         - "-mdir=/data/master"
-        ports: [{containerPort: 9333, name: http}, {containerPort: 19333, name: grpc}]
+        - "-metricsPort=9324"
+        ports: [{containerPort: 9333, name: http}, {containerPort: 19333, name: grpc}, {containerPort: 9324, name: metrics}]
         readinessProbe:
           httpGet: {path: /cluster/healthz, port: 9333}
           periodSeconds: 10

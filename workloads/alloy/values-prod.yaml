@@ -488,8 +488,14 @@ alloy:
       prometheus.relabel "cnpg_metrics" {
         rule {
           source_labels = ["__name__"]
-          regex         = "(up|cnpg_collector_pg_wal|cnpg_collector_pg_wal_archive_status|cnpg_pg_stat_archiver_.*|barman_cloud_cloudnative_pg_io_.*)"
+          regex         = "(up|cnpg_collector_.*|cnpg_pg_.*|cnpg_backends_.*|barman_cloud_cloudnative_pg_io_.*)"
           action        = "keep"
+        }
+        // One series per Postgres setting per instance; nothing reads them.
+        rule {
+          source_labels = ["__name__"]
+          regex         = "cnpg_pg_settings_.*"
+          action        = "drop"
         }
         forward_to = [prometheus.remote_write.mimir.receiver]
       }
@@ -508,8 +514,165 @@ alloy:
           { __address__ = "crowdsec-appsec-service.crowdsec.svc:6060" },
           { __address__ = "crowdsec-agent-service.crowdsec.svc:6060" },
           { __address__ = "lan-dns-metrics.lan-dns.svc:9153" },
+          { __address__ = "headscale.default.svc:9090" },
+          { __address__ = "penpot-backend.default.svc:6060" },
         ]
         job_name        = "observability"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      // Vikunja's built-in metrics (config.yml metrics.enabled).
+      prometheus.scrape "vikunja" {
+        targets         = [{ __address__ = "vikunja.default.svc:80" }]
+        job_name        = "vikunja"
+        metrics_path    = "/api/v1/metrics"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      // Frigate's own Prometheus endpoint (detector, camera and process stats).
+      prometheus.scrape "frigate" {
+        targets         = [{ __address__ = "frigate-http.default.svc:5000" }]
+        job_name        = "frigate"
+        metrics_path    = "/api/metrics"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      // Per-pod app metrics, selected from the shared pod discovery by namespace,
+      // `app` label and a container port named `metrics`. One relabel + scrape per
+      // job; none of them opens a new Kubernetes watch.
+      discovery.relabel "anubis" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = ".+;(anubis|anubis-ws|big-oil-anubis);metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      prometheus.scrape "anubis" {
+        targets         = discovery.relabel.anubis.output
+        job_name        = "anubis"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      discovery.relabel "oauth2_proxy" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "default;oauth2-proxy-(cameras|temporal|seaweedfs-lan|rots-replays);metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      prometheus.scrape "oauth2_proxy" {
+        targets         = discovery.relabel.oauth2_proxy.output
+        job_name        = "oauth2_proxy"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      discovery.relabel "seaweedfs" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "default;seaweedfs-(master|volume|filer);metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      prometheus.scrape "seaweedfs" {
+        targets         = discovery.relabel.seaweedfs.output
+        job_name        = "seaweedfs"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      discovery.relabel "external_secrets" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace", "__meta_kubernetes_pod_label_app", "__meta_kubernetes_pod_container_port_name"]
+          separator     = ";"
+          regex         = "external-secrets;.*;metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app"]
+          target_label  = "app"
+        }
+      }
+
+      prometheus.scrape "external_secrets" {
+        targets         = discovery.relabel.external_secrets.output
+        job_name        = "external_secrets"
         scrape_interval = "30s"
         forward_to      = [prometheus.remote_write.mimir.receiver]
         clustering {
@@ -611,29 +774,6 @@ alloy:
         }
         output {
           traces  = [otelcol.processor.batch.traces.input]
-          metrics = [otelcol.processor.filter.beyla_metrics.input]
-        }
-      }
-
-      // Beyla histograms nothing reads: the four HTTP body-size families, and the
-      // Kubernetes-API client calls made by the CNPG instance manager inside every
-      // *-db pod (most of those services' series). db.* and http.server.* stay.
-      // OTTL string literals take Go-style escapes, so "\." must be written "[.]".
-      otelcol.processor.filter "beyla_metrics" {
-        error_mode = "ignore"
-
-        metric_conditions {
-          context    = "metric"
-          conditions = [
-            `metric.name == "http.server.request.body.size"`,
-            `metric.name == "http.server.response.body.size"`,
-            `metric.name == "http.client.request.body.size"`,
-            `metric.name == "http.client.response.body.size"`,
-            `resource.attributes["service.name"] != nil and IsMatch(resource.attributes["service.name"], "-db$") and IsMatch(metric.name, "^http[.]client[.]")`,
-          ]
-        }
-
-        output {
           metrics = [otelcol.processor.batch.metrics.input]
         }
       }
