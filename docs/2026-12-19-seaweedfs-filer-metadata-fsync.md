@@ -2,7 +2,7 @@
 
 **Date:** 2026-12-19
 **Status:** recovery done. The fsync rule has been live since 2026-12-20 01:12:53Z; it was applied by
-hand because the hook Job did not run (see [Prevention](#prevention)).
+hand before the hook Job could run. The hook has worked since 2026-12-20 04:40Z (see [Prevention](#prevention)).
 **Scope:** SeaweedFS filer (`workloads/seaweedfs/`), Loki index objects in bucket `loki-chunks`.
 
 ## What broke
@@ -65,6 +65,15 @@ self-heal syncs scoped to `Deployment/seaweedfs-master`, and those skip hooks. S
 applied by hand at 2026-12-20 01:12:53Z, using the Job's exact command and checks. It lives in the
 filer store (`/etc/seaweedfs/filer.conf`) and survived the filer restart at 01:13:17Z. The Job re-applies it on the next full
 sync, which happens when a commit changes `workloads/seaweedfs/`.
+
+**The hook needs the component NetworkPolicy.** The first real hook runs (from 04:17:55Z) all
+failed with `cannot connect to master seaweedfs-master:9333 within 30s`. The Job pod had no
+`app` label, and `workloads/network-policies/seaweedfs.yaml` only admits SeaweedFS components to
+the master and the filer's gRPC port. The failing hook left the `seaweedfs` app stuck in a
+Running sync operation that retried the same revision. #353 labels the pod
+`app: seaweedfs-filer-conf` and adds it to the component allowlist. The stuck operation had to
+be ended (`argocd app terminate-op seaweedfs`) before auto-sync picked up the fix. The hook then
+succeeded at 04:40Z. Any new pod that runs `weed shell` needs the same label treatment.
 
 Check that the rule is present:
 `printf 'fs.configure\n' | kubectl -n default exec -i deploy/seaweedfs-filer -- weed shell -master=seaweedfs-master:9333`
