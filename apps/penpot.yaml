@@ -87,6 +87,14 @@ spec:
           assets:
             enabled: false          # assets are in S3; emptyDir silences the unused mount
         frontend:
+          extraEnvs:
+            # The image's entrypoint sizes nginx workers from the container's CPU
+            # quota and falls back to one per host CPU when there is none. With no
+            # CPU limit that is 64 workers on big, each reserving memory for 65535
+            # connections, which OOMs the 512Mi limit before it serves a request.
+            # One worker is what the old 500m limit gave (~31Mi working set).
+            - name: PENPOT_HTTP_SERVER_WORKER_PROCESSES
+              value: "1"
           resources:
             requests: {cpu: 10m, memory: 128Mi}
             limits: {memory: 512Mi}
