@@ -40,6 +40,14 @@ spec:
           image: ghcr.io/john2143/john2143.com-worker:246
           imagePullPolicy: IfNotPresent
           env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.observability.svc:4318"
+            - name: OTEL_SERVICE_NAME
+              value: "john2143-com-worker"
+            - name: OTEL_METRICS_EXPORTER
+              value: "none"
+            - name: OTEL_LOGS_EXPORTER
+              value: "none"
             - name: RUN_MODE
               value: "worker"
             - name: DB

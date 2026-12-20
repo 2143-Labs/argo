@@ -165,7 +165,43 @@ spec:
             matchExpressions:
               - key: app.kubernetes.io/part-of
                 operator: In
-                values: ["rots-web", "dino-dash"]
+                values: ["rots-web", "dino-dash", "how-poe-sale"]
+      ports:
+        - port: 4318
+          protocol: TCP
+    # App OTel SDKs in default (big_oil, john2143.com and its worker, frigate-genai,
+    # LiteLLM, Bulwark) and in the steam-lobby and stalwart namespaces export traces
+    # over OTLP/HTTP. These replaced Beyla, which exported from inside this namespace.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/part-of
+                operator: In
+                values: [big-oil, john2143-com, frigate-genai]
+      ports:
+        - port: 4318
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchExpressions:
+              - key: app
+                operator: In
+                values: [john2143-com, litellm, bulwark]
+      ports:
+        - port: 4318
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchExpressions:
+              - key: kubernetes.io/metadata.name
+                operator: In
+                values: [steam-lobby, stalwart]
       ports:
         - port: 4318
           protocol: TCP

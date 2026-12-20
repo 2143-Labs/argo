@@ -66,6 +66,14 @@ spec:
               value: {{ int .Values.settings.port | quote }}
             - name: RUST_LOG
               value: info
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: {{ .Values.otel.endpoint | quote }}
+            - name: OTEL_TRACES_SAMPLER_ARG
+              value: {{ .Values.otel.sampleRatio | quote }}
+            - name: OTEL_SERVICE_NAME
+              value: rots-settings
+            - name: ROTS_ENV
+              value: {{ $ns | quote }}
             # The bearer this service requires and every authserver presents. Only this key:
             # the rest of rots-authserver-secret (signing key, provider secrets) stays out of
             # the one prod pod every preview namespace can reach.

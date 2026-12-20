@@ -38,6 +38,11 @@ spec:
           ports:
             - containerPort: &port 8080
               name: http
+          env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.observability.svc:4318"
+            - name: OTEL_SERVICE_NAME
+              value: "how-poe-sale"
 
           resources:
             requests:

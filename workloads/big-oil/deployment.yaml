@@ -64,6 +64,10 @@ spec:
               value: john@2143.me
             - name: RUST_LOG
               value: info
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.observability.svc:4318"
+            - name: OTEL_SERVICE_NAME
+              value: "big-oil-exchange"
           resources:
             requests:
               cpu: 20m

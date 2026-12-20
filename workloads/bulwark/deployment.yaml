@@ -53,6 +53,10 @@ spec:
         - name: bulwark
           image: ghcr.io/bulwarkmail/webmail:1.22.2
           env:
+            - name: OTEL_EXPORTER_OTLP_ENDPOINT
+              value: "http://alloy.observability.svc:4318"
+            - name: OTEL_SERVICE_NAME
+              value: "bulwark"
             - name: HOSTNAME
               value: "0.0.0.0"
             - name: PORT

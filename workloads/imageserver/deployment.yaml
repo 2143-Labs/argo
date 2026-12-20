@@ -48,6 +48,14 @@ spec:
         - mountPath: /app/juushFiles
           name: data-volume
         env:
+        - name: OTEL_EXPORTER_OTLP_ENDPOINT
+          value: "http://alloy.observability.svc:4318"
+        - name: OTEL_SERVICE_NAME
+          value: "john2143-com"
+        - name: OTEL_METRICS_EXPORTER
+          value: "none"
+        - name: OTEL_LOGS_EXPORTER
+          value: "none"
         - name: DB
           valueFrom:
             secretKeyRef:
