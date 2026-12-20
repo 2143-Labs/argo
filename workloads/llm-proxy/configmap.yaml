@@ -74,6 +74,27 @@ data:
         litellm_params:
           model: "ollama_chat/gemma4:e4b"
           api_base: "http://office.ts.2143.me:11434"
+      # Meta-model groups for cheap automation (omp-secretary advisor).
+      # `cheapest` falls back to DeepSeek via router_settings.fallbacks;
+      # `cheapest-local` never leaves office.
+      - model_name: "cheapest"
+        model_info:
+          id: "cheapest-office-gemma4-e4b"
+          supports_function_calling: true
+          max_input_tokens: 131072
+        litellm_params:
+          model: "ollama_chat/gemma4:e4b"
+          api_base: "http://office.ts.2143.me:11434"
+          timeout: 30
+      - model_name: "cheapest-local"
+        model_info:
+          id: "cheapest-local-office-gemma4-e4b"
+          supports_function_calling: true
+          max_input_tokens: 131072
+        litellm_params:
+          model: "ollama_chat/gemma4:e4b"
+          api_base: "http://office.ts.2143.me:11434"
+          timeout: 30
       - model_name: "ollama_chat/gemma4:e2b"
         model_info:
           id: "ollama_chat-gemma4-e2b"
@@ -463,6 +484,14 @@ data:
       # (litellm/router.py, _maybe_run_weighted_failover; accepted as a
       # router_settings key in litellm/constants.py ROUTER_SETTINGS_KEYS).
       enable_weighted_failover: true
+
+      # Cross-model fallback for the `cheapest` meta-group: when office's e4b
+      # fails or times out, retry the request on DeepSeek flash. Cross-model
+      # fallback must be expressed with `fallbacks`, not `order` tiers (see the
+      # deepseek block in model_list for why `order` misbehaves). `cheapest-local`
+      # deliberately has no entry, so it never leaves office.
+      fallbacks:
+        - cheapest: ["deepseek/deepseek-flash"]
 
       # Session stickiness: a conversation stays on the deployment it landed on
       # instead of flipping per request. This matters for DeepSeek's prefix cache,
