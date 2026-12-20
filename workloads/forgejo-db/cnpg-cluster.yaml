@@ -33,12 +33,15 @@ spec:
   # 2026-12-18) or nas (~0.5Gi memory). The pod also carries the barman sidecar
   # (100m, offsite-backup.yaml), so 200m here is 300m per pod; 500m and 250m
   # both left forgejo-db-2 Pending.
+  # 2026-12-20: 500m again. #351 freed closet (58% CPU requested), and at 200m
+  # postgres was throttled in 16.7% of CFS periods over 7 days (30-day 1-minute
+  # peak 125m, so the throttling is sub-second bursts). Guaranteed stays.
   resources:
     requests:
-      cpu: 200m
+      cpu: 500m
       memory: 512Mi
     limits:
-      cpu: 200m
+      cpu: 500m
       memory: 512Mi
   storage:
     size: 20Gi
