@@ -55,3 +55,5 @@ kubectl exec -n default deploy/terraria -c tmodloader -- console kick <name>
 `closet` cannot hold Terraria and Minecraft at once. To make room, Minecraft is idled (`replicas: 0` in `workloads/minecraft/deployment.yaml`) and pelican-db is hibernated (`cnpg.io/hibernation` in `workloads/pelican-db/cnpg-cluster.yaml`). Both kept their PVCs.
 
 To run Minecraft again, set Terraria to `replicas: 0` and Minecraft to `replicas: 1` in the same commit.
+
+Since 2026-12-19 Terraria is idled too (`replicas: 0`, no players in the previous 72h), so neither server runs. Its volume is detached, and Longhorn's `allow-recurring-job-while-volume-detached` is `false`, so nightly backups skip it until it runs again; the last one before the idle was 2026-12-19 08:08Z.
