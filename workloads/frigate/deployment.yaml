@@ -63,9 +63,12 @@ spec:
           imagePullPolicy: IfNotPresent
           env:
             - {name: PLUS_API_KEY, valueFrom: {secretKeyRef: {name: frigate-creds, key: PLUS_API_KEY}}}
+          # 12Gi: the /dev/shm emptyDir (up to 2Gi, tmpfs) counts against this limit on
+          # top of the process RSS (30-day peak 8.6Gi); at 10Gi the working set sat at
+          # the limit and the container was OOM-killed on 2026-12-14 and 2026-12-18.
           resources:
-            requests: {cpu: "7000m", memory: "10Gi", "nvidia.com/gpu": "1"}
-            limits:   {memory: "10Gi", "nvidia.com/gpu": "1"}
+            requests: {cpu: "7000m", memory: "12Gi", "nvidia.com/gpu": "1"}
+            limits:   {memory: "12Gi", "nvidia.com/gpu": "1"}
           ports:
             - {containerPort: 5000, name: http}
             - {containerPort: 8554, name: go2rtc-tcp}
