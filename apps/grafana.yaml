@@ -70,6 +70,34 @@ spec:
                 jsonData:
                   tracesToLogsV2:
                     datasourceUid: loki
+                # Explore trace view: a span carrying temporalWorkflowID + temporalRunID from a
+                # service whose resource has temporal.namespace links to that run in Temporal UI
+                # (the link is hidden when any variable is missing). Services set the attribute via
+                # code (rots-authserver) or OTEL_RESOURCE_ATTRIBUTES=temporal.namespace=<ns>.
+                # The regex flags are gi, so TypeScript's temporalWorkflowId matches too.
+                # $$ escapes provisioning's env expansion, like the Loki derivedField above.
+                # Not shown in dashboard Traces panels (grafana/grafana#131176).
+                correlations:
+                  - label: Temporal workflow
+                    description: Open this span's workflow run in Temporal UI
+                    type: external
+                    config:
+                      field: traceID
+                      target:
+                        url: 'https://temporal.ts.2143.me/namespaces/$${temporalNamespace}/workflows/$${workflowId}/$${runId}/history'
+                      transformations:
+                        - type: regex
+                          field: tags
+                          expression: '{(?=[^\}]*\bkey":"temporalWorkflowID")[^\}]*\bvalue":"(.*?)".*}'
+                          mapValue: workflowId
+                        - type: regex
+                          field: tags
+                          expression: '{(?=[^\}]*\bkey":"temporalRunID")[^\}]*\bvalue":"(.*?)".*}'
+                          mapValue: runId
+                        - type: regex
+                          field: serviceTags
+                          expression: '{(?=[^\}]*\bkey":"temporal\.namespace")[^\}]*\bvalue":"(.*?)".*}'
+                          mapValue: temporalNamespace
 
         # The chart injects GOMEMLIMIT at 0.9x this limit (goMemLimit default).
         resources:

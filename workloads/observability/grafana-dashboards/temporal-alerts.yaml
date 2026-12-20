@@ -1,0 +1,198 @@
+# Temporal server tripwires, on the server metrics Alloy already scrapes into
+# Mimir (job="temporal"): a task queue nobody drains, workflows failing, and the
+# server itself unscrapeable.
+#
+# Thresholds come from the 7-day baseline taken on 2026-12-20:
+#   - approximate_backlog_age_seconds peaked at 110 s (rots/rots_prod); idle
+#     preview queues (rots_preview, pvp_preview) sit at up to 533 s because
+#     nothing polls them between deploys, so they are excluded, as is
+#     temporal_system (the server's own internal queues).
+#   - workflow_failed + workflow_timeout reached at most ~4/h, in `default`.
+#   - all 4 targets (frontend, history, matching, worker) were up throughout.
+# The server-down rule sums the down targets rather than comparing against a
+# replica count, so scaling the server needs no edit here.
+#
+# Notifies ntfy via the contact point in
+# workloads/secrets/observability-grafana-alert-contactpoint.yaml; the default
+# policy in workloads/secrets/observability-grafana-alert-rules.yaml routes every
+# rule there, so nothing else needs configuring.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: temporal-alerts
+  namespace: observability
+  labels:
+    grafana_alert: "1"
+data:
+  temporal-alerts.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: temporal
+        folder: Alerts
+        interval: 1m
+        rules:
+          # Age of the oldest task waiting on a queue: grows only when nothing
+          # polls the queue or the pollers cannot keep up.
+          - uid: temporal-task-queue-backlog
+            title: Temporal task queue backlog is stuck
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: max by (namespace, taskqueue) (approximate_backlog_age_seconds{job="temporal", namespace!~"temporal_system|rots_preview|pvp_preview"})
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 300
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Temporal {{ $labels.namespace }}/{{ $labels.taskqueue }}: oldest task waiting {{ printf "%.0f" $values.A.Value }}s'
+              description: >-
+                No worker is polling that task queue, or the workers can't keep
+                up. Check the worker pods for that namespace and the queue's
+                pollers at
+                https://temporal.ts.2143.me/namespaces/<ns>/task-queues/<tq>.
+          # Previews are excluded: their workflows are torn down with the
+          # environment and fail as a matter of course.
+          - uid: temporal-workflow-failures
+            title: Temporal workflows failing
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 3600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: sum by (namespace) (increase({__name__=~"workflow_failed|workflow_timeout", job="temporal", namespace!~"rots_preview|pvp_preview"}[1h]))
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 5
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 0s
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Temporal {{ $labels.namespace }}: {{ printf "%.0f" $values.A.Value }} workflows failed or timed out in 1h'
+              description: >-
+                Open Temporal UI for the namespace, filter
+                ExecutionStatus="Failed" or ExecutionStatus="TimedOut", and read
+                the failing run's Event History.
+          # NoData is Alerting: no `up` series at all means the scrape job lost
+          # its targets, which hides the server exactly as well as a crash.
+          - uid: temporal-server-down
+            title: Temporal server service down
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: sum(1 - up{job="temporal"})
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: Alerting
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: '{{ printf "%.0f" $values.A.Value }} Temporal server target(s) down'
+              description: >-
+                The frontend/history/matching/worker pods in namespace default
+                (app.kubernetes.io/name=temporal) are not scrapeable. Five apps
+                depend on the one frontend. No data at all means the Alloy scrape
+                job lost its targets.
