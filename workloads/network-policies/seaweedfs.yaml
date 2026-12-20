@@ -17,9 +17,11 @@
 #   master 9333/19333 unauthenticated admin API: components only.
 #   volume 8080/18080 chunk data + gRPC (vacuum, BatchDelete): components only.
 # "Components" = app in (seaweedfs-filer, seaweedfs-master, seaweedfs-volume,
-# seaweedfs-lifecycle) on all ports. Their traffic is bursty (deletes, vacuum,
-# lifecycle jobs) and not all of it shows in one snapshot; e.g. filer ->
-# volume:18080 gRPC carries chunk deletes.
+# seaweedfs-lifecycle, seaweedfs-filer-conf) on all ports. Their traffic is
+# bursty (deletes, vacuum, lifecycle jobs) and not all of it shows in one
+# snapshot; e.g. filer -> volume:18080 gRPC carries chunk deletes.
+# seaweedfs-filer-conf is the PostSync hook Job (workloads/seaweedfs/) that runs
+# `weed shell`, which needs master 9333/19333 and filer 18888.
 #
 # Kubelet probes need no rule: kube-router accepts sources local to the pod's
 # node, and probes arrive from the node's cni0 address (10.42.<n>.1). The
@@ -60,7 +62,7 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle]
+                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle, seaweedfs-filer-conf]
     - from:
         - podSelector: {}
       ports:
@@ -140,7 +142,7 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle]
+                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle, seaweedfs-filer-conf]
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -160,4 +162,4 @@ spec:
             matchExpressions:
               - key: app
                 operator: In
-                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle]
+                values: [seaweedfs-filer, seaweedfs-master, seaweedfs-volume, seaweedfs-lifecycle, seaweedfs-filer-conf]

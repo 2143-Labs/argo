@@ -17,6 +17,10 @@ spec:
   backoffLimit: 3
   activeDeadlineSeconds: 600
   template:
+    metadata:
+      # Admitted by workloads/network-policies/seaweedfs.yaml; without this label the
+      # master policy refuses the shell and the hook never completes.
+      labels: {app: seaweedfs-filer-conf}
     spec:
       restartPolicy: Never
       containers:
