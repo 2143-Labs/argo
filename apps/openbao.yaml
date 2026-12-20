@@ -159,7 +159,7 @@ spec:
           tolerations: []
           resources:
             requests:
-              cpu: 250m
+              cpu: 100m
               memory: 1Gi
             limits:
               memory: 2Gi

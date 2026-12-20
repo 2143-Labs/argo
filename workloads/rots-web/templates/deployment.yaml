@@ -56,7 +56,6 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              cpu: 500m
               memory: 500Mi
 
           livenessProbe:

@@ -37,8 +37,8 @@ spec:
             # logs "HTTP sso authorized: <email>" for every session it accepts.
             - {name: OAUTH2_AUTH_URL, value: "http://oauth2-proxy-cameras.default.svc.cluster.local:4180/oauth2/auth"}
           resources:
-            requests: {cpu: "100m", memory: "128Mi"}
-            limits: {cpu: "250m", memory: "256Mi"}
+            requests: {cpu: "10m", memory: "128Mi"}
+            limits: {memory: "256Mi"}
           ports:
             - {containerPort: 8080, name: http}
           startupProbe:

@@ -81,7 +81,6 @@ spec:
               cpu: 250m
               memory: 512Mi
             limits:
-              cpu: 2000m
               memory: 2Gi
 
 
@@ -93,14 +92,26 @@ spec:
               type: LoadBalancer
               annotations:
                 metallb.io/loadBalancerIPs: "192.168.6.20"
+            resources:
+              requests:
+                cpu: 110m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+          matching:
+            resources:
+              requests:
+                cpu: 40m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
           worker:
             enabled: true
             resources:
               requests:
-                cpu: 100m
+                cpu: 20m
                 memory: 128Mi
               limits:
-                cpu: 500m
                 memory: 512Mi
 
 
@@ -125,7 +136,6 @@ spec:
               cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 200m
               memory: 256Mi
 
         admintools:
@@ -135,7 +145,6 @@ spec:
               cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 200m
               memory: 256Mi
 
   destination:

@@ -55,10 +55,9 @@ spec:
               mountPath: /mosquitto/data
           resources:
             requests:
-              cpu: 50m
+              cpu: 10m
               memory: 64Mi
             limits:
-              cpu: 200m
               memory: 128Mi
       volumes:
         - name: mosquitto-config

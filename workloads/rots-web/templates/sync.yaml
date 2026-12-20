@@ -123,10 +123,9 @@ spec:
               name: sync
           resources:
             requests:
-              cpu: 100m
+              cpu: 10m
               memory: 128Mi
             limits:
-              cpu: 500m
               memory: 512Mi
           livenessProbe:
             httpGet:

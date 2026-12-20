@@ -63,12 +63,11 @@ spec:
             timeoutSeconds: 1
           resources:
             limits:
-              cpu: 500m
               memory: 512Mi
             requests:
-              # Measured 1m CPU / 18Mi. The old 500m/512Mi (== limits) kept nas
-              # at 92% CPU requests and blocked litellm-db-1 from scheduling.
-              cpu: 150m
+              # Measured 1m CPU / 18Mi. The old Guaranteed 500m CPU kept nas at
+              # 92% CPU requests and blocked litellm-db-1 from scheduling.
+              cpu: 10m
               memory: 256Mi
       volumes:
         - name: pocket-id-data

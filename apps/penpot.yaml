@@ -88,28 +88,28 @@ spec:
             enabled: false          # assets are in S3; emptyDir silences the unused mount
         frontend:
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            requests: {cpu: 10m, memory: 128Mi}
+            limits: {memory: 512Mi}
         backend:
           podAnnotations:
             reloader.stakater.com/auto: "true"
           extraEnvs:
             # Beyla/OBI attaches its Java agent to every JVM it discovers. On this
-            # image (JDK 25, Clojure) that attach left the backend pegged at its CPU
+            # image (JDK 25, Clojure) that attach left the backend pegged at its old CPU
             # limit for the whole startup-probe window with no application output,
             # so the pod never became ready. Refuse dynamic agent loading; the eBPF
             # layer still reports network, HTTP and runtime metrics for the pod.
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:-EnableDynamicAgentLoading"
           resources:
-            requests: {cpu: 250m, memory: 1Gi}
-            limits: {cpu: "2", memory: 2Gi}
+            requests: {cpu: 50m, memory: 1Gi}
+            limits: {memory: 2Gi}
         exporter:
           podAnnotations:
             reloader.stakater.com/auto: "true"
           resources:
-            requests: {cpu: 100m, memory: 512Mi}
-            limits: {cpu: "1", memory: 2Gi}
+            requests: {cpu: 30m, memory: 512Mi}
+            limits: {memory: 2Gi}
           volumes:
             - name: dshm
               emptyDir: {medium: Memory, sizeLimit: 512Mi}
@@ -121,7 +121,7 @@ spec:
             reloader.stakater.com/auto: "true"
           resources:
             requests: {cpu: 25m, memory: 64Mi}
-            limits: {cpu: 200m, memory: 256Mi}
+            limits: {memory: 256Mi}
         mcp:
           # OAuth sign-in for MCP clients. Inert on 2.19.5: that MCP server never
           # reads this variable and the backend has no /api/mcp/oauth routes. The
@@ -131,8 +131,8 @@ spec:
             - name: PENPOT_MCP_AUTH_URI
               value: "https://penpot.john2143.com/api/mcp/oauth"
           resources:
-            requests: {cpu: 50m, memory: 128Mi}
-            limits: {cpu: 500m, memory: 512Mi}
+            requests: {cpu: 10m, memory: 128Mi}
+            limits: {memory: 512Mi}
         gateway:
           enabled: false            # route lives in the gateway chart so CI scans it
         ingress:

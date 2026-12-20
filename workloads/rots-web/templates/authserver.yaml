@@ -182,10 +182,9 @@ spec:
 
           resources:
             requests:
-              cpu: 10m
+              cpu: 40m
               memory: 128Mi
             limits:
-              cpu: 500m
               memory: 512Mi
 
           livenessProbe:

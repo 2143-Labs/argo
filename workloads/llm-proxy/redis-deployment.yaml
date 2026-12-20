@@ -45,11 +45,10 @@ spec:
           resources:
             requests:
               # Measured 7m CPU / 6Mi. Request matches --maxmemory 256mb so it
-              # can never outgrow its own request; limits are unchanged.
-              cpu: 50m
+              # can never outgrow its own request; memory limit stays.
+              cpu: 20m
               memory: 256Mi
             limits:
-              cpu: 200m
               memory: 512Mi
           livenessProbe:
             tcpSocket:

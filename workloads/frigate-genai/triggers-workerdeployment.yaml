@@ -41,8 +41,8 @@ spec:
             - {name: TEMPORAL_WORKER_BUILD_ID, value: "v430"}
             - {name: TEMPORAL_DEPLOYMENT_NAME, value: "frigate-genai-triggers"}
           resources:
-            requests: {cpu: "100m", memory: "512Mi"}
-            limits: {cpu: "250m", memory: "512Mi"}
+            requests: {cpu: "10m", memory: "512Mi"}
+            limits: {memory: "512Mi"}
           startupProbe:
             httpGet: {path: /healthz, port: 8080}
             initialDelaySeconds: 10

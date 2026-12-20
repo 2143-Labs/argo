@@ -19,6 +19,13 @@ agent:
       program: traefik
 appsec:
   enabled: true
+  resources:
+    requests:
+      cpu: 10m
+      memory: 250Mi
+    limits:
+      cpu: null
+      memory: 250Mi
   acquisitions:
     - source: appsec
       listen_addr: "0.0.0.0:7422"
@@ -96,6 +103,13 @@ config:
         max_items: 20000
 lapi:
   replicas: 1
+  resources:
+    requests:
+      cpu: 30m
+      memory: 500Mi
+    limits:
+      cpu: null
+      memory: 500Mi
   persistentVolume:
     data:
       storageClassName: longhorn-2

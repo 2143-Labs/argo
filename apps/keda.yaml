@@ -20,6 +20,29 @@ spec:
           operator:
             restrict:
               secret: true
+        # No CPU limits: these run at a few millicores and burst when needed.
+        resources:
+          operator:
+            requests:
+              cpu: 20m
+              memory: 100Mi
+            limits:
+              cpu: null
+              memory: 1000Mi
+          metricServer:
+            requests:
+              cpu: 30m
+              memory: 100Mi
+            limits:
+              cpu: null
+              memory: 1000Mi
+          webhooks:
+            requests:
+              cpu: 10m
+              memory: 100Mi
+            limits:
+              cpu: null
+              memory: 1000Mi
   destination:
     server: https://kubernetes.default.svc
     namespace: keda

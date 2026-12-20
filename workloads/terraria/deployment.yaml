@@ -101,12 +101,12 @@ spec:
             - mountPath: /tModLoader
               name: data
           resources:
-            # Guaranteed, like minecraft: request == limit.
+            # Memory request == limit; no CPU limit, so mod loading and world
+            # saves burst onto idle cores (7-day p95 72m, peak 837m).
             requests:
-              cpu: "2"
+              cpu: 250m
               memory: 6Gi
             limits:
-              cpu: "2"
               memory: 6Gi
           # Start downloads the workshop mods (~1.5 GB on a fresh PVC), loads
           # them (Calamity alone takes minutes) and, on first boot, generates a

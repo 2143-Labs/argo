@@ -79,7 +79,6 @@ spec:
               memory: 64Mi
             # A verify builds a server world and re-runs the whole recording: that is the peak.
             limits:
-              cpu: 1000m
               memory: 1Gi
           livenessProbe:
             httpGet:

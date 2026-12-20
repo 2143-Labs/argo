@@ -97,13 +97,13 @@ spec:
             - name: data
               mountPath: /var/lib/registry
           resources:
-            # Guaranteed QoS: the cache sat CFS-throttled at 0.0999 cores for the whole
-            # Dec 9 pull, which is why a 4.77 GiB image took 20m38s.
+            # No CPU limit so pulls burst onto idle cores (a 100m cap throttled the
+            # cache at 0.0999 cores for the whole Dec 9 pull, 20m38s for 4.77 GiB);
+            # 250m is the floor, and memory stays request == limit.
             requests:
-              cpu: "2"
+              cpu: 250m
               memory: 1Gi
             limits:
-              cpu: "2"
               memory: 1Gi
       volumes:
         - name: data

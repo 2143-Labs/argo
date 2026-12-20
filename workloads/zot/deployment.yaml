@@ -39,7 +39,7 @@ spec:
             periodSeconds: 30
             failureThreshold: 5
           resources:
-            requests: {cpu: 100m, memory: 256Mi}
+            requests: {cpu: 10m, memory: 256Mi}
             limits: {memory: 1Gi}
           volumeMounts:
             - {name: data, mountPath: /var/lib/registry}

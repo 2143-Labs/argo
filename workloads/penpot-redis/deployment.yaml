@@ -32,10 +32,9 @@ spec:
             - "--maxmemory-policy volatile-lfu"
           resources:
             requests:
-              cpu: 50m
+              cpu: 20m
               memory: 256Mi
             limits:
-              cpu: 200m
               memory: 512Mi
           livenessProbe:
             tcpSocket:
