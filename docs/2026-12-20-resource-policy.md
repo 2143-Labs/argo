@@ -18,6 +18,15 @@ resizing a workload.
 - **Memory limit for a container that had none:** `max(2 × 30-day RSS peak, peak + 64Mi)`.
   A container with no memory request gets one at its 7-day median RSS. A DaemonSet takes
   its quietest node's median, because one spec has to fit every node.
+
+  > **Correction 2026-12-21.** RSS-based sizing was too low for one container.
+  > longhorn-manager got 320Mi and was OOM-killed on closet (2026-12-20 08:07Z) with a
+  > working set of 190–270Mi. It is now 640Mi limit / 256Mi request (#364). For a new
+  > limit, also check the **working-set** peak (`container_memory_working_set_bytes`) and
+  > keep the limit above it. A working set far above RSS is usually reclaimable page cache:
+  > cert-manager's controller sits at 94% of its limit by working set but only 40Mi RSS,
+  > and that is fine. A working set close to RSS is not.
+
 - **Do not lower an existing memory limit** to meet this rule. #356 only added limits where
   there were none.
 
