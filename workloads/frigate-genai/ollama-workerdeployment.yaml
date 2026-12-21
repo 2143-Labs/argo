@@ -7,7 +7,7 @@ spec:
   workerOptions:
     connectionRef: {name: frigate-genai-temporal}
     temporalNamespace: default
-    unsafeCustomBuildID: "v449"
+    unsafeCustomBuildID: "v2"
   rollout:
     strategy: AllAtOnce
   sunset:
@@ -28,7 +28,7 @@ spec:
       terminationGracePeriodSeconds: 180
       containers:
         - name: worker
-          image: ghcr.io/john2143/frigate-genai-genai:v449
+          image: registry.ts.2143.me/2143-labs/frigate-genai-genai:v2
           args: ["--mode=genai-ollama"]
           envFrom:
             - secretRef: {name: frigate-genai-worker-creds}
@@ -44,7 +44,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: frigate-genai-worker-creds, key: AWS_SECRET_ACCESS_KEY}
             - {name: TEMPORAL_ADDRESS, value: "temporal-frontend.default.svc.cluster.local:7233"}
-            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v449"}
+            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v2"}
             - {name: TEMPORAL_DEPLOYMENT_NAME, value: "frigate-genai-ollama"}
             - {name: TEMPORAL_MAX_OLLAMA_GENAI, value: "1"}
           resources:
