@@ -34,7 +34,7 @@ spec:
             releaseName: crowdsec
             valueFiles:
               - '$values/workloads/crowdsec/values-{{ index .metadata.labels "env" }}.yaml'
-        - repoURL: https://github.com/2143-Labs/argo.git
+        - repoURL: https://git.2143.me/2143-Labs/argo.git
           targetRevision: HEAD
           ref: values
       destination:

@@ -65,7 +65,7 @@ if chart_dir:
     # first line "    chart: x" -> "    - chart: x"; the rest gain two spaces of indent
     bl = ["    - " + bl[0][4:]] + [("  " + l if l.strip() else l) for l in bl[1:]]
     block = "".join(bl)
-    ref = "    - repoURL: https://github.com/2143-Labs/argo.git\n      targetRevision: HEAD\n      ref: values\n"
+    ref = "    - repoURL: https://git.2143.me/2143-Labs/argo.git\n      targetRevision: HEAD\n      ref: values\n"
     spec = spec[:sm.start()] + "  sources:\n" + block + ref + spec[sm.end():]
 
 n = spec.count("server: https://kubernetes.default.svc")

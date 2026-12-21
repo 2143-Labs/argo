@@ -122,7 +122,7 @@ validate_application_set() {
       "resources-finalizer.argocd.argoproj.io"
     ] and
     .spec.template.spec.project == "default" and
-    .spec.template.spec.source.repoURL == "https://github.com/2143-Labs/argo.git" and
+    .spec.template.spec.source.repoURL == "https://git.2143.me/2143-Labs/argo.git" and
     .spec.template.spec.source.targetRevision == "HEAD" and
     .spec.template.spec.source.path == "workloads/vpn-endpoints" and
     .spec.template.spec.source.helm.releaseName == "{{.name}}" and

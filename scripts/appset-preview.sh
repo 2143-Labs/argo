@@ -33,7 +33,7 @@ if src.get("helm", {}).get("valueFiles") == ["values-prod.yaml"] and "helm" not 
 # chart-values-equiv.sh), sources[1] is the `ref: values` repo.
 if "sources" in got and "source" in want:
     s0, s1 = got["sources"]
-    if s1 != {"repoURL": "https://github.com/2143-Labs/argo.git", "targetRevision": "HEAD", "ref": "values"}:
+    if s1 != {"repoURL": "https://git.2143.me/2143-Labs/argo.git", "targetRevision": "HEAD", "ref": "values"}:
         sys.exit(f"FAIL: unexpected second source {s1}")
     vf = s0.get("helm", {}).pop("valueFiles", [])
     if len(vf) != 1 or not vf[0].startswith("$values/") or not vf[0].endswith("/values-prod.yaml"):

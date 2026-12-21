@@ -7,7 +7,7 @@ metadata:
 spec:
   description: Default project
   sourceRepos:
-    - https://github.com/2143-Labs/argo.git
+    - https://git.2143.me/2143-Labs/argo.git
     - https://github.com/kubernetes-sigs/gateway-api.git
     - https://argoproj.github.io/argo-helm
     - https://cloudnative-pg.github.io/charts
@@ -74,7 +74,7 @@ metadata:
   labels:
     argocd.argoproj.io/secret-type: repository
 stringData:
-  url: https://github.com/2143-Labs/argo.git
+  url: https://git.2143.me/2143-Labs/argo.git
 
 ---
 # App of Apps - manages all other applications
@@ -88,7 +88,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/2143-Labs/argo.git
+    repoURL: https://git.2143.me/2143-Labs/argo.git
     targetRevision: HEAD
     path: apps
   destination:
@@ -115,7 +115,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/2143-Labs/argo.git
+    repoURL: https://git.2143.me/2143-Labs/argo.git
     targetRevision: HEAD
     path: roles
   destination:

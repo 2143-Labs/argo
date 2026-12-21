@@ -176,7 +176,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: https://github.com/2143-Labs/argo.git
+    repoURL: https://git.2143.me/2143-Labs/argo.git
     targetRevision: HEAD
     path: workloads/<name>-db
   destination:
