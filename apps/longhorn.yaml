@@ -117,11 +117,13 @@ spec:
               value: "true"
               effect: NoSchedule
         longhornGlobalManager:
+          # Working set is 78-87Mi per replica; 96Mi OOM-killed all three at
+          # 2026-12-21 07:17Z. Request covers steady use, limit is ~3x of that.
           resources:
             limits:
-              memory: 96Mi
+              memory: 256Mi
             requests:
-              memory: 16Mi
+              memory: 96Mi
         longhornDriver:
           tolerations:
             - key: seated
