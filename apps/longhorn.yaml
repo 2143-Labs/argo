@@ -96,11 +96,13 @@ spec:
           taintToleration: "seated=true:NoSchedule; wifi=true:NoSchedule; pi=true:NoSchedule"
           systemManagedCSIComponentsResourceLimits: '{"csi-attacher":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-provisioner":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-resizer":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"csi-snapshotter":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"longhorn-csi-plugin":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"longhorn-liveness-probe":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}},"node-driver-registrar":{"limits":{"memory":"80Mi"},"requests":{"memory":"16Mi"}}}'
         longhornManager:
+          # Working set is 190-270Mi on every node; 320Mi OOM-killed it on closet
+          # (2026-12-20 08:07Z). Request covers steady use, limit is ~2x of that.
           resources:
             limits:
-              memory: 320Mi
+              memory: 640Mi
             requests:
-              memory: 16Mi
+              memory: 256Mi
           tolerations:
             - key: seated
               operator: Equal
