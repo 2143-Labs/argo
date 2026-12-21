@@ -91,7 +91,7 @@ spec:
       containers:
         - name: tmodloader
           # sha-<commit> from .github/workflows/terraria-image.yml.
-          image: ghcr.io/2143-labs/tmodloader:sha-44059b535d50021ac09dcfa1369d8fda598d5c39
+          image: registry.ts.2143.me/2143-labs/tmodloader:sha-114eb479fa55fb6af14d3a070ce6bd07c4289d78
           imagePullPolicy: IfNotPresent
           # No tty/stdin: tmux inside the image owns the console
           # (`kubectl exec ... -- console <cmd>`).

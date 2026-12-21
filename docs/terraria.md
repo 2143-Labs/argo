@@ -4,7 +4,7 @@ A tModLoader dedicated server, deployed by `apps/terraria.yaml` from `workloads/
 
 ## What runs
 
-- **Image:** built from `workloads/terraria/image/Dockerfile` by `.github/workflows/terraria-image.yml` and pushed to `ghcr.io/2143-labs/tmodloader` as `sha-<commit>`. The Dockerfile is the official tModLoader `DedicatedServerUtils` Dockerfile at a pinned upstream commit; its header and its `LOCAL` comments list every change from upstream. The tModLoader version is its `ARG TMLVERSION`.
+- **Image:** built from `workloads/terraria/image/Dockerfile` by `.github/workflows/terraria-image.yml` and pushed to zot as `registry.ts.2143.me/2143-labs/tmodloader:sha-<commit>` (the pod pulls it with Secret `registry-pull`; the Forgejo runners build it with podman, hence the committed `steamcmd.sh` in place of upstream's heredoc). The Dockerfile is the official tModLoader `DedicatedServerUtils` Dockerfile at a pinned upstream commit; its header and its `LOCAL` comments list every change from upstream. The tModLoader version is its `ARG TMLVERSION`.
 - **Console:** the image runs the official management script inside tmux (`workloads/terraria/image/entrypoint.sh`). On SIGTERM it types `exit` into the console, which saves the world before the server quits.
 - **Placement:** `workloads/terraria/deployment.yaml` hard-pins the pod to `closet` (required node affinity, like minecraft). A busy or rebooting `closet` leaves it Pending.
 - **Storage:** `workloads/terraria/pvc.yaml` (`longhorn-2`, Retain) holds the world, the mods SteamCMD downloads, and the server config.

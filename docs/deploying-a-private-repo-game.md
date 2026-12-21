@@ -40,7 +40,7 @@ For a new repo:
    - add a retention policy before the catch-all `**` policy. Tags that match
      no `keepTags` pattern of a repo's policy are deleted at the next GC.
 3. **CI reads it from OpenBao, not from Actions secrets** (see
-   [CI credentials](#ci-credentials-github-oidc-to-openbao)).
+   [CI credentials](#ci-credentials-forgejo-oidc-to-openbao)).
 4. **Push** from the self-hosted runner with `skopeo copy --format oci
    docker-archive://… docker://registry.ts.2143.me/2143-labs/<repo>:<tag>`, as
    rots4's `build_nix.yml` does. Log in to an auth file that does **not** exist
@@ -71,26 +71,30 @@ For a new repo:
 People download binaries through the filer UI `files-ui.ts.2143.me`
 (`/buckets/<bucket>/`), or with S3 credentials.
 
-## CI credentials: GitHub OIDC to OpenBao
+## CI credentials: Forgejo OIDC to OpenBao
 
-GitHub stores no credential. Each job that publishes asks GitHub for its OIDC
-token (`permissions: id-token: write`), logs in to OpenBao at
+The repo lives on Forgejo (`git.2143.me`, [Forgejo](forgejo.md)) and its CI runs on
+the org's self-hosted Forgejo runners. Forgejo stores no credential. Each job
+that publishes sets `enable-openid-connect: true` (Forgejo's equivalent of
+GitHub's `permissions: id-token: write`), asks Forgejo for its OIDC token
+(issuer `https://git.2143.me/api/actions`), logs in to OpenBao at
 `https://openbao.ts.2143.me` (reachable from the runner over the tailnet) on the
-auth mount `jwt-github`, and reads only the key its role's policy allows. rots4
+auth mount `jwt-forgejo`, and reads only the key its role's policy allows. rots4
 does this in its `ci-openbao-read.sh` helper, which masks every value in the job
-log. Per repo, create (admin, fish):
+log. Add the policy and role for a new repo to `scripts/bao-forgejo-ci.sh` and
+run it on an admin host (`ssh arch 'BAO_ADDR=https://openbao.ts.2143.me bash -s' < scripts/bao-forgejo-ci.sh`):
 
-```fish
-echo 'path "consumers/data/john2143-com/default/zot-<repo>-ci" { capabilities = ["read"] }' | bao policy write <repo>-ci-registry -
-echo '{"role_type":"jwt","bound_audiences":["https://openbao.ts.2143.me"],"user_claim":"repository","bound_claims_type":"string","bound_claims":{"repository_id":"<numeric repo id>"},"token_policies":["<repo>-ci-registry"],"token_type":"batch","token_ttl":"10m","token_max_ttl":"10m"}' | bao write auth/jwt-github/role/<repo>-ci-registry -
+```bash
+read_policy <repo>-ci-registry zot-<repo>-ci
+role <repo>-ci-registry '{ "repository": "2143-Labs/<repo>", "repository_owner": "2143-Labs" }' '["<repo>-ci-registry"]'
 ```
 
-- Bind `repository_id` (`gh api repos/2143-Labs/<repo> --jq .id`), not the
-  name: a deleted and re-created repo gets a new id.
-- The binaries role additionally binds `"ref":"refs/heads/main","event_name":"push"`
+- Bind `repository` and `repository_owner` (Forgejo's claims; only org admins
+  can create a repo under `2143-Labs`).
+- The binaries role additionally binds `"ref": "refs/heads/main", "event_name": "push"`
   and reads only the S3 copy key, so PR runs (which can push images) can never
   write releases.
-- Rotation needs no GitHub step: CI reads the new value on its next run.
+- Rotation needs no Forgejo step: CI reads the new value on its next run.
 
 ## 4. The pull credential
 
@@ -198,24 +202,23 @@ address.
   this in rots4's `ci-argo-bump.sh` helper (job
   `deploy`), which also refuses to move prod to a commit that is not ahead of
   the deployed one. Roll back by reverting the bot commit.
-- A private repo keeps that key base64-encoded on one line in OpenBao (so the
-  helper masks it as one value) and pushes from the self-hosted runner, with ssh
-  from nixpkgs and GitHub's host keys from `https://api.github.com/meta`.
-  Create (admin, fish):
+- argo `main` is on Forgejo (`ssh://git@git.2143.me/2143-Labs/argo.git`). A
+  private repo keeps its write deploy key base64-encoded on one line in OpenBao
+  (so the helper masks it as one value) and pushes from the self-hosted runner,
+  pinning Forgejo's SSH host key with a committed known_hosts file (rots4: `forgejo-known_hosts` under its `scripts/`)
+  (`-o UserKnownHostsFile=… -o HostKeyAlias=git.2143.me -o StrictHostKeyChecking=yes`).
+  Create (admin, fish; `$FJ_TOKEN` is a Forgejo token with `write:repository`):
 
   ```fish
   set d (mktemp -d)
   ssh-keygen -q -t ed25519 -N '' -C <repo>-ci-argo -f $d/id
-  gh repo deploy-key add $d/id.pub --repo 2143-Labs/argo --title <repo>-ci-argo --allow-write
-  base64 -w0 $d/id > $d/id.b64
-  bao kv put -mount=consumers john2143-com/default/<repo>-ci-argo ssh_private_key_b64=@$d/id.b64
+  curl -fsS -X POST -H "Authorization: token $FJ_TOKEN" -H 'Content-Type: application/json' https://git.2143.me/api/v1/repos/2143-Labs/argo/keys -d (jq -n --arg k (cat $d/id.pub) '{title: "<repo>-ci-argo", key: $k, read_only: false}')
+  base64 -w0 $d/id | bao kv put -mount=consumers john2143-com/default/<repo>-ci-argo ssh_private_key_b64=-
   rm -rf $d
-  echo 'path "consumers/data/john2143-com/default/<repo>-ci-argo" { capabilities = ["read"] }' | bao policy write <repo>-ci-argo -
-  echo '{"role_type":"jwt","bound_audiences":["https://openbao.ts.2143.me"],"user_claim":"repository","bound_claims_type":"string","bound_claims":{"repository_id":"<numeric repo id>","ref":"refs/heads/main","event_name":"push"},"token_policies":["<repo>-ci-argo"],"token_type":"batch","token_ttl":"10m","token_max_ttl":"10m"}' | bao write auth/jwt-github/role/<repo>-ci-argo -
   ```
 
-  Paste these lines exactly as they are. A copy that picks up wrap markers
-  (e.g. a `│` in the middle of `repository_id`) still writes the role, but CI
-  can never log in with it. Check it with
-  `bao read -format=json auth/jwt-github/role/<repo>-ci-argo | jq .data.bound_claims`.
+  Then add `read_policy <repo>-ci-argo <repo>-ci-argo` and a role binding
+  `repository`, `repository_owner`, `"ref": "refs/heads/main"` and
+  `"event_name": "push"` to `scripts/bao-forgejo-ci.sh`, run it, and check it with
+  `bao read -format=json auth/jwt-forgejo/role/<repo>-ci-argo | jq .data.bound_claims`.
 - Previews read `{{.head_sha}}` in the ApplicationSet, so they need no commit.

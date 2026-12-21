@@ -1,10 +1,11 @@
 # CI validations: what each check protects, and how to add one
 
-Seven GitHub Actions workflows check this repo. Each one runs a script under
+Seven Forgejo Actions workflows (`.github/workflows/validate-*.yml`, on the self-hosted
+`nixos` runners, where Nix is already installed) check this repo. Each one runs a script under
 `scripts/` in the flake shell (`nix develop --fallback -c ./scripts/<name>.sh`),
 and each job is its own workflow so a red check names the thing that is wrong.
 
-They are **advisory**: required status checks are a GitHub repository setting,
+They are **advisory**: required status checks are a Forgejo branch-protection setting,
 not a file here. Treat a red check as a bug in the change that caused it, not as
 a formality to re-run.
 

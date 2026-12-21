@@ -79,6 +79,24 @@ kubectl -n default exec "$PRIMARY" -c postgres -- psql -U postgres -d forgejo -A
 
 Change the image tag in **both** the init container and the container in `workloads/forgejo/deployment.yaml`. Before upgrading, check that the last CNPG backup and the last Longhorn backup are recent, and read the release notes: there is no downgrade path once migrations run. 17.x is supported until 2027-01-28. v18 is due about 2027-01-14 and v19 LTS about 2027-04-15.
 
+## Platform: canonical forge, CI and mirrors
+
+Forgejo is the canonical forge for the platform repos; GitHub keeps a push mirror of each.
+
+| Forgejo repo | Visibility | GitHub mirror |
+|---|---|---|
+| `2143-Labs/argo` (this repo) | public | `2143-Labs/argo` |
+| `2143-Labs/cloud-argo` | public | `2143-Labs/cloud-argo` |
+| `2143-Labs/rots4` | private | `2143-Labs/rots4` |
+| `John2143/dotfiles` | public | `John2143/dotfiles` |
+
+- **Push mirrors.** Each repo has one SSH push mirror (`sync_on_commit`, every 10 minutes, all branches) to `git@github.com:<repo>.git`, authenticated by a GitHub deploy key titled `forgejo-mirror` (write). A push mirror is `git push --mirror`: **GitHub branches and tags that Forgejo lacks are deleted, and GitHub-only commits are overwritten.** Push to Forgejo (`origin`), never to GitHub; Dependabot or Renovate branches created on GitHub disappear at the next sync. GitHub refuses a deploy key that creates or updates `.github/workflows/*` ("refusing to allow an OAuth App to create or update workflow … without `workflow` scope"), so a commit that touches a workflow file stalls the mirror (`last_error` on `GET /api/v1/repos/<repo>/push_mirrors`) until it reaches GitHub another way, e.g. `git push github <sha>:refs/heads/main` with a user key.
+- **Actions.** GitHub Actions is disabled in all four GitHub repos except argo's `Edge probe` (`.github/workflows/edge-probe.yml`): it needs an address outside the house, runs on GitHub-hosted runners only, and is skipped on Forgejo (`if: github.server_url == 'https://github.com'`). Forgejo Actions runs the same `.github/workflows/` files on the self-hosted runners on VM 101 (dotfiles `nixos/github-configuration.nix`): `forgejo-5`..`forgejo-8` (scope user `John2143`) and `forgejo-9`..`forgejo-12` (scope org `2143-Labs`), labels `self-hosted` and `nixos` (host mode, capacity 1 each).
+- **CI credentials.** No CI secret is stored in Forgejo. A job with `enable-openid-connect: true` gets an OIDC token (issuer `https://git.2143.me/api/actions`, audience `https://openbao.ts.2143.me`) and exchanges it at OpenBao auth mount `jwt-forgejo` for a 10-minute batch token; each role binds `repository`/`repository_owner` and, for production writes, `ref` and `event_name`. Mount, roles and their policies: `scripts/bao-forgejo-ci.sh`. Each repo's `scripts/ci-openbao-read.sh` does the exchange.
+- **zot users.** `rots4-ci` (2143-labs/rots4), `dotfiles-ci` (2143-labs/frigate-genai-*), `argo-ci` (2143-labs/odoo, tmodloader, vpn-enroll), and the read-only `cluster-pull` (`workloads/zot/configmap.yaml`). Every pod that runs a zot image lists `imagePullSecrets: [{name: registry-pull}]`.
+- **Deploy keys.** On `2143-Labs/argo`: `rots4-ci-argo` and `dotfiles-ci-argo` (write; private keys in OpenBao under the same names). On `2143-Labs/rots4`: `dotfiles-fleet-rots4` (read; the dotfiles flake input, private key in OpenBao `fleet-patch` field `rots4_deploy_key`). CI in rots4 and dotfiles pins the SSH host key with their committed `forgejo-known_hosts` (under `scripts/`, `HostKeyAlias=git.2143.me`).
+- **Argo CD** reads `https://git.2143.me/2143-Labs/argo.git` (every Application, plus `app-of-apps` and `roles` from `main.yaml`, which are applied by hand). The rots4 PR previews (`apps/rots-web-preview.yaml`) use the gitea pullRequest generator with Secret `forgejo-token` (`workloads/secrets/argocd-forgejo-token.yaml`; token `argocd-forgejo`, scope `read:repository`).
+
 ## Not set up
 
-Mailer (no `[mailer]`), LFS, Actions runners, repository mirrors. Enabling the mailer needs Stalwart SMTP credentials in OpenBao. Enabling LFS needs `LFS_JWT_SECRET` supplied the same way as the other secrets.
+Mailer (no `[mailer]`), LFS. Enabling the mailer needs Stalwart SMTP credentials in OpenBao. Enabling LFS needs `LFS_JWT_SECRET` supplied the same way as the other secrets.
