@@ -50,11 +50,9 @@ WORKDIR $HOME
 RUN mkdir -p ~/Steam ~/.bin \
     && curl -sqL "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz" | tar zxvf - -C ~/Steam
 
-COPY --chown=tml:tml --chmod=0755 <<EOF ./.bin/steamcmd
-#\!/bin/bash
-
-exec ~/Steam/steamcmd.sh "\$@"
-EOF
+# LOCAL: a committed file instead of upstream's heredoc. Podman/buildah keeps the heredoc's
+# escaped \$@ literally, so `steamcmd +quit` got no arguments and waited at its prompt forever.
+COPY --chown=tml:tml --chmod=0755 steamcmd.sh ./.bin/steamcmd
 
 RUN steamcmd +quit
 
