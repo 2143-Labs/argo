@@ -30,6 +30,8 @@ spec:
         # Restart on terraria-config changes (server config, mod list).
         reloader.stakater.com/auto: "true"
     spec:
+      imagePullSecrets:
+        - name: registry-pull
       # Hard-pinned to closet, the gaming PC, like minecraft: a busy or
       # rebooting closet leaves the pod Pending rather than moving it.
       affinity:

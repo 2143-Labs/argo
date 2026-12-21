@@ -28,6 +28,8 @@ spec:
     spec:
       serviceAccountName: vpn-endpoint-{{ .Values.name }}
       automountServiceAccountToken: false
+      imagePullSecrets:
+        - name: registry-pull
       securityContext:
         seccompProfile:
           type: RuntimeDefault

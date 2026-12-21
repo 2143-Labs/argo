@@ -6,7 +6,11 @@ metadata:
 data:
   # Users are bcrypt lines in Secret zot-htpasswd (OpenBao john2143-com/default/zot-htpasswd):
   #   rots4-ci      push/pull 2143-labs/rots4 (rots4 build_nix.yml; read from OpenBao
-  #                 john2143-com/default/zot-rots4-ci with the job's GitHub OIDC token)
+  #                 john2143-com/default/zot-rots4-ci with the job's Forgejo OIDC token)
+  #   dotfiles-ci   push/pull 2143-labs/frigate-genai-{genai,ffmpeg} (dotfiles
+  #                 build-frigate-genai.yml; OpenBao john2143-com/default/zot-dotfiles-ci)
+  #   argo-ci       push/pull 2143-labs/{odoo,tmodloader,vpn-enroll} (this repo's *-image.yml;
+  #                 OpenBao john2143-com/default/zot-argo-ci)
   #   cluster-pull  read-only on every repo (imagePullSecrets; OpenBao shared/registry/zot-cluster-pull).
   #                 zot applies only the longest matching pattern, so a repo with its own entry
   #                 must list cluster-pull again; "**" covers only repos without one.
@@ -14,7 +18,8 @@ data:
   # days after their last push or pull; the 20 newest <sha7> tags per component. Everything
   # else in that repo goes at the next GC, so every component rots4 CI publishes (its IMAGES
   # list in .github/workflows/build_nix.yml) needs a keepTags entry here, or prod loses its
-  # image the day after it is pushed. Other repos keep every tag (last policy).
+  # image the day after it is pushed. The frigate-genai, odoo, tmodloader and vpn-enroll
+  # repos keep every tag, as do all other repos (last policy).
   # `render` is the demo renderer image (component render in that IMAGES list): the 20 newest
   # render-<sha7> tags, plus render-latest, a moving tag the render worker falls back to when
   # a recording's own build image is gone (its pattern keeps no count, so it never expires).
@@ -45,6 +50,16 @@ data:
                 {"patterns": ["^render-latest$"]}
               ]
             },
+            {
+              "repositories": [
+                "2143-labs/frigate-genai-genai",
+                "2143-labs/frigate-genai-ffmpeg",
+                "2143-labs/odoo",
+                "2143-labs/tmodloader",
+                "2143-labs/vpn-enroll"
+              ],
+              "keepTags": [{"patterns": [".*"]}]
+            },
             {"repositories": ["**"], "keepTags": [{"patterns": [".*"]}]}
           ]
         }
@@ -60,6 +75,36 @@ data:
             "2143-labs/rots4": {
               "policies": [
                 {"users": ["rots4-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/frigate-genai-genai": {
+              "policies": [
+                {"users": ["dotfiles-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/frigate-genai-ffmpeg": {
+              "policies": [
+                {"users": ["dotfiles-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/odoo": {
+              "policies": [
+                {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/tmodloader": {
+              "policies": [
+                {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/vpn-enroll": {
+              "policies": [
+                {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
                 {"users": ["cluster-pull"], "actions": ["read"]}
               ]
             }

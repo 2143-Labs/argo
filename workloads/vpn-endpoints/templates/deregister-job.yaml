@@ -25,6 +25,8 @@ spec:
     spec:
       serviceAccountName: {{ .Values.name }}-deregister
       automountServiceAccountToken: true
+      imagePullSecrets:
+        - name: registry-pull
       restartPolicy: Never
       hostNetwork: false
       enableServiceLinks: false

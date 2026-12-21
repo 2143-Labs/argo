@@ -23,6 +23,8 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: frigate-genai
+      imagePullSecrets:
+        - name: registry-pull
       terminationGracePeriodSeconds: 180
       containers:
         - name: worker

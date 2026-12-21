@@ -1,4 +1,4 @@
-# One Application per open PR in 2143-Labs/rots4 (private), served at
+# One Application per open PR in 2143-Labs/rots4 (private, on Forgejo git.2143.me), served at
 # https://rots-{N}.john2143.com: web client, rots-authserver + a 1-instance CNPG
 # database, and one game server (wss /ws/0, native UDP
 # 192.168.6.33:31000+4*(N%1000), i.e. 31000-34999; PR numbers equal mod 1000 collide, accepted),
@@ -10,7 +10,8 @@
 # <component>-pr-<N>-<head sha> (webserver-wasm, gameserver, authserver) on
 # registry.ts.2143.me/2143-labs/rots4 (rots4 build_nix.yml, same-repo PRs only), so a PR
 # has no image for a new head until that head's CI publishes.
-# The pullRequest generator's github-token must be able to read the private repo. Closing the PR prunes the namespace (database
+# The gitea pullRequest generator's forgejo-token (workloads/secrets/argocd-forgejo-token.yaml)
+# must be able to read the private repo. Closing the PR prunes the namespace (database
 # included) and routes. Pattern copied from status-design-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -24,10 +25,12 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
     - pullRequest:
-        github:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
           owner: 2143-Labs
           repo: rots4
-          tokenRef: { secretName: github-token, key: token }
+          tokenRef: { secretName: forgejo-token, key: token }
         requeueAfterSeconds: 120
   template:
     metadata:

@@ -20,6 +20,8 @@ spec:
       labels: {app: frigate-genai-ffmpeg, app.kubernetes.io/part-of: frigate-genai}
     spec:
       serviceAccountName: frigate-genai
+      imagePullSecrets:
+        - name: registry-pull
       terminationGracePeriodSeconds: 180
       topologySpreadConstraints:
         - maxSkew: 1

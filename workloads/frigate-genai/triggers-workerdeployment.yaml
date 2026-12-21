@@ -23,6 +23,8 @@ spec:
         prometheus.io/path: "/metrics"
     spec:
       serviceAccountName: frigate-genai
+      imagePullSecrets:
+        - name: registry-pull
       containers:
         - name: triggers
           image: ghcr.io/john2143/frigate-genai-genai:v449

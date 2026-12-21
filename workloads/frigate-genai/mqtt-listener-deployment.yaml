@@ -14,6 +14,8 @@ spec:
       labels: {app: frigate-genai-mqtt, app.kubernetes.io/part-of: frigate-genai}
     spec:
       serviceAccountName: frigate-genai
+      imagePullSecrets:
+        - name: registry-pull
       containers:
         - name: mqtt-listener
           image: ghcr.io/john2143/frigate-genai-genai:v449
