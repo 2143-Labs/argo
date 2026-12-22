@@ -1,5 +1,7 @@
 # Fungible ingress -- 2026-10-15 outage, root cause and redesign
 
+> **Correction 2026-12-22:** BGP multipath is in use again (`bgp-instance-1` `multipath=4`); see [node-maintenance.md](node-maintenance.md). The 2026-10-19 WAN-hairpin TLS failure is still card #212 — retest it after any multipath or hash-policy change.
+
 **Date:** 2026-10-15 (redesign executed 2026-10-19)
 **Status:** Complete, except ECMP (trialled and reverted, follow-up #78).
 

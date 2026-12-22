@@ -16,7 +16,7 @@ procedure; the inventory owns the numbers.
 internet → 108.56.153.222 (Verizon CR1000B, 192.168.0.1)
   └─ DMZ host → 192.168.0.2 (MikroTik RB5009, interface 2GWAN)
        └─ dst-nat (comment "<service> (<proto>/<port>) -> .6.X") → 192.168.6.X
-            └─ BGP /32 from MetalLB (one active next-hop) → node → kube-proxy → pod
+            └─ BGP /32 from MetalLB (ECMP across announcing speakers, multipath) → node → kube-proxy → pod
 
 internet → 2600:4040:25fc:8d00::/56 (Verizon CR1000B, IPv6 firewall Low)
   └─ static route 2600:4040:25fc:8df0::/60 → MikroTik WAN 2600:4040:25fc:8d00:6f4:1cff:fee3:7127
@@ -88,15 +88,22 @@ internet → 2600:4040:25fc:8d00::/56 (Verizon CR1000B, IPv6 firewall Low)
   one direction only. The forward rule
   `lan -> routed service VIPs (replies return on-link)` accepts it above
   `defconf: drop invalid`, the IPv6 twin of the IPv4 `allow inter-subnet routing`.
-- **A VIP is answered only by the nodes running a backend, but the router keeps one
-  active v6 next-hop.** Traefik's Service is `externalTrafficPolicy: Local`, so a
-  node serves `8df1::6` only while it runs a ready Traefik pod; MetalLB advertises
-  the `/128` from each such node, and RouterOS installs exactly one active route
-  (three candidates, one `DA`). Draining or rebooting the node that holds it
-  blackholes the VIPs until frr there goes down and the router picks another
-  speaker, so withdraw the announcement first — or give the speakers a shared
-  `/128` (multipath) so one node's outage cannot take the name down. Latent: this
-  is not what broke IPv6 on 2026-12-13 (that was the pod-overlay MTU black hole,
+- **A VIP is answered only by the nodes running a backend; the router ECMPs it
+  across those speakers.** Traefik's Service is `externalTrafficPolicy: Local`, so
+  a node serves `8df1::6` only while it runs a ready Traefik pod; MetalLB
+  advertises the `/128` from each such node (closet, arch, nas). RouterOS needs
+  `multipath` on the BGP instance to install them together: `bgp-instance-1`
+  carries `multipath=4` (RouterOS 7.22+, the router runs 7.24.5), so all equal
+  paths are ECMP and one speaker's withdrawal removes only its path. Without
+  `multipath` the router keeps one active route, and draining or rebooting the
+  node that holds it blackholed the VIP until frr there
+  went down and the router picked another speaker. Multipath does not help a VIP
+  announced by a single speaker, and RouterOS has no resilient hashing: a speaker
+  joining or leaving rehashes existing flows ([node-maintenance.md](node-maintenance.md)).
+  Multipath on this router previously broke TLS on the WAN hairpin path
+  (2026-10-19), which is why that probe belongs in the smoke test whenever
+  multipath or the hash policy changes. Not the cause of the 2026-12-13 IPv6
+  break (that was the pod-overlay MTU black hole,
   [2026-12-13-ipv6-pmtu-blackhole.md](2026-12-13-ipv6-pmtu-blackhole.md)).
 - **`ping`/`traceroute` to a VIP is not a health check.** There is no ICMP service
   mapping, so the packet bounces router ↔ node until the hop limit runs out and the
