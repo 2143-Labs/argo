@@ -108,6 +108,11 @@ spec:
                   name: bulwark-session
                   key: SESSION_SECRET
                   optional: true
+            - name: METRICS_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: bulwark-session
+                  key: METRICS_TOKEN
           ports:
             - containerPort: 3000
               protocol: TCP
