@@ -15,3 +15,9 @@ spec:
       port: 9100
       targetPort: http
       protocol: TCP
+    # Uploads and undelayed books; reachable only through the lan-only
+    # big-oil-internal route (big-oil.ts.2143.me), never the public one.
+    - name: internal
+      port: 9101
+      targetPort: 9101
+      protocol: TCP

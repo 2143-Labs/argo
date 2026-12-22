@@ -1,0 +1,47 @@
+# big-oil.ts.2143.me: the tailnet-only entry point. The PoE2 collector's
+# internal listener (port 9101) accepts captured order-book uploads and shows
+# them undelayed; the page itself is served by the PoE1 collector's pod (9100)
+# on the public host too. Both rules carry lan-only and nothing else: without
+# it the gateway would answer the name from the internet, and auth-security-
+# headers is omitted because the page sends its own security headers.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: big-oil-internal
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      namespace: default
+      sectionName: ts-2143-me-wildcard-https
+  hostnames:
+    - big-oil.ts.2143.me
+  rules:
+    # Uploads live only on the internal listener, which also serves /v1/poe2.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/poe2
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+      backendRefs:
+        - name: big-oil-exchange-poe2
+          port: 9101
+    # The page (and PoE1's /v1) is the ordinary public listener on 9100.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+      backendRefs:
+        - name: big-oil-exchange
+          port: 9100
