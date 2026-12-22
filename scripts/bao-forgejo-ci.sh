@@ -15,13 +15,12 @@
 # Managed here:
 #   mount  jwt-forgejo           OIDC discovery against Forgejo Actions
 #   policy dotfiles-ci-registry  read zot-dotfiles-ci (zot push user dotfiles-ci)
-#   policy dotfiles-ci-argo      read dotfiles-ci-argo (2143-Labs/argo deploy key)
 #   policy argo-ci-registry      read zot-argo-ci (zot push user argo-ci)
 #   policy github-nix-read       read github-nix-token (nix access-tokens for github.com)
 #   roles  see the table below
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
-# rots4-ci-argo, fleet-patch-read and fleet-deploy-read (shared with the
+# fleet-patch-read and fleet-deploy-read (shared with the
 # jwt-github mount, written when that mount was set up), the jwt-github mount
 # and the KV values the policies read. FLEET_ROLES (default ci-fleet-patch)
 # picks which fleet roles to write: ci-fleet-patch, ci-fleet-deploy or both.
@@ -53,7 +52,6 @@ POLICY
   echo "policy $1"
 }
 read_policy dotfiles-ci-registry zot-dotfiles-ci
-read_policy dotfiles-ci-argo dotfiles-ci-argo
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 if ! bao policy read fleet-deploy-read >/dev/null 2>&1; then
@@ -84,7 +82,6 @@ ARGO='"repository": "2143-Labs/argo", "repository_owner": "2143-Labs", "ref": "r
 
 role rots4-ci-registry "{ $ROTS4 }" '["rots4-ci-registry"]'
 role rots4-ci-releases "{ $ROTS4_MAIN }" '["rots4-ci-releases"]'
-role rots4-ci-argo "{ $ROTS4_MAIN }" '["rots4-ci-argo"]'
 for r in $FLEET_ROLES; do
   case "$r" in
     ci-fleet-patch)
@@ -98,7 +95,5 @@ for r in $FLEET_ROLES; do
 done
 role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["dotfiles-ci-registry", "github-nix-read"]'
-role dotfiles-ci-argo "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
-  '["dotfiles-ci-argo"]'
 role argo-ci-registry "{ $ARGO, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["argo-ci-registry"]'
