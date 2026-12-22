@@ -21,12 +21,13 @@
 # policy eso-read). It refuses to run while any ClusterSecretStore still logs
 # in as that role.
 #
-# Not managed here: the kubernetes-doks and jwt-timestone mounts, the nonprod
-# AppRole (nonprod retired 2026-12-19; its OpenBao AppRole/scope can be
-# removed by the owner), the openbao-snapshot role and OIDC — see
+# Not managed here: the kubernetes-doks and jwt-timestone mounts, the
+# openbao-snapshot role and OIDC — see
 # docs/2026-11-11-doks-openbao-auth.md, docs/2026-09-13-secrets-inventory.md and
 # the chart values. Rewriting them from a guess would drop parameters this
 # script cannot see.
+# (The nonprod AppRole nonprod-eso, its policy nonprod-eso-read and the KV mount
+# nonprod/ were deleted 2026-12-22 after nonprod was retired.)
 #
 # Needs kubectl (context $KUBE_CONTEXT, default closet-as-admin) with pods/exec
 # in namespace $OPENBAO_NAMESPACE (default openbao), and an admin token (the
