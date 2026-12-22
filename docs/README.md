@@ -25,7 +25,6 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [Matter server: fabric, restore and the start-up guard](matter-server.md)
 - [Music Assistant: deployment, hostNetwork and dedicated-Pi migration](music-assistant.md)
 - [k3s store paths: why GC must not break a node](k3s-store-paths.md)
-- [Multi-cluster: prod + bigp nonprod (retired 2026-12-19), ApplicationSet cutover](multi-cluster.md)
 - [Games tracker: ArgoCD status scrape, tracker label, PR token](games-tracker.md)
 - [Terraria (tModLoader) server: mods, version bumps, console, backups](terraria.md)
 
@@ -43,6 +42,8 @@ Files named `YYYY-MM-DD-*.md`, plus `worker-deployment-handoff.md` and `business
 
 - `> **Superseded <date>.** <what replaced it>. See [guide](guide.md).`
 - `> **Correction <date>:** <the corrected fact>.`
+
+Notable: [2026-12-19-multi-cluster-nonprod.md](2026-12-19-multi-cluster-nonprod.md), the retired bigp nonprod cluster and the ApplicationSet cutover.
 
 ## Facts that change
 

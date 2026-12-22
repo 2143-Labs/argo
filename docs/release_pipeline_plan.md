@@ -4,7 +4,7 @@
 **Date:** 2026-11-12
 **Owner:** John (the only person who releases).
 **Scope:** one pipeline from pull request to players across every channel ROTS ships on — web and game servers, Steam, iOS, and the Linux binaries — with artifacts built once and promoted, an SBOM per artifact, and a forge that can enforce the gates.
-**Related:** [Steam QA delivery plan](steam_game_plan.md), [iOS delivery plan](ios_game_plan.md), [Deploying a private-repo game](deploying-a-private-repo-game.md), [Multi-cluster](multi-cluster.md).
+**Related:** [Steam QA delivery plan](steam_game_plan.md), [iOS delivery plan](ios_game_plan.md), [Deploying a private-repo game](deploying-a-private-repo-game.md), [Multi-cluster](2026-12-19-multi-cluster-nonprod.md).
 
 Evidence labels: **GitHub** / **Forgejo** / **Apple** / **Valve** — vendor documentation; **Project** — upstream project source or issue trackers; **Repo** — read from the named file on 2026-11-11/12; **Probe** — read-only probe of a live system or API; **Inferred** — reasoning no source states directly.
 
@@ -180,7 +180,7 @@ Stage 3 is the prerequisite for external testers; stages 0–2 are independent o
 | 1 | May only John cut a candidate to `qa`, or may developers write `qa` pins? | John |
 | 2 | Is Forgejo internet-reachable, or tailnet-only with a push mirror? | John |
 | 3 | Do `rots-qa` and `rots-dev` need a tester allowlist, or are they open with throwaway data? | John |
-| 4 | Where does `rots-dev` run: bigp nonprod (wiped weekly) or the prod cluster (public)? | John, against [Multi-cluster](multi-cluster.md) |
+| 4 | Where does `rots-dev` run: bigp nonprod (wiped weekly) or the prod cluster (public)? | John, against [Multi-cluster](2026-12-19-multi-cluster-nonprod.md) |
 | 5 | Marketing version under build-once: does `main` always carry the next store version? | John |
 | 6 | Mac fallback if forgejo-runner cannot sign: SSH-driven from Linux, or a GitHub runner kept for the Mac only? | Phase 4 of the iOS plan |
 

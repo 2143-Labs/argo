@@ -4,7 +4,7 @@
 **Date:** 2026-11-11
 **Owner:** John (Steamworks partner account, Apple account, runner hosts); implementation split across `2143-Labs/rots4`, this repo, and `dotfiles`.
 **Scope:** getting every green `main` build of the ROTS client onto Steam for QA testers on Linux, Windows and macOS, and pointing those builds at an isolated QA backend. Store page, pricing, release and marketing are out of scope.
-**Related:** [Deploying a private-repo game](deploying-a-private-repo-game.md) (the existing SeaweedFS binary and OpenBao CI-credential pattern this plan extends), [Multi-cluster](multi-cluster.md), [iOS delivery plan](ios_game_plan.md) (shares the build Mac, `rots-qa` and the protocol-version work), [Release pipeline plan](release_pipeline_plan.md) (one build promoted across web, Steam and iOS; it proposes replacing D11's branch-derived backend with run-time routing).
+**Related:** [Deploying a private-repo game](deploying-a-private-repo-game.md) (the existing SeaweedFS binary and OpenBao CI-credential pattern this plan extends), [Multi-cluster](2026-12-19-multi-cluster-nonprod.md), [iOS delivery plan](ios_game_plan.md) (shares the build Mac, `rots-qa` and the protocol-version work), [Release pipeline plan](release_pipeline_plan.md) (one build promoted across web, Steam and iOS; it proposes replacing D11's branch-derived backend with run-time routing).
 
 Evidence labels used below: **Valve** — Steamworks documentation (`partner.steamgames.com/doc/...`, public); **Apple** — Apple developer documentation; **Repo** — read from the named file on 2026-11-11; **Probe** — reproduced on a 2143-Labs host on 2026-11-10/11; **Inferred** — reasoning no source states directly. Anything marked *Unverified* has a test in [Open questions](#10-open-questions).
 
@@ -400,7 +400,7 @@ D10 release requirements (universal binary, Developer ID, notarisation, stapling
 | 1 | Does the current Nix `.#client` even find `libsteam_api.so`? | `nix build .#client && readelf -d result/bin/client \| grep -iE 'needed\|runpath'` |
 | 2 | Steam Runtime: does sniper 3.0's SDK produce a clean build of this client, and is steamrt4's container path worth adopting for release (D9) | Phase 2 spike: build in each SDK, run on a clean Debian/Ubuntu and on a Steam Deck |
 | 3 | Where does the Windows build run (D14) | Decide in Phase 4 |
-| 4 | `rots-qa`: prod or bigp cluster; UDP range; LB address; `slots` and `quota` (D11) | Decide in Phase 3 against `apps/rots-web.yaml` and [Multi-cluster](multi-cluster.md) |
+| 4 | `rots-qa`: prod or bigp cluster; UDP range; LB address; `slots` and `quota` (D11) | Decide in Phase 3 against `apps/rots-web.yaml` and [Multi-cluster](2026-12-19-multi-cluster-nonprod.md) |
 | 5 | Does a partial-depot build keep the branch's other depots (D4) | Throwaway branch, two builds |
 | 6 | Does `SetAppBuildLive betakey=public` set `default` on an unreleased app (D15) | One API call against a throwaway build |
 | 7 | Does an unchanged re-upload create a new BuildID | Re-run the upload job on the same sha |

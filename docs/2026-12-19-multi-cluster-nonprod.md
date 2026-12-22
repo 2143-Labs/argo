@@ -2,6 +2,10 @@
 
 > **Retired 2026-12-19.** The bigp nonprod cluster (np1-3) is gone; the
 > ApplicationSets now generate prod only. This guide is kept as history.
+>
+> **Superseded 2026-12-22.** Moved from `docs/multi-cluster.md` to the records. The cutover
+> tooling it names (`appset-cutover.sh`, `legacy-to-appset.py`, `appset-preview.sh`,
+> `chart-values-equiv.sh`) was deleted: with one cluster there is nothing to cut over to.
 
 Prod Argo manages two clusters:
 
