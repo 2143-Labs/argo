@@ -11,9 +11,9 @@ tenant this ensures, and never deletes:
     cloud-cert-manager, for each tenant with wildcard TLS, inside a 15-minute
     window. The records themselves are served by the cloud cluster's own
     nameservers, so this process writes policies, never zone data;
-  * GitHub: 2143-Labs/tenant-<t> from the template repository, its README
-    filled in, and the tenant's `github:` user invited with push (only when
-    the tenant file does not list its own repos).
+  * GitHub: 2143-Labs/tenant-<t> from the template repository, its README and
+    deploy/namespace.yaml filled in, and the tenant's `github:` user invited
+    with push (only when the tenant file does not list its own repos).
 
 Sections are independent: an error in one is recorded and the next still runs.
 DRY_RUN=1 prints every write instead of sending it. Secrets come from /secret
@@ -345,6 +345,9 @@ def desec(tenants):
 
 # --- 4. GitHub ----------------------------------------------------------------
 
+# Files in the template repository that carry the __TENANT__ placeholder.
+TEMPLATE_FILES = ("README.md", "deploy/namespace.yaml")
+
 
 def github(tenants):
     base = "https://api.github.com"
@@ -373,20 +376,22 @@ def github(tenants):
             error(f"github: read tenant-{name}: HTTP {status} {short(body)}")
             continue
 
-        status, body = http("GET", f"{repo}/contents/README.md", hdr)
-        if ok(status):
-            text = base64.b64decode(body["content"]).decode("utf-8")
-            if "__TENANT__" in text:
-                new = base64.b64encode(text.replace("__TENANT__", name).encode()).decode()
-                status, resp = write("PUT", f"{repo}/contents/README.md", hdr,
-                                     {"message": "docs: fill in the tenant name", "content": new, "sha": body["sha"]},
-                                     "README.md")
-                if DRY_RUN or ok(status):
-                    log(f"github: README rendered for tenant-{name}")
-                else:
-                    error(f"github: README tenant-{name}: HTTP {status} {short(resp)}")
-        elif status != 404:
-            error(f"github: read README tenant-{name}: HTTP {status} {short(body)}")
+        for path in TEMPLATE_FILES:
+            status, body = http("GET", f"{repo}/contents/{path}", hdr)
+            if ok(status):
+                text = base64.b64decode(body["content"]).decode("utf-8")
+                if "__TENANT__" in text:
+                    new = base64.b64encode(text.replace("__TENANT__", name).encode()).decode()
+                    status, resp = write("PUT", f"{repo}/contents/{path}", hdr,
+                                         {"message": f"chore: fill in the tenant name in {path}",
+                                          "content": new, "sha": body["sha"]},
+                                         path)
+                    if DRY_RUN or ok(status):
+                        log(f"github: {path} rendered for tenant-{name}")
+                    else:
+                        error(f"github: {path} tenant-{name}: HTTP {status} {short(resp)}")
+            elif status != 404:  # 404: the tenant removed the file
+                error(f"github: read {path} tenant-{name}: HTTP {status} {short(body)}")
 
         user = t["github"]
         if not user:
