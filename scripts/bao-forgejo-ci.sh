@@ -17,13 +17,15 @@
 #   policy dotfiles-ci-registry  read zot-dotfiles-ci (zot push user dotfiles-ci)
 #   policy dotfiles-ci-argo      read dotfiles-ci-argo (2143-Labs/argo deploy key)
 #   policy argo-ci-registry      read zot-argo-ci (zot push user argo-ci)
+#   policy john2143-com-ci-argo  read john2143-com-ci-argo (2143-Labs/argo deploy key)
 #   policy github-nix-read       read github-nix-token (nix access-tokens for github.com)
-#   roles  see the table below
+#   roles  see the table below; all on jwt-forgejo except john2143-com-ci-argo,
+#          which is on jwt-github because that repo still builds on GitHub Actions
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
 # rots4-ci-argo, fleet-patch-read and fleet-deploy-read (shared with the
-# jwt-github mount, written when that mount was set up), the jwt-github mount
-# and the KV values the policies read. FLEET_ROLES (default ci-fleet-patch)
+# jwt-github mount, written when that mount was set up), the jwt-github mount,
+# its other roles and the KV values the policies read. FLEET_ROLES (default ci-fleet-patch)
 # picks which fleet roles to write: ci-fleet-patch, ci-fleet-deploy or both.
 #
 # Needs `bao` logged in with an admin token (BAO_ADDR set). Idempotent: rerun
@@ -55,13 +57,14 @@ POLICY
 read_policy dotfiles-ci-registry zot-dotfiles-ci
 read_policy dotfiles-ci-argo dotfiles-ci-argo
 read_policy argo-ci-registry zot-argo-ci
+read_policy john2143-com-ci-argo john2143-com-ci-argo
 read_policy github-nix-read github-nix-token
 if ! bao policy read fleet-deploy-read >/dev/null 2>&1; then
   read_policy fleet-deploy-read fleet-deploy
 fi
 
-role() { # name bound_claims-json token_policies-json
-  bao write "auth/jwt-forgejo/role/$1" - >/dev/null <<ROLE
+role() { # name bound_claims-json token_policies-json [mount]
+  bao write "auth/${4:-jwt-forgejo}/role/$1" - >/dev/null <<ROLE
 {
   "role_type": "jwt",
   "bound_audiences": ["https://openbao.ts.2143.me"],
@@ -102,3 +105,8 @@ role dotfiles-ci-argo "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispat
   '["dotfiles-ci-argo"]'
 role argo-ci-registry "{ $ARGO, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["argo-ci-registry"]'
+
+# GitHub Actions. runner_environment keeps this key off the self-hosted runners. The
+# `production` environment is not bound: a [direct-prod] commit deploys without it.
+role john2143-com-ci-argo '{ "repository": "John2143/john2143.com", "repository_owner": "John2143", "ref": "refs/heads/master", "event_name": "push", "runner_environment": "github-hosted" }' \
+  '["john2143-com-ci-argo"]' jwt-github
