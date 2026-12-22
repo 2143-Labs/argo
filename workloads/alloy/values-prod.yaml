@@ -17,6 +17,20 @@ alloy:
           name: litellm-metrics
           key: api_key
           optional: true
+    # Bearer tokens for the Forgejo and Bulwark metrics endpoints, from
+    # workloads/secrets/observability-app-metrics-tokens.yaml. Read once at pod start.
+    - name: FORGEJO_METRICS_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: app-metrics-tokens
+          key: forgejo
+          optional: true
+    - name: BULWARK_METRICS_TOKEN
+      valueFrom:
+        secretKeyRef:
+          name: app-metrics-tokens
+          key: bulwark
+          optional: true
   configMap:
     create: true
     content: |
@@ -526,6 +540,37 @@ alloy:
       }
 
       // Vikunja's built-in metrics (config.yml metrics.enabled).
+      // Forgejo and Bulwark serve metrics only with a bearer token.
+      prometheus.scrape "forgejo" {
+        targets         = [{ __address__ = "forgejo.default.svc:80" }]
+        job_name        = "forgejo"
+        metrics_path    = "/metrics"
+        scrape_interval = "60s"
+        authorization {
+          type        = "Bearer"
+          credentials = sys.env("FORGEJO_METRICS_TOKEN")
+        }
+        forward_to = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      prometheus.scrape "bulwark" {
+        targets         = [{ __address__ = "bulwark.default.svc:3000" }]
+        job_name        = "bulwark"
+        metrics_path    = "/api/metrics"
+        scrape_interval = "30s"
+        authorization {
+          type        = "Bearer"
+          credentials = sys.env("BULWARK_METRICS_TOKEN")
+        }
+        forward_to = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
       prometheus.scrape "vikunja" {
         targets         = [{ __address__ = "vikunja.default.svc:80" }]
         job_name        = "vikunja"

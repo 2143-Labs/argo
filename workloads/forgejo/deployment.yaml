@@ -44,6 +44,11 @@ spec:
             capabilities:
               drop: ["ALL"]
           env:
+            - name: FORGEJO__metrics__ENABLED
+              value: "true"
+            - name: FORGEJO__metrics__TOKEN
+              valueFrom:
+                secretKeyRef: {name: forgejo-secrets, key: METRICS_TOKEN}
             - name: FORGEJO__security__SECRET_KEY
               valueFrom:
                 secretKeyRef: {name: forgejo-secrets, key: SECRET_KEY}
