@@ -16,6 +16,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [Internet edge: Verizon → MikroTik → MetalLB (port forwards, router recovery)](network-edge.md)
 - [Network inventory: every subnet and host, with diagrams](network-inventory.html)
 - [Expanded port-level diagram (Graphviz source)](network-diagram.dot) · [rendered](network-diagram.svg)
+- [App telemetry: OTLP traces and Prometheus scrapes](app-telemetry.md)
 - [Node maintenance: drain, return, add, remove](node-maintenance.md)
 - [Public edge: gating public routes](public-edge.md)
 - [CI validations: what each check protects, and how to add one](ci-validations.md)

@@ -1,4 +1,5 @@
 # Auto-instrumentation + WAN-IP aliasing fix (2026-08-10)
+> **Superseded 2026-12-20** (Beyla section): Beyla was removed (argo #358) because its uprobes panicked nodes; apps now export OTLP themselves. See [app-telemetry.md](app-telemetry.md).
 > **Superseded 2026-10-13** (Layer 2 "API routes → no-appsec bouncer" rule and the bouncer-choice table): see [public-edge.md](public-edge.md).
 >
 > **Correction 2026-10-13:** 174.138.108.28 is a DigitalOcean load balancer in our own account (`doctl compute load-balancer list`), not a dead Hetzner host. It does not serve these names.
