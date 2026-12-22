@@ -44,7 +44,7 @@ spec:
                       - general
       containers:
         - name: big-oil
-          image: ghcr.io/2143-labs/big-oil:23
+          image: ghcr.io/2143-labs/big-oil:25
           # --since is ignored once the database holds hours; it exists so the
           # very first start backfills PoE2's whole history (2024-12-06 on).
           # The JSON routes live under /v1/poe2, beside PoE1's /v1.
