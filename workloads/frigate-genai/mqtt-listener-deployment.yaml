@@ -18,7 +18,7 @@ spec:
         - name: registry-pull
       containers:
         - name: mqtt-listener
-          image: registry.ts.2143.me/2143-labs/frigate-genai-genai:v11
+          image: registry.ts.2143.me/2143-labs/frigate-genai-genai:v12
           args: ["--mode=mqtt-listener"]
           envFrom:
             - secretRef: {name: frigate-genai-worker-creds}
