@@ -7,7 +7,7 @@ spec:
   workerOptions:
     connectionRef: {name: frigate-genai-temporal}
     temporalNamespace: default
-    unsafeCustomBuildID: "v19"
+    unsafeCustomBuildID: "v19-otel"
   rollout:
     strategy: AllAtOnce
   sunset:
@@ -46,7 +46,7 @@ spec:
               valueFrom:
                 secretKeyRef: {name: frigate-genai-worker-creds, key: AWS_SECRET_ACCESS_KEY}
             - {name: TEMPORAL_ADDRESS, value: "temporal-frontend.default.svc.cluster.local:7233"}
-            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v19"}
+            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v19-otel"}
             - {name: TEMPORAL_DEPLOYMENT_NAME, value: "frigate-genai-ollama"}
             - {name: TEMPORAL_MAX_OLLAMA_GENAI, value: "1"}
           resources:
