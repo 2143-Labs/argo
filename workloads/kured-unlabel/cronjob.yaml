@@ -1,0 +1,70 @@
+# Removes node.kubernetes.io/exclude-from-external-load-balancers from a
+# control-plane node after kured's reboot, so it returns to MetalLB's ECMP set.
+# kured itself adds the label before cordoning (apps/kured.yaml
+# preRebootNodeLabels) and cannot remove it: kured 1.23.0's
+# postRebootNodeLabels panics on a `key-` entry (kubereboot/kured#1281), and a
+# `key=` entry leaves the key present, which MetalLB treats as excluded
+# (IsNodeExcludedFromBalancers checks presence). A node is only unlabeled when
+# it is Ready and schedulable: a cordoned node keeps the label (the manual
+# drain runbook labels after cordoning), and a NotReady node has not returned.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: kured-unlabel
+  namespace: kured
+spec:
+  schedule: "*/2 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 1
+      activeDeadlineSeconds: 60
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: kured-unlabel
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+          containers:
+            - name: unlabel
+              image: docker.io/alpine/k8s:1.37.4   # kubectl client already used by steam-lobby-preview; alpine base -> /bin/sh
+              env:
+                - name: HOME
+                  value: /tmp
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  kubectl get nodes -l node-role.kubernetes.io/control-plane \
+                    --show-labels --no-headers |
+                  while read -r name state roles age version labels; do
+                    [ "$state" = "Ready" ] || continue
+                    case ",$labels," in
+                      *",node.kubernetes.io/exclude-from-external-load-balancers=true,"*)
+                        echo "unlabeling $name (Ready, schedulable)"
+                        kubectl label node "$name" \
+                          node.kubernetes.io/exclude-from-external-load-balancers- --overwrite
+                        ;;
+                    esac
+                  done
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
+          volumes:
+            - name: tmp
+              emptyDir: {}

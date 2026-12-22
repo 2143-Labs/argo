@@ -1,0 +1,31 @@
+# Least privilege for the kured-unlabel CronJob: read nodes, patch the label off
+# a control-plane node (apps/kured.yaml preRebootNodeLabels) after kured has
+# rebooted and uncordoned it. Never touches pite (not control-plane; its
+# exclude-from-external-load-balancers label is permanent).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: kured-unlabel
+  namespace: kured
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kured-unlabel
+rules:
+  - apiGroups: [""]
+    resources: ["nodes"]
+    verbs: ["get", "list", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kured-unlabel
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kured-unlabel
+subjects:
+  - kind: ServiceAccount
+    name: kured-unlabel
+    namespace: kured

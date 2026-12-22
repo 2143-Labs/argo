@@ -1820,7 +1820,7 @@ a
 <path d="M1120,150 H1206 V898" class="wg" marker-end="url(#arrwg)"/>
 <text x="1198" y="330" class="wglabel" text-anchor="middle" transform="rotate(90 1198 330)">WireGuard — routed, not hosted</text>
 </svg>
-<figcaption>Router → BGP speakers → VIPs → WireGuard. The router installs one selected path per prefix; ECMP was trialled and reverted (<a href="2026-10-15-fungible-ingress.md">the record</a>).</figcaption>
+<figcaption>Router → BGP speakers → VIPs → WireGuard. The router ECMPs each multi-speaker VIP across the announcing speakers (<code>bgp-instance-1</code> <code>multipath=4</code>); a single-speaker VIP keeps one path. Multipath was first trialled and reverted in October (<a href="2026-10-15-fungible-ingress.md">the record</a>).</figcaption>
 </figure>
 
 <h2 id="expanded">Expanded diagram (port-level)</h2>

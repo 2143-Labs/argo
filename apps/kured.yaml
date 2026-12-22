@@ -45,6 +45,18 @@ spec:
           # Longhorn's instance-manager, and the node-pinned / single-replica pods
           # from docs/node-maintenance.md's stay lists. Everything else moves.
           drainPodSelector: "!cnpg.io/cluster,longhorn.io/component!=instance-manager,app notin (home-assistant,minecraft,frigate,matter-server),app.kubernetes.io/name notin (za-mullvad,ee-mullvad,tempo),statefulset.kubernetes.io/pod-name notin (loki-write-0,loki-write-1,mimir-1,loki-chunks-cache-0,loki-results-cache-0)"
+          # Withdraw the node from MetalLB before kured cordons and drains it, so
+          # the router stops using this speaker while the node is still healthy
+          # (docs/node-maintenance.md drain step 5, done automatically). kured
+          # patches pre-reboot labels before cordoning. There is deliberately no
+          # postRebootNodeLabels: kured 1.23.0 cannot remove a label (`key-` panics
+          # in updateNodeLabels, kubereboot/kured#1281; `key=` leaves the key
+          # present, and MetalLB excludes on key presence), so the kured-unlabel
+          # CronJob (apps/kured-unlabel.yaml) strips it once the node is Ready and
+          # schedulable again. kured logs one "labels keys do not match" startup
+          # warning because of the empty post list; that is expected.
+          preRebootNodeLabels:
+            - node.kubernetes.io/exclude-from-external-load-balancers=true
         # Control planes only: they are the quorum, they hold most Longhorn
         # replicas, and only they can read the cluster-wide kubeconfig deadman's
         # gate needs. big and pite keep manual reboots (docs/node-maintenance.md).
