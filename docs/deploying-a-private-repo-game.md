@@ -197,28 +197,24 @@ address.
   zot's retention (section 2).
 - Prod: after a green main build, CI rewrites each image parameter in
   `apps/<app>.yaml` (one `- { name: …, value: … }` line each) and pushes the
-  commit to argo `main` with a write deploy key. The `main` ruleset only blocks
-  force-push and deletion, so no review is needed to land the bump. ROTS does
-  this in rots4's `ci-argo-bump.sh` helper (job
+  commit to argo `main` through an Authorized Integration. The `main` ruleset
+  only blocks force-push and deletion, so no review is needed to land the bump.
+  ROTS does this in rots4's `ci-argo-bump.sh` helper (job
   `deploy`), which also refuses to move prod to a commit that is not ahead of
   the deployed one. Roll back by reverting the bot commit.
-- argo `main` is on Forgejo (`ssh://git@git.2143.me/2143-Labs/argo.git`). A
-  private repo keeps its write deploy key base64-encoded on one line in OpenBao
-  (so the helper masks it as one value) and pushes from the self-hosted runner,
-  pinning Forgejo's SSH host key with a committed known_hosts file (rots4: `forgejo-known_hosts` under its `scripts/`)
-  (`-o UserKnownHostsFile=… -o HostKeyAlias=git.2143.me -o StrictHostKeyChecking=yes`).
-  Create (admin, fish; `$FJ_TOKEN` is a Forgejo token with `write:repository`):
-
-  ```fish
-  set d (mktemp -d)
-  ssh-keygen -q -t ed25519 -N '' -C <repo>-ci-argo -f $d/id
-  curl -fsS -X POST -H "Authorization: token $FJ_TOKEN" -H 'Content-Type: application/json' https://git.2143.me/api/v1/repos/2143-Labs/argo/keys -d (jq -n --arg k (cat $d/id.pub) '{title: "<repo>-ci-argo", key: $k, read_only: false}')
-  base64 -w0 $d/id | bao kv put -mount=consumers john2143-com/default/<repo>-ci-argo ssh_private_key_b64=-
-  rm -rf $d
-  ```
-
-  Then add `read_policy <repo>-ci-argo <repo>-ci-argo` and a role binding
-  `repository`, `repository_owner`, `"ref": "refs/heads/main"` and
-  `"event_name": "push"` to `scripts/bao-forgejo-ci.sh`, run it, and check it with
-  `bao read -format=json auth/jwt-forgejo/role/<repo>-ci-argo | jq .data.bound_claims`.
+- argo `main` is on Forgejo (`https://git.2143.me/2143-Labs/argo.git`). The
+  repo is public, so the job clones it over HTTPS without credentials and pushes
+  through an Authorized Integration owned by `argo-ci` ([Forgejo](forgejo.md),
+  **Machine access**) — no deploy key. For a new repo:
+  1. Add its row to `scripts/forgejo-ci-integrations.sh`: repository, repository
+     id, ref and event.
+  2. Run it on a host with cluster access
+     (`ssh closet.local bash -s < scripts/forgejo-ci-integrations.sh`). It
+     creates the integration and prints its audience.
+  3. Commit the audience in the workflow, then push over HTTPS as rots4's
+     `ci-argo-bump.sh` helper does: ask `ACTIONS_ID_TOKEN_REQUEST_URL` for a
+     token with `audience=<that audience>`, mask it, and export
+     `GIT_CONFIG_COUNT=1`,
+     `GIT_CONFIG_KEY_0=http.https://git.2143.me/.extraheader` and
+     `GIT_CONFIG_VALUE_0="Authorization: Bearer <jwt>"`.
 - Previews read `{{.head_sha}}` in the ApplicationSet, so they need no commit.
