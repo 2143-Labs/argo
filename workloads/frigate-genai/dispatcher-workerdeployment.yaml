@@ -7,7 +7,7 @@ spec:
   workerOptions:
     connectionRef: {name: frigate-genai-temporal}
     temporalNamespace: default
-    unsafeCustomBuildID: "v19"
+    unsafeCustomBuildID: "v19-otel"
   rollout:
     strategy: AllAtOnce
   sunset:
@@ -36,6 +36,8 @@ spec:
               value: "http://alloy.observability.svc:4318"
             - name: OTEL_SERVICE_NAME
               value: "frigate-genai-dispatcher"
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "temporal.namespace=default"
             - name: S3_ACCESS_KEY
               valueFrom:
                 secretKeyRef: {name: frigate-genai-worker-creds, key: AWS_ACCESS_KEY_ID}
@@ -44,7 +46,7 @@ spec:
                 secretKeyRef: {name: frigate-genai-worker-creds, key: AWS_SECRET_ACCESS_KEY}
             - {name: FRIGATE_BASE_URL, valueFrom: {configMapKeyRef: {name: frigate-genai-config, key: FRIGATE_BASE_URL}}}
             - {name: TEMPORAL_ADDRESS, value: "temporal-frontend.default.svc.cluster.local:7233"}
-            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v19"}
+            - {name: TEMPORAL_WORKER_BUILD_ID, value: "v19-otel"}
             - {name: TEMPORAL_DEPLOYMENT_NAME, value: "frigate-genai-dispatcher"}
           resources:
             requests: {cpu: "10m", memory: "256Mi"}
