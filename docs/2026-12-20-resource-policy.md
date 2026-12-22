@@ -26,6 +26,14 @@ resizing a workload.
   > keep the limit above it. A working set far above RSS is usually reclaimable page cache:
   > cert-manager's controller sits at 94% of its limit by working set but only 40Mi RSS,
   > and that is fine. A working set close to RSS is not.
+  >
+  > **Correction 2026-12-22.** longhorn-global-manager got 96Mi and all three replicas were
+  > OOM-killed at 2026-12-21 07:17Z; working set runs 70–101Mi. It is now 256Mi limit /
+  > 96Mi request (Forgejo argo #3). The CSI sidecars' 80Mi was also too tight (csi-provisioner
+  > at 68Mi, csi-resizer at 62Mi) and is now 192Mi. Mimir has no container history for anything in
+  > `longhorn-system`: Alloy drops that namespace from cAdvisor on purpose
+  > (`workloads/alloy/values-prod.yaml`, the `longhorn-system` drop rule). Size Longhorn
+  > containers from `kubectl top` sampled over time, and leave extra headroom.
 
 - **Do not lower an existing memory limit** to meet this rule. #356 only added limits where
   there were none.
