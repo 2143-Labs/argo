@@ -37,6 +37,8 @@ spec:
               value: "http://alloy.observability.svc:4318"
             - name: OTEL_SERVICE_NAME
               value: "frigate-genai-ollama"
+            - name: OTEL_RESOURCE_ATTRIBUTES
+              value: "temporal.namespace=default"
             - name: S3_ACCESS_KEY
               valueFrom:
                 secretKeyRef: {name: frigate-genai-worker-creds, key: AWS_ACCESS_KEY_ID}
