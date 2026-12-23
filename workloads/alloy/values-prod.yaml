@@ -908,8 +908,8 @@ alloy:
         forward_to    = [loki.write.home.receiver]
       }
 
-      // -- Edge request logs: each edge's Alloy pushes through the lab connector
-      // (10.61.0.11:3500 -> syslog-lb 192.168.6.25:3500). This is the trust
+      // -- Edge request logs: each edge's Alloy pushes through pite's
+      // wg-edge-loki-proxy (10.61.0.12:3500 -> syslog-lb 192.168.6.25:3500). This is the trust
       // boundary: an edge controls only `slot` (s1-s9, self-reported) and `kind`;
       // job is forced and every other label dropped, so no edge can write into
       // another stream.
