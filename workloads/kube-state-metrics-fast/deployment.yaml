@@ -2,8 +2,8 @@
 # chart 9.1.0, image v2.20.0) so both run under the same security posture: non-root,
 # read-only root filesystem, no volumes — the process needs no writable path.
 #
-# Two ports are declared, exactly as the chart does, so pod discovery yields two
-# targets per pod; `discovery.relabel "ksm_fast_port"` keeps only the metrics port.
+# Two replicas on different nodes. Alloy scrapes the Service, so each scrape reads
+# one replica and the second adds no duplicate series.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -12,7 +12,7 @@ metadata:
   labels:
     app.kubernetes.io/name: kube-state-metrics-fast
 spec:
-  replicas: 1
+  replicas: 2
   revisionHistoryLimit: 2
   selector:
     matchLabels:
@@ -23,6 +23,13 @@ spec:
         app.kubernetes.io/name: kube-state-metrics-fast
     spec:
       serviceAccountName: kube-state-metrics-fast
+      affinity:
+        podAntiAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app.kubernetes.io/name: kube-state-metrics-fast
+              topologyKey: kubernetes.io/hostname
       securityContext:
         fsGroup: 65534
         runAsGroup: 65534

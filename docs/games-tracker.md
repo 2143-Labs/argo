@@ -76,10 +76,9 @@ and the 30 s scrape drops those families in `prometheus.relabel "ksm_slow"`. No
 series is reported by both jobs; the fast job keeps `job_name =
 "kube-state-metrics"` so every existing query and dashboard still matches.
 
-Two details are load-bearing. Its own namespace keeps it invisible to
-`discovery.kubernetes "ksm"`, which is scoped to `kube-state-metrics` — the two
-exporters never scrape each other. Its pod declares two ports (the chart shape),
-so `discovery.relabel "ksm_fast_port"` keeps only 8080.
+Both exporters run two replicas, and Alloy scrapes each one through its Service
+rather than by pod discovery. That is load-bearing: every replica exports the
+whole cluster, so scraping the pods would write each series twice.
 
 ```fish
 # age of the newest deployment sample in seconds: <= ~4 when the fast path is live

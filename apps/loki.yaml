@@ -65,7 +65,10 @@ spec:
           # preconditions now hold — all six CNPG clusters are 2/2 healthy and
           # the node is calm — and the S3 backend answers 403 in ~33 ms from
           # in-cluster, so replay can flush instead of spinning.
-          replicas: 2
+          replicas: 3
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           # Request matches the 14-day p95 (517 Mi). The limit contains a
           # repeat of the 2026-10-06 S3 outage, where write peaked at 11.6 Gi,
           # so the pod is killed instead of the node running out.
@@ -74,8 +77,12 @@ spec:
               memory: 512Mi
             limits:
               memory: 8Gi
+          # Two Longhorn replicas so a write pod can restart on another node
+          # with its WAL. The write-0/1 claims predate this and still name
+          # longhorn-1 (a bound claim's class is immutable); their volumes were
+          # raised to numberOfReplicas 2 in place.
           persistence:
-            storageClass: longhorn-1
+            storageClass: longhorn-2
             size: 20Gi
           extraArgs:
             - "-config.expand-env=true"
@@ -120,6 +127,9 @@ spec:
           podAnnotations:
             reloader.stakater.com/auto: "true"
           replicas: 2
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           resources:
             requests:
               memory: 256Mi
@@ -169,6 +179,9 @@ spec:
           podAnnotations:
             reloader.stakater.com/auto: "true"
           replicas: 2
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           # backend held 7.6 Gi for 32 h on 2026-10-03..05 (compaction-era
           # plateau); p50 is 182 Mi.
           resources:
@@ -219,6 +232,10 @@ spec:
                   app.kubernetes.io/component: backend
                   app.kubernetes.io/instance: loki
         gateway:
+          replicas: 2
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           resources:
             requests:
               memory: 16Mi
@@ -255,6 +272,10 @@ spec:
             limits:
               memory: 64Mi
         chunksCache:
+          replicas: 2
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           # 5 GiB of cache inside a 6 GiB pod: the chart's default request is
           # 1.2x allocatedMemory, and memcached must stay below its own limit
           # or it is OOM-killed instead of evicting.
@@ -268,20 +289,23 @@ spec:
               memory: 6Gi
             limits:
               memory: 6Gi
-          # Required, not preferred: as preferred they drifted onto closet
-          # during the 2026-10-14 big reboot and stayed. While big is down
-          # these pods stay Pending; Loki is expected to fall back to direct
-          # S3 reads (slower) — that fallback is unverified, so the gate below
-          # requires a working query.
+          # Two replicas on different nodes, so losing one node leaves half the
+          # cache serving. They used to be pinned to big, which made both caches
+          # unavailable whenever big was down.
           affinity:
-            nodeAffinity:
+            podAntiAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
-                nodeSelectorTerms:
-                  - matchExpressions:
-                      - key: kubernetes.io/hostname
-                        operator: In
-                        values: ["big"]
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/component: memcached-chunks-cache
+                      app.kubernetes.io/instance: loki
+                      app.kubernetes.io/name: loki
+                  topologyKey: kubernetes.io/hostname
         resultsCache:
+          replicas: 2
+          podDisruptionBudget:
+            enabled: true
+            maxUnavailable: 1
           # The chart default (1.2x the 1024 MiB allocatedMemory) is 1229Mi
           # request and limit with a 500m CPU request and no CPU limit; keep the
           # memory as it was and lower the CPU request to 10m.
@@ -292,13 +316,14 @@ spec:
             limits:
               memory: 1229Mi
           affinity:
-            nodeAffinity:
+            podAntiAffinity:
               requiredDuringSchedulingIgnoredDuringExecution:
-                nodeSelectorTerms:
-                  - matchExpressions:
-                      - key: kubernetes.io/hostname
-                        operator: In
-                        values: ["big"]
+                - labelSelector:
+                    matchLabels:
+                      app.kubernetes.io/component: memcached-results-cache
+                      app.kubernetes.io/instance: loki
+                      app.kubernetes.io/name: loki
+                  topologyKey: kubernetes.io/hostname
   destination:
     server: https://kubernetes.default.svc
     namespace: observability

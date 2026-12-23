@@ -37,6 +37,19 @@ spec:
             # and the kube_secret_* metrics are dropped in Alloy anyway.
             collectorsExclude:
               - secrets
+            # Alloy scrapes the Service, not the pods, so the second replica adds
+            # no duplicate series (workloads/alloy/values-prod.yaml).
+            replicas: 2
+            affinity:
+              podAntiAffinity:
+                requiredDuringSchedulingIgnoredDuringExecution:
+                  - labelSelector:
+                      matchLabels:
+                        app.kubernetes.io/name: kube-state-metrics
+                        app.kubernetes.io/instance: kube-state-metrics
+                    topologyKey: kubernetes.io/hostname
+            podDisruptionBudget:
+              minAvailable: 1
             resources:
               limits:
                 memory: 192Mi
