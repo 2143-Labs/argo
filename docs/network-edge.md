@@ -181,7 +181,7 @@ routed `/60` to the MikroTik, so a `v6 native:` forward accept and the
 | — | 7777 | **none on purpose** | — | terraria-game: the tmodloader pod listens on `0.0.0.0:7777` only (`/proc/net/tcp6` empty), so a v6 rule would forward into a socket that never answers |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
-| wg | 51822 | none: input rule `wireguard platform access 51822` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below. The 51821 rule is unused and still present |
+| wg | 51822 | none: input rule `wireguard platform access 51822` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below. The unused 51821 rule was removed 2026-12-23 |
 | attic local | 8280 | none (goes to home-pi) | `192.168.0.154` | Attic cache used by the Hetzner nodes |
 | minecraft enigmatic skies | 25555 → 32565 | **none** | — | **dead**: nothing forwards 32565; remove it from Verizon |
 
@@ -209,7 +209,7 @@ proxy.
 |---|---|
 | Interface | `wg-platform`, listen `udp/51822`, address `10.98.0.1/24`, running |
 | Peers | `platform: plat-bos (wg-home)` → `10.97.0.11/32`; `platform: plat-nyc (wg-home)` → `10.97.0.12/32`. Both reuse the voters' existing `wg-home` keypair; the voters dial `108.56.153.222:51822` (UDP 51822), so no endpoint is stored on the router |
-| Input | `wireguard platform access 51822`: accept `udp/51822` `in-interface-list=WAN`, placed before `defconf: drop all not coming from LAN`. The older `wireguard platform access` rule for UDP 51821 is still on the router and unused: Verizon maps external 51821 to pite, which uses that port for `wg-home`, so the voters' 51821-sourced handshakes were delivered to pite until this moved to 51822 (`dotfiles/nixos/platform/wg-home-peers.nix:26-31`). Do not change the router for it; removing the dead rule needs the owner's approval |
+| Input | `wireguard platform access 51822`: accept `udp/51822` `in-interface-list=WAN`, placed before `defconf: drop all not coming from LAN`. The unused `wireguard platform access` rule for UDP 51821 was removed 2026-12-23 (owner approval): Verizon maps external 51821 to pite, which uses that port for `wg-home`, so the voters' 51821-sourced handshakes were delivered to pite until this moved to 51822 (`dotfiles/nixos/platform/wg-home-peers.nix:26-31`) |
 | Forward | `wg: platform -> seaweed s3` (`192.168.6.31:8333`), `-> temporal` (`192.168.6.20:7233`), `-> typesense` (`192.168.6.34:8108`), then `wg: platform deny tunnel traffic not allowed above` (`log=yes log-prefix=wg-platform-drop`), all placed immediately before `wg: deny tunnel traffic not allowed above` |
 | Home → platform | MongoDB replica set: the masquerade rule `juush: home -> platform mongodb` (`src-address=192.168.0.0/16`, `dst-address=10.97.0.0/24`, `out-interface=wg-platform`) lets home reach the platform MongoDB NodePorts 30017-30019 on `10.97.0.11`/`.12` |
 | Voter config | `dotfiles/nixos/platform/wg-home.nix` — the router is a second `wg-home` peer, `allowedIPsAsRoutes = true`, routes for those three `/32`s. The `/32`s are the only home addresses routable through the peer; the router's deny is what enforces it |
