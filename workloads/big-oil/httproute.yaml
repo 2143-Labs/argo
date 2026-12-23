@@ -6,9 +6,11 @@
 #
 # Class B throughout (docs/public-edge.md): the host's consumers are scripts and
 # a static, read-only charts page at / (behind Anubis) that only reads /v1 JSON.
-# Nothing here takes a request body, a form or a login, so AppSec body
-# inspection buys nothing and its false positives would ban the household WAN
-# address for every public host. gates: crowdsec-bouncer-noappsec.
+# The only request body is the bounded anonymous book upload (POST
+# /v1/poe2/books, also served on its own big-oil-orderbook.john2143.com host).
+# AppSec body inspection buys nothing here and its false positives would ban
+# the household WAN address for every public host. gates:
+# crowdsec-bouncer-noappsec.
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
@@ -21,6 +23,41 @@ spec:
   hostnames:
     - "big-oil.john2143.com"
   rules:
+    # Anonymous public book uploads get stricter per-IP limits than the rest
+    # of the API; the exact path keeps this from being caught by /v1/poe2.
+    - matches:
+        - path:
+            type: Exact
+            value: /v1/poe2/books
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: big-oil-upload-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: big-oil-upload-inflight-limit
+      backendRefs:
+        - name: big-oil-exchange-poe2
+          port: 9100
     # PoE2's API is served by its own collector (deployment-poe2.yaml). The
     # longer prefix wins over /v1 below.
     - matches:
