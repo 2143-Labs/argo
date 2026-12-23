@@ -21,7 +21,7 @@ spec:
         - name: registry-pull
       containers:
         - name: dashboard
-          image: registry.ts.2143.me/2143-labs/frigate-genai-genai:v55
+          image: registry.ts.2143.me/2143-labs/frigate-genai-genai:v58
           args: ["--mode=dashboard"]
           envFrom:
             - secretRef: {name: frigate-genai-worker-creds}
