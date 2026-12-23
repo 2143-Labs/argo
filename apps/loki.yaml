@@ -24,7 +24,10 @@ spec:
         loki:
           auth_enabled: false
           commonConfig:
-            replication_factor: 2
+            # Three write replicas at RF 3: writes need two live ingesters, so one
+            # can be down. At RF 2 both were needed, and a single restart
+            # returned 500s to every push.
+            replication_factor: 3
           ingester:
             autoforget_unhealthy: true
           memberlistConfig:

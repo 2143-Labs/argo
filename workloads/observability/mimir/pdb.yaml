@@ -1,0 +1,11 @@
+# RF 3 on 3 ingesters tolerates exactly one missing pod.
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: mimir
+  namespace: observability
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: mimir
