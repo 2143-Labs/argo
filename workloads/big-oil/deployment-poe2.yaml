@@ -44,7 +44,7 @@ spec:
                       - general
       containers:
         - name: big-oil
-          image: ghcr.io/2143-labs/big-oil:21
+          image: ghcr.io/2143-labs/big-oil:25
           # --since is ignored once the database holds hours; it exists so the
           # very first start backfills PoE2's whole history (2024-12-06 on).
           # The JSON routes live under /v1/poe2, beside PoE1's /v1.
@@ -59,7 +59,18 @@ spec:
             - /v1/poe2
             - --listen
             - 0.0.0.0:9100
+            - --books-db
+            - /data/books.db
+            - --book-delay-secs
+            - "900"
+            - --internal-listen
+            - 0.0.0.0:9101
           # Named http for the Service; Alloy scrapes <pod IP>:9100 by number.
+          # No containerPort for 9101: Alloy's pod discovery yields one target
+          # per declared port and rewrites each to :9100, so a second port
+          # here would be discovered twice.
+          # 9101 accepts book uploads and shows undelayed books, so only the
+          # lan-only route (big-oil-internal, big-oil.ts.2143.me) may point at it.
           ports:
             - name: http
               containerPort: 9100

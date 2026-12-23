@@ -15,15 +15,14 @@
 # Managed here:
 #   mount  jwt-forgejo           OIDC discovery against Forgejo Actions
 #   policy dotfiles-ci-registry  read zot-dotfiles-ci (zot push user dotfiles-ci)
-#   policy dotfiles-ci-argo      read dotfiles-ci-argo (2143-Labs/argo deploy key)
 #   policy argo-ci-registry      read zot-argo-ci (zot push user argo-ci)
 #   policy github-nix-read       read github-nix-token (nix access-tokens for github.com)
 #   policy fleet-deploy-read     read fleet-deploy (deploy key, rots4 read key, ntfy file)
 #   roles  see the table below
 #
-# Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
-# rots4-ci-argo (shared with the jwt-github mount, written when that mount was
-# set up), the jwt-github mount and the KV values the policies read.
+# Not managed here: the policies rots4-ci-registry and rots4-ci-releases
+# (shared with the jwt-github mount, written when that mount was set up), the
+# jwt-github mount and the KV values the policies read.
 #
 # Needs `bao` logged in with an admin token (BAO_ADDR set). Idempotent: rerun
 # after any change below.
@@ -51,7 +50,6 @@ POLICY
   echo "policy $1"
 }
 read_policy dotfiles-ci-registry zot-dotfiles-ci
-read_policy dotfiles-ci-argo dotfiles-ci-argo
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
@@ -80,12 +78,9 @@ ARGO='"repository": "2143-Labs/argo", "repository_owner": "2143-Labs", "ref": "r
 
 role rots4-ci-registry "{ $ROTS4 }" '["rots4-ci-registry"]'
 role rots4-ci-releases "{ $ROTS4_MAIN }" '["rots4-ci-releases"]'
-role rots4-ci-argo "{ $ROTS4_MAIN }" '["rots4-ci-argo"]'
 role ci-fleet-deploy "{ $DOTFILES, \"event_name\": [\"push\", \"schedule\", \"workflow_dispatch\"] }" \
   '["fleet-deploy-read", "github-nix-read"]'
 role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["dotfiles-ci-registry", "github-nix-read"]'
-role dotfiles-ci-argo "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
-  '["dotfiles-ci-argo"]'
 role argo-ci-registry "{ $ARGO, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["argo-ci-registry"]'
