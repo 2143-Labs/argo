@@ -17,13 +17,12 @@
 #   policy dotfiles-ci-registry  read zot-dotfiles-ci (zot push user dotfiles-ci)
 #   policy argo-ci-registry      read zot-argo-ci (zot push user argo-ci)
 #   policy github-nix-read       read github-nix-token (nix access-tokens for github.com)
+#   policy fleet-deploy-read     read fleet-deploy (deploy key, rots4 read key, ntfy file)
 #   roles  see the table below
 #
-# Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
-# fleet-patch-read and fleet-deploy-read (shared with the
-# jwt-github mount, written when that mount was set up), the jwt-github mount
-# and the KV values the policies read. FLEET_ROLES (default ci-fleet-patch)
-# picks which fleet roles to write: ci-fleet-patch, ci-fleet-deploy or both.
+# Not managed here: the policies rots4-ci-registry and rots4-ci-releases
+# (shared with the jwt-github mount, written when that mount was set up), the
+# jwt-github mount and the KV values the policies read.
 #
 # Needs `bao` logged in with an admin token (BAO_ADDR set). Idempotent: rerun
 # after any change below.
@@ -31,7 +30,6 @@ set -euo pipefail
 
 : "${BAO_ADDR:?set BAO_ADDR=https://openbao.ts.2143.me}"
 export BAO_ADDR
-FLEET_ROLES="${FLEET_ROLES:-ci-fleet-patch}"
 FORGEJO_ISSUER=https://git.2143.me/api/actions
 KV=consumers/data/john2143-com/default
 
@@ -54,9 +52,7 @@ POLICY
 read_policy dotfiles-ci-registry zot-dotfiles-ci
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
-if ! bao policy read fleet-deploy-read >/dev/null 2>&1; then
-  read_policy fleet-deploy-read fleet-deploy
-fi
+read_policy fleet-deploy-read fleet-deploy
 
 role() { # name bound_claims-json token_policies-json
   bao write "auth/jwt-forgejo/role/$1" - >/dev/null <<ROLE
@@ -82,17 +78,8 @@ ARGO='"repository": "2143-Labs/argo", "repository_owner": "2143-Labs", "ref": "r
 
 role rots4-ci-registry "{ $ROTS4 }" '["rots4-ci-registry"]'
 role rots4-ci-releases "{ $ROTS4_MAIN }" '["rots4-ci-releases"]'
-for r in $FLEET_ROLES; do
-  case "$r" in
-    ci-fleet-patch)
-      role ci-fleet-patch "{ $DOTFILES, \"event_name\": [\"schedule\", \"workflow_dispatch\"] }" \
-        '["fleet-patch-read", "github-nix-read"]' ;;
-    ci-fleet-deploy)
-      role ci-fleet-deploy "{ $DOTFILES, \"event_name\": [\"push\", \"schedule\", \"workflow_dispatch\"] }" \
-        '["fleet-deploy-read", "github-nix-read"]' ;;
-    *) echo "error: unknown fleet role '$r'" >&2; exit 1 ;;
-  esac
-done
+role ci-fleet-deploy "{ $DOTFILES, \"event_name\": [\"push\", \"schedule\", \"workflow_dispatch\"] }" \
+  '["fleet-deploy-read", "github-nix-read"]'
 role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["dotfiles-ci-registry", "github-nix-read"]'
 role argo-ci-registry "{ $ARGO, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
