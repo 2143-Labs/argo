@@ -1,0 +1,23 @@
+# github-mirror: a CronJob that copies Forgejo repositories with the topic
+# `github-mirror` to GitHub. It runs in argocd because it reads the Secret
+# forgejo-token there. docs/forgejo.md, "GitHub mirrors".
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: github-mirror
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/github-mirror
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

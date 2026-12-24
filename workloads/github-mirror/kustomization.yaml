@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - cronjob.yaml
+# The script is a ConfigMap built from mirror.sh. The fixed name lets the CronJob mount it.
+generatorOptions:
+  disableNameSuffixHash: true
+configMapGenerator:
+  - name: github-mirror
+    files:
+      - mirror.sh
