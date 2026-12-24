@@ -5,7 +5,7 @@ metadata:
   namespace: observability
 spec:
   serviceName: mimir-headless
-  replicas: 2
+  replicas: 3
   selector:
     matchLabels:
       app: mimir
@@ -44,6 +44,23 @@ spec:
               name: grpc
             - containerPort: 7946
               name: memberlist
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
+          # TCP only: /ready is 503 while the WAL replays or a dependency is down,
+          # and neither is fixed by a restart.
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 5
           volumeMounts:
             - name: config
               mountPath: /etc/mimir
@@ -107,12 +124,13 @@ data:
     blocks_storage:
       s3:
         bucket_name: mimir-blocks
-      # Write idle series to a block as soon as an ingester holds 200k in memory
-      # (limit is 375k per ingester: 750k per user / 2 ingesters). Without this,
+      # Write idle series to a block as soon as an ingester holds 400k in memory
+      # (limit is 750k per ingester: at RF 3 on 3 ingesters each holds every
+      # series, ~200k on 2026-12-23). Without this,
       # series that stopped receiving samples count against the limit until the
       # next 2 h block boundary; on 2026-10-28 that caused hours of rejections.
       tsdb:
-        early_head_compaction_min_in_memory_series: 200000
+        early_head_compaction_min_in_memory_series: 400000
     ruler_storage:
       s3:
         bucket_name: mimir-rules
@@ -124,7 +142,7 @@ data:
       rule_path: /data/rules
     ingester:
       ring:
-        replication_factor: 1
+        replication_factor: 3
     limits:
       max_global_series_per_user: 750000
       compactor_blocks_retention_period: 720h
@@ -169,6 +187,9 @@ metadata:
   namespace: observability
 spec:
   clusterIP: None
+  # Pods must find each other before they are Ready, or a cold start forms
+  # one single-member ring per pod.
+  publishNotReadyAddresses: true
   selector:
     app: mimir
   ports:

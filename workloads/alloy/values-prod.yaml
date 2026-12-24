@@ -165,16 +165,12 @@ alloy:
         forward_to = [prometheus.remote_write.mimir.receiver]
       }
 
-      // kube-state-metrics (deployed in Step 2)
-      discovery.kubernetes "ksm" {
-        role = "pod"
-        namespaces {
-          names = ["kube-state-metrics"]
-        }
-      }
-
+      // kube-state-metrics (deployed in Step 2). One Service target, not pod
+      // discovery: every replica exports the whole cluster, so scraping both pods
+      // would write each kube_* series twice under different instance labels. This
+      // also stops scraping the exporter's own telemetry port (8081).
       prometheus.scrape "ksm" {
-        targets         = discovery.kubernetes.ksm.targets
+        targets         = [{ __address__ = "kube-state-metrics.kube-state-metrics.svc.cluster.local:8080" }]
         job_name        = "kube-state-metrics"
         scrape_interval = "30s"
         forward_to      = [prometheus.relabel.ksm_slow.receiver]
@@ -186,27 +182,10 @@ alloy:
       // The tracker's fast dimension. Deployments, statefulsets and namespaces change on
       // every KEDA wake and every preview create/delete, and the full kube-state-metrics
       // gather takes ~1.9 s for 4.1 MB, so they come from a resource-filtered exporter
-      // scraped every 3 s instead of from a faster scrape of the big one.
-      discovery.kubernetes "ksm_fast" {
-        role = "pod"
-        namespaces {
-          names = ["kube-state-metrics-fast"]
-        }
-      }
-
-      // The fast exporter declares two ports, so pod discovery yields two targets;
-      // scrape the metrics port only. Same shape as discovery.relabel "traefik".
-      discovery.relabel "ksm_fast_port" {
-        targets = discovery.kubernetes.ksm_fast.targets
-        rule {
-          source_labels = ["__meta_kubernetes_pod_container_port_number"]
-          regex         = "8080"
-          action        = "keep"
-        }
-      }
-
+      // scraped every 3 s instead of from a faster scrape of the big one. One Service
+      // target for the same reason as "ksm" above.
       prometheus.scrape "ksm_fast" {
-        targets = discovery.relabel.ksm_fast_port.output
+        targets = [{ __address__ = "kube-state-metrics-fast.kube-state-metrics-fast.svc.cluster.local:8080" }]
         // Same job label as the 30 s exporter on purpose: the two are disjoint by
         // metric family, so every existing query and dashboard keeps working, and
         // these families simply get 3 s resolution.
@@ -908,8 +887,8 @@ alloy:
         forward_to    = [loki.write.home.receiver]
       }
 
-      // -- Edge request logs: each edge's Alloy pushes through the lab connector
-      // (10.61.0.11:3500 -> syslog-lb 192.168.6.25:3500). This is the trust
+      // -- Edge request logs: each edge's Alloy pushes through pite's
+      // wg-edge-loki-proxy (10.61.0.12:3500 -> syslog-lb 192.168.6.25:3500). This is the trust
       // boundary: an edge controls only `slot` (s1-s9, self-reported) and `kind`;
       // job is forced and every other label dropped, so no edge can write into
       // another stream.

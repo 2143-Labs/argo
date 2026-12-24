@@ -18,7 +18,7 @@ assertions:
     gates: [public-rate-limit, public-inflight-limit]
     gates_any: [crowdsec-bouncer, crowdsec-bouncer-game]
 
-  - hosts: ["big-oil.john2143.com"]
+  - hosts: ["big-oil.john2143.com", "big-oil-orderbook.john2143.com"]
     gates: [public-rate-limit, public-inflight-limit, crowdsec-bouncer-noappsec]
 
   - hosts: ["seafile.john2143.com"]

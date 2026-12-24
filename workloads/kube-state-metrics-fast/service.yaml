@@ -1,4 +1,4 @@
-# Scraping is pod-to-pod, so this exists as the verification handle:
+# Alloy scrapes this Service (workloads/alloy/values-prod.yaml). Manual check:
 #   kubectl get --raw /api/v1/namespaces/kube-state-metrics-fast/services/kube-state-metrics-fast:8080/proxy/metrics
 apiVersion: v1
 kind: Service

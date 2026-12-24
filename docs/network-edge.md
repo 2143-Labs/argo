@@ -181,7 +181,7 @@ routed `/60` to the MikroTik, so a `v6 native:` forward accept and the
 | — | 7777 | **none on purpose** | — | terraria-game: the tmodloader pod listens on `0.0.0.0:7777` only (`/proc/net/tcp6` empty), so a v6 rule would forward into a socket that never answers |
 | rots previews (UDP only. Factorio's udp/34197 falls inside it (only PR N%1000=799 would collide; the factorio rule is listed first)) | 31000-34999 | `rots previews gameservers (udp/31000-34999) -> .6.33` | `.6.33` | `rots-pr-<N>/rots-gs-0-udp`, port `31000+4*(N%1000)` |
 | wg | 51820 | none: input rule `wireguard remote access` | the router | `wg-remote` tunnel to the DigitalOcean cluster |
-| wg | 51821 | none: input rule `wireguard platform access` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below |
+| wg | 51822 | none: input rule `wireguard platform access 51822` | the router | `wg-platform` tunnel to the platform cluster (2026-12-11); see below. The unused 51821 rule was removed 2026-12-23 |
 | attic local | 8280 | none (goes to home-pi) | `192.168.0.154` | Attic cache used by the Hetzner nodes |
 | minecraft enigmatic skies | 25555 → 32565 | **none** | — | **dead**: nothing forwards 32565; remove it from Verizon |
 
@@ -207,10 +207,11 @@ proxy.
 
 | Piece | State |
 |---|---|
-| Interface | `wg-platform`, listen `udp/51821`, address `10.98.0.1/24`, running |
-| Peers | `platform: plat-bos (wg-home)` → `10.97.0.11/32`; `platform: plat-nyc (wg-home)` → `10.97.0.12/32`. Both reuse the voters' existing `wg-home` keypair; the voters dial `108.56.153.222:51821`, so no endpoint is stored on the router |
-| Input | `wireguard platform access`: accept `udp/51821` `in-interface-list=WAN`, placed before `defconf: drop all not coming from LAN` |
+| Interface | `wg-platform`, listen `udp/51822`, address `10.98.0.1/24`, running |
+| Peers | `platform: plat-bos (wg-home)` → `10.97.0.11/32`; `platform: plat-nyc (wg-home)` → `10.97.0.12/32`. Both reuse the voters' existing `wg-home` keypair; the voters dial `108.56.153.222:51822` (UDP 51822), so no endpoint is stored on the router |
+| Input | `wireguard platform access 51822`: accept `udp/51822` `in-interface-list=WAN`, placed before `defconf: drop all not coming from LAN`. The unused `wireguard platform access` rule for UDP 51821 was removed 2026-12-23 (owner approval): Verizon maps external 51821 to pite, which uses that port for `wg-home`, so the voters' 51821-sourced handshakes were delivered to pite until this moved to 51822 (`dotfiles/nixos/platform/wg-home-peers.nix:26-31`) |
 | Forward | `wg: platform -> seaweed s3` (`192.168.6.31:8333`), `-> temporal` (`192.168.6.20:7233`), `-> typesense` (`192.168.6.34:8108`), then `wg: platform deny tunnel traffic not allowed above` (`log=yes log-prefix=wg-platform-drop`), all placed immediately before `wg: deny tunnel traffic not allowed above` |
+| Home → platform | MongoDB replica set: the masquerade rule `juush: home -> platform mongodb` (`src-address=192.168.0.0/16`, `dst-address=10.97.0.0/24`, `out-interface=wg-platform`) lets home reach the platform MongoDB NodePorts 30017-30019 on `10.97.0.11`/`.12` |
 | Voter config | `dotfiles/nixos/platform/wg-home.nix` — the router is a second `wg-home` peer, `allowedIPsAsRoutes = true`, routes for those three `/32`s. The `/32`s are the only home addresses routable through the peer; the router's deny is what enforces it |
 
 The three forward accepts are for the app on the platform only. Nothing on
@@ -257,6 +258,28 @@ probe while `34197/udp` moved), so removing the rules changed no traffic — it 
 config from claiming doors that were not there. `7881` (livekit) stayed a remnants-of-a-move
 case until 2026-12-12, when the Matrix LiveKit was deleted and the rule was repointed at
 `192.168.5.50` for the Fluxer `dc` voice server (with a new `7882/udp` twin).
+
+## WireGuard links
+
+Every WireGuard link in the estate, with the side that dials first. Host-side
+interfaces are declared in `dotfiles` (`nixos/pite-canary.nix`, `nixos/platform/`)
+and `2143-k8s/base/wireguard-doks.yaml`; the router side is in `wireguard.md` of
+the network-engineer skill.
+
+| Link | Dials → listens | Interface | Carries |
+|---|---|---|---|
+| A | DOKS `wireguard-doks` → router | `wg-remote`, UDP 51820, `10.99.0.0/24` | DOKS → home Postgres, Temporal, SeaweedFS, Mimir, Loki, Typesense |
+| B | plat-bos, plat-nyc → router | `wg-platform`, UDP 51822, `10.98.0.0/24` + `10.97.0.11-12` | platform → SeaweedFS, Temporal, Typesense; home → platform MongoDB |
+| C | pite → plat-bos, plat-nyc | `wg-home`, UDP 51821, `10.97.0.0/24` | platform metrics to home Mimir |
+| D | pite → s1 | `wg-edge`, UDP 51820, `10.61.0.0/24` | s1 metrics, logs, SSH |
+| F | plat-bos, plat-nyc, plat-home mesh | `wg-plat`, UDP 51820, `10.98.1.0/24` | etcd, k3s API, pod network |
+
+- A uses the DDNS name; B uses the home IPv4 literally, so **B breaks if Verizon
+  renumbers** until `dotfiles/nixos/platform/wg-home-peers.nix` changes.
+- There is no E: the office `edge-lab` connector was retired on 2026-12-23 and
+  pite is the only path to s1.
+- Tailscale (the home and cloud tailnets) and the Mullvad exits also use WireGuard
+  underneath and are not listed here.
 
 ## Adding a public port
 

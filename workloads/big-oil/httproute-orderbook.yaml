@@ -1,0 +1,79 @@
+# big-oil-orderbook.john2143.com (covered by the *.john2143.com DNS wildcard;
+# no record): the public anonymous order-book upload host for little_oil
+# clients. Only the two paths a client needs are routed: POST /v1/poe2/books to
+# upload, and GET /v1/poe2/markets for the side window's suggestions. Other
+# paths get the gateway's 404. Everything goes to the PoE2 collector's public
+# listener (9100), which keeps books delayed by 900 s; the internal listener
+# (9101) stays on the lan-only route.
+#
+# Class B (docs/public-edge.md): machine JSON clients, no browser surface, so
+# noappsec; the body is bounded by the app (64 KiB, 20 books) and the stricter
+# upload-specific limits below.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: big-oil-orderbook
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      sectionName: john2143-wildcard-https
+  hostnames:
+    - "big-oil-orderbook.john2143.com"
+  rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /v1/poe2/books
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: big-oil-upload-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: big-oil-upload-inflight-limit
+      backendRefs:
+        - name: big-oil-exchange-poe2
+          port: 9100
+    - matches:
+        - path:
+            type: Exact
+            value: /v1/poe2/markets
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+      backendRefs:
+        - name: big-oil-exchange-poe2
+          port: 9100
