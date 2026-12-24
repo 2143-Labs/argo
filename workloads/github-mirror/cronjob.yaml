@@ -1,0 +1,122 @@
+# Mirrors every Forgejo repository with the topic `github-mirror` to GitHub
+# (mirror.sh, docs/forgejo.md). Errors exit 1 and post to ntfy at most once an hour.
+# The GitHub identity is the App `2143-forgejo-mirror` (id 6375066), Secret
+# github-mirror-app (workloads/secrets/argocd-github-mirror-app.yaml).
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: github-mirror
+spec:
+  schedule: "*/5 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 540
+      ttlSecondsAfterFinished: 86400
+      template:
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          # Resolver pin: the IPv6 kube-dns ClusterIP (fd42:42:43::a) never answers
+          # and breaks musl lookups.
+          dnsPolicy: None
+          dnsConfig:
+            nameservers:
+              - 10.43.0.10
+            searches:
+              - argocd.svc.cluster.local
+              - svc.cluster.local
+              - cluster.local
+            options:
+              - name: ndots
+                value: "5"
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 999
+            runAsGroup: 999
+            fsGroup: 999
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            # Signs the App's 9-minute JWT. This image has openssl, the main one does not.
+            - name: jwt
+              image: quay.io/argoproj/argocd:v3.5.2
+              command:
+                - bash
+                - -euo
+                - pipefail
+                - -c
+                - |
+                  b64url() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+                  now=$(date +%s)
+                  header=$(printf '%s' '{"alg":"RS256","typ":"JWT"}' | b64url)
+                  payload=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' "$((now - 60))" "$((now + 540))" "$(cat /secrets/app/appID)" | b64url)
+                  sig=$(printf '%s' "$header.$payload" | openssl dgst -sha256 -sign /secrets/app/privateKey -binary | b64url)
+                  umask 077
+                  printf '%s' "$header.$payload.$sig" > /work/jwt
+              securityContext: &locked
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests: {cpu: 10m, memory: 32Mi}
+                limits: {memory: 128Mi}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: app
+                  mountPath: /secrets/app
+                  readOnly: true
+          containers:
+            - name: mirror
+              image: docker.io/alpine/k8s:1.37.4
+              command: ["bash", "/app/mirror.sh"]
+              env:
+                # "1" lists what would be pushed and pushes nothing.
+                - name: DRY_RUN
+                  value: "1"
+                # Bash writes long here-strings to a temporary file; / is read-only.
+                - name: TMPDIR
+                  value: /work
+              securityContext: *locked
+              resources:
+                requests: {cpu: 50m, memory: 64Mi}
+                limits: {memory: 1Gi}
+              volumeMounts:
+                - name: work
+                  mountPath: /work
+                - name: script
+                  mountPath: /app
+                  readOnly: true
+                - name: forgejo
+                  mountPath: /secrets/forgejo
+                  readOnly: true
+                - name: ntfy
+                  mountPath: /secrets/ntfy
+                  readOnly: true
+          volumes:
+            - name: work
+              emptyDir:
+                sizeLimit: 8Gi
+            - name: script
+              configMap:
+                name: github-mirror
+            - name: forgejo
+              secret:
+                secretName: forgejo-token
+            - name: app
+              secret:
+                secretName: github-mirror-app
+                items:
+                  - {key: appID, path: appID}
+                  - {key: privateKey, path: privateKey}
+            - name: ntfy
+              secret:
+                secretName: github-mirror-app
+                items:
+                  - {key: ntfy_url, path: ntfy_url}
