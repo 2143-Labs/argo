@@ -79,7 +79,7 @@ spec:
               env:
                 # "1" lists what would be pushed and pushes nothing.
                 - name: DRY_RUN
-                  value: "1"
+                  value: "0"
                 # Bash writes long here-strings to a temporary file; / is read-only.
                 - name: TMPDIR
                   value: /work
