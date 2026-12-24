@@ -31,7 +31,8 @@ export FJT GHT
 FJ=http://127.0.0.1:$port
 fj() { curl -sS --max-time 3600 -H @<(printf 'Authorization: token %s' "$FJT") -H 'Content-Type: application/json' "$@"; }
 set_fj() { fj -f -o /dev/null "$@"; } # a change that must succeed
-total() { fj -o /dev/null -D - "$FJ/api/v1/repos/$1" | tr -d '\r' | awk 'tolower($1)=="x-total-count:"{print $2}'; }
+# An empty repo answers 404 for PRs, so no header means 0; a real loss still differs from GitHub's count.
+total() { fj -o /dev/null -D - "$FJ/api/v1/repos/$1" | tr -d '\r' | awk 'tolower($1)=="x-total-count:"{n=$2} END{print n+0}'; }
 gh_refs() { git ls-remote --refs --heads --tags "git@github.com:$1.git" | sort; }
 fj_refs() { git -c http.extraHeader="Authorization: Basic $(printf 'git:%s' "$FJT" | base64 -w0)" ls-remote --refs --heads --tags "$FJ/$1.git" | sort; }
 # Writes the refs GitHub has and Forgejo lacks to $tmp/missing. A listing that fails stops the repo.
