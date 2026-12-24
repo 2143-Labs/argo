@@ -22,7 +22,10 @@ spec:
           # openbao and CNPG instance Ready). Any error, including an unreachable
           # API, means "do not reboot" (fail closed).
           useRebootSentinelHostPath: false
-          rebootSentinelCommand: /run/current-system/sw/bin/deadman needs-reboot
+          # kured enters only the host's mount namespace. deadman reads the cluster
+          # through k3s.yaml (https://127.0.0.1:6443), which the pod's network
+          # refuses, so without `nsenter -n` every answer is "do not reboot".
+          rebootSentinelCommand: /run/current-system/sw/bin/nsenter -t 1 -n /run/current-system/sw/bin/deadman needs-reboot
           rebootMethod: command
           rebootCommand: /run/current-system/sw/bin/systemctl reboot
           rebootDays: [we]
@@ -64,8 +67,11 @@ spec:
         nodeSelector:
           node-role.kubernetes.io/control-plane: "true"
         resources:
+          # The sentinel's kubectl runs in this cgroup and lists every pod: about
+          # 90-120Mi per run. kured also runs it every minute for its metric, and
+          # two overlapping runs peaked at 213Mi (2026-12-23); 112Mi OOM-killed kured.
           limits:
-            memory: 112Mi
+            memory: 320Mi
           requests:
             memory: 16Mi
   destination:
