@@ -8,6 +8,7 @@ spec:
   description: Default project
   sourceRepos:
     - https://git.2143.me/2143-Labs/argo.git
+    - https://git.2143.me/2143-Labs/timestone-roadmap.git
     - https://github.com/2143-Labs/argo.git
     - https://github.com/2143-Labs/status.git
     - https://github.com/2143-Labs/timestone-roadmap.git

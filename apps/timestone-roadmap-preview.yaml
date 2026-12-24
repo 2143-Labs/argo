@@ -1,4 +1,4 @@
-# One Application per open PR in 2143-Labs/timestone-roadmap, rendered from the
+# One Application per open PR in 2143-Labs/timestone-roadmap (git.2143.me), rendered from the
 # PR's own commit and served at https://roadmap-{N}.john2143.com.
 #
 # No image build: the chart turns site/index.html and data/board.json into
@@ -32,10 +32,12 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
     - pullRequest:
-        github:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
           owner: 2143-Labs
           repo: timestone-roadmap
-          tokenRef: { secretName: github-token, key: token }
+          tokenRef: { secretName: forgejo-token, key: token }
         requeueAfterSeconds: 120
   template:
     metadata:
@@ -47,7 +49,7 @@ spec:
     spec:
       project: default
       source:
-        repoURL: https://github.com/2143-Labs/timestone-roadmap.git
+        repoURL: https://git.2143.me/2143-Labs/timestone-roadmap.git
         targetRevision: '{{.head_sha}}'
         path: .
         helm:
