@@ -31,7 +31,7 @@ spec:
         # Renders ConfigMap app.ini + secret env vars (FORGEJO__<section>__<KEY>)
         # into an emptyDir, so secrets never land on the backed-up PVC or in git.
         - name: config
-          image: codeberg.org/forgejo/forgejo:17.0.4-rootless
+          image: codeberg.org/forgejo/forgejo:17.0.5-rootless
           imagePullPolicy: IfNotPresent
           command:
             - /usr/local/bin/environment-to-ini
@@ -69,7 +69,7 @@ spec:
               mountPath: /run/forgejo
       containers:
         - name: forgejo
-          image: codeberg.org/forgejo/forgejo:17.0.4-rootless
+          image: codeberg.org/forgejo/forgejo:17.0.5-rootless
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false
@@ -109,7 +109,7 @@ spec:
             failureThreshold: 3
           resources:
             requests: {cpu: 200m, memory: 512Mi}
-            limits: {memory: 1Gi}
+            limits: {memory: 2Gi}
       volumes:
         - name: data
           persistentVolumeClaim:
