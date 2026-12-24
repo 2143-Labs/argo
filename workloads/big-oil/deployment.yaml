@@ -40,6 +40,8 @@ spec:
                     operator: In
                     values:
                       - general
+      imagePullSecrets:
+        - name: registry-pull
       containers:
         - name: big-oil
           image: ghcr.io/2143-labs/big-oil:27

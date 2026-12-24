@@ -7,6 +7,12 @@ routeName: ""   # unique in `default`: how-poe-sale or how-pr-<N>
 image:
   repository: ghcr.io/2143-labs/how-poe-sale
   tag: ""       # sha-<commit>: main HEAD (prod, bumped by CI) or the PR head (previews)
+# Pull credential for images on zot (templates/registry-pull.yaml). key: OpenBao key
+# (consumers mount) holding {username, token}; "" = public image, no pull secret.
+imagePullSecret:
+  key: shared/registry/zot-cluster-pull
+  registry: registry.ts.2143.me
+  store: openbao-shared-registry
 # Previews: true (scale to zero). Always compared as `eq (toString .Values.keda.enabled) "true"`
 # so a string "false" (helm --set-string) cannot read as true.
 keda:

@@ -26,6 +26,10 @@ spec:
                     operator: In
                     values:
                       - general
+{{- if .Values.imagePullSecret.key }}
+      imagePullSecrets:
+        - name: registry-pull
+{{- end }}
       containers:
         - name: moss-and-wool
           image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"

@@ -24,6 +24,8 @@ spec:
                     operator: In
                     values:
                       - general
+      imagePullSecrets:
+        - name: registry-pull
       containers:
         - name: balabusta
           image: ghcr.io/2143-labs/balabusta:20

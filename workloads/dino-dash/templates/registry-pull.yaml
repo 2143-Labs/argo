@@ -1,0 +1,40 @@
+{{- /* Pull credential for the image under image.repository on zot. OpenBao holds
+       {username, token} of zot's read-only user cluster-pull. The auths entry names only
+       that registry, so an image on ghcr.io keeps pulling anonymously. Same shape as
+       workloads/rots-web/templates/registry-pull.yaml. */}}
+{{- with (.Values.imagePullSecret).key }}
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-pull
+  namespace: {{ required "namespace is required" $.Values.namespace }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: {{ $.Values.imagePullSecret.store }}
+    kind: ClusterSecretStore
+  target:
+    name: registry-pull
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{"auths":{"{{ required "imagePullSecret.registry is required" $.Values.imagePullSecret.registry }}":{"auth":"{{ `{{ printf "%s:%s" .username .token | b64enc }}` }}"}}}'
+  data:
+    - secretKey: username
+      remoteRef:
+        key: {{ . }}
+        property: username
+    - secretKey: token
+      remoteRef:
+        key: {{ . }}
+        property: token
+---
+# The ClusterSecretStore openbao-shared-registry logs in as this ServiceAccount.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ printf "eso-%s" (trimPrefix "openbao-" $.Values.imagePullSecret.store) }}
+  namespace: {{ required "namespace is required" $.Values.namespace }}
+automountServiceAccountToken: false
+{{- end }}

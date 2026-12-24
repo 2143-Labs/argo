@@ -21,6 +21,10 @@ spec:
       labels:
         app: how-poe-sale
     spec:
+{{- if .Values.imagePullSecret.key }}
+      imagePullSecrets:
+        - name: registry-pull
+{{- end }}
       containers:
         - name: how-poe-sale
           image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"

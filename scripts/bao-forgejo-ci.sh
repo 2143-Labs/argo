@@ -18,10 +18,15 @@
 #   policy argo-ci-registry      read zot-argo-ci (zot push user argo-ci)
 #   policy github-nix-read       read github-nix-token (nix access-tokens for github.com)
 #   policy fleet-deploy-read     read fleet-deploy (deploy key, rots4 read key, ntfy file)
+#   policy <name>-ci-registry    read zot-<name>-ci, one per app repo (APPS below); the
+#                                users come from scripts/zot-ci-users.sh
+#   policy ghcr-push             read ghcr-push (GitHub token, write:packages only, for
+#                                images that machines outside the house pull from ghcr.io)
 #   roles  see the table below
 #
-# Not managed here: the policies rots4-ci-registry and rots4-ci-releases
-# (shared with the jwt-github mount, written when that mount was set up), the
+# Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
+# ci-status-production and ci-edge-drift (shared with the jwt-github mount,
+# written when that mount was set up), the
 # jwt-github mount and the KV values the policies read.
 #
 # Needs `bao` logged in with an admin token (BAO_ADDR set). Idempotent: rerun
@@ -53,6 +58,21 @@ read_policy dotfiles-ci-registry zot-dotfiles-ci
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
+read_policy ghcr-push ghcr-push
+
+# <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
+APPS='
+how-poe-sale  2143-Labs/how.poe.sale
+steam-lobby   2143-Labs/steam-lobby
+dino-dash     2143-Labs/Dino-Dash
+moss-and-wool 2143-Labs/Moss-And-Wool
+balabusta     2143-Labs/balabusta
+big-oil       2143-Labs/big_oil
+listen-brick  John2143/listen-brick
+'
+while read -r name _; do
+  [ -z "$name" ] || read_policy "$name-ci-registry" "zot-$name-ci"
+done <<<"$APPS"
 
 role() { # name bound_claims-json token_policies-json
   bao write "auth/jwt-forgejo/role/$1" - >/dev/null <<ROLE
@@ -84,3 +104,19 @@ role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_di
   '["dotfiles-ci-registry", "github-nix-read"]'
 role argo-ci-registry "{ $ARGO, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \
   '["argo-ci-registry"]'
+
+# Any ref: PR builds push preview images. A fork PR gets no OIDC token at all.
+while read -r name repo; do
+  [ -z "$name" ] || role "$name-ci-registry" \
+    "{ \"repository\": \"$repo\", \"repository_owner\": \"${repo%%/*}\" }" "[\"$name-ci-registry\"]"
+done <<<"$APPS"
+
+on() { # owner/repo ref events-json -> bound_claims
+  echo "{ \"repository\": \"$1\", \"repository_owner\": \"${1%%/*}\", \"ref\": \"refs/heads/$2\", \"event_name\": $3 }"
+}
+role john2143-com-ghcr "$(on John2143/john2143.com production '["push"]')" '["ghcr-push"]'
+role site-ghcr "$(on 2143-Labs/site main '["push", "workflow_dispatch"]')" '["ghcr-push"]'
+role k8s-ghcr "$(on 2143-Labs/2143-k8s main '["push", "schedule", "workflow_dispatch"]')" '["ghcr-push"]'
+role status-production "$(on 2143-Labs/status main '["push", "workflow_dispatch"]')" '["ci-status-production"]'
+role ci-edge-drift "$(on 2143-Labs/edge-tofu main '["schedule", "workflow_dispatch"]')" \
+  '["ci-edge-drift", "github-nix-read"]'
