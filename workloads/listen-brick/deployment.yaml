@@ -31,6 +31,8 @@ spec:
                   - key: workload-type
                     operator: In
                     values: [general]
+      imagePullSecrets:
+        - name: registry-pull
       containers:
         - name: listen-brick
           image: ghcr.io/john2143/listen-brick:4   # CI rewrites this tag

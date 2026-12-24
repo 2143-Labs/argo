@@ -4,8 +4,9 @@
 #
 #   ssh closet.local bash -s < scripts/forgejo-ci-integrations.sh
 #
-# Each row belongs to the Forgejo user argo-ci (not an admin; write on argo only) and gets scope
-# write:repository on 2143-Labs/argo. The run creates missing rows, prints every audience (not
+# Each row belongs to the Forgejo user argo-ci (not an admin) and gets scope write:repository on
+# 2143-Labs/argo, or on the repo set before the row: `REPO=2143-Labs/2143-k8s fj <name> ...`
+# (argo-ci needs write access there, through the org team argoci). The run creates missing rows, prints every audience (not
 # secret: it goes in the workflow) and exits 1 when a live row differs from this table.
 # Forgejo's CLI can only create. To change or delete one, sign in to git.2143.me as argo-ci with a
 # Pocket ID one-time code: Settings → Authorized Integrations. An edit keeps the audience;

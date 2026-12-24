@@ -11,6 +11,10 @@ data:
   #                 build-frigate-genai.yml; OpenBao john2143-com/default/zot-dotfiles-ci)
   #   argo-ci       push/pull 2143-labs/{odoo,tmodloader,vpn-enroll} (this repo's *-image.yml;
   #                 OpenBao john2143-com/default/zot-argo-ci)
+  #   <name>-ci     push/pull its own repo, for the app repos that build on Forgejo:
+  #                 2143-labs/{how-poe-sale,steam-lobby,dino-dash,moss-and-wool,balabusta,
+  #                 big-oil} and john2143/listen-brick (OpenBao
+  #                 john2143-com/default/zot-<name>-ci, made by scripts/zot-ci-users.sh)
   #   cluster-pull  read-only on every repo (imagePullSecrets; OpenBao shared/registry/zot-cluster-pull).
   #                 zot applies only the longest matching pattern, so a repo with its own entry
   #                 must list cluster-pull again; "**" covers only repos without one.
@@ -105,6 +109,48 @@ data:
             "2143-labs/vpn-enroll": {
               "policies": [
                 {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/how-poe-sale": {
+              "policies": [
+                {"users": ["how-poe-sale-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/steam-lobby": {
+              "policies": [
+                {"users": ["steam-lobby-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/dino-dash": {
+              "policies": [
+                {"users": ["dino-dash-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/moss-and-wool": {
+              "policies": [
+                {"users": ["moss-and-wool-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/balabusta": {
+              "policies": [
+                {"users": ["balabusta-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/big-oil": {
+              "policies": [
+                {"users": ["big-oil-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "john2143/listen-brick": {
+              "policies": [
+                {"users": ["listen-brick-ci"], "actions": ["read", "create", "update"]},
                 {"users": ["cluster-pull"], "actions": ["read"]}
               ]
             }

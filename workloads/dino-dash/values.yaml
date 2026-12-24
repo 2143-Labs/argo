@@ -9,6 +9,12 @@ image:
   # sha-<full commit sha>: the game repo's deploy.yml pushes web-<tag> and
   # server-<tag> once per build and never overwrites them.
   tag: ""
+# Pull credential for images on zot (templates/registry-pull.yaml). key: OpenBao key
+# (consumers mount) holding {username, token}; "" = public image, no pull secret.
+imagePullSecret:
+  key: shared/registry/zot-cluster-pull
+  registry: registry.ts.2143.me
+  store: openbao-shared-registry
 gameserver:
   # The client knows exactly one /ws URL and the server has no /servers
   # discovery endpoint, so a second replica would be unreachable without new

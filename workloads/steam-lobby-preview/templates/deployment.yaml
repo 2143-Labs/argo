@@ -28,6 +28,10 @@ spec:
                     operator: In
                     values:
                       - general
+{{- if .Values.imagePullSecret.key }}
+      imagePullSecrets:
+        - name: registry-pull
+{{- end }}
       containers:
       - name: steam-lobby
         image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
