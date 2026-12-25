@@ -11,7 +11,7 @@ spec:
   workerOptions:
     connectionRef: {name: john2143-temporal}
     temporalNamespace: john2143-com
-    unsafeCustomBuildID: "254"
+    unsafeCustomBuildID: "1003"
   rollout:
     strategy: AllAtOnce
   sunset:
@@ -37,7 +37,7 @@ spec:
                       - general
       containers:
         - name: worker
-          image: ghcr.io/john2143/john2143.com-worker:254
+          image: git.2143.me/2143-labs/john2143.com-worker:1003
           imagePullPolicy: IfNotPresent
           env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
