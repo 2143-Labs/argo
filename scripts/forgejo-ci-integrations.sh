@@ -71,6 +71,9 @@ fj listen-brick-fj John2143/listen-brick     140        ref=refs/heads/main even
 fj steam-lobby-fj 2143-Labs/steam-lobby      142        ref=refs/heads/production event_name=push
 fj john2143.com-fj John2143/john2143.com      145        ref=refs/heads/production event_name=push
 pkg john2143.com-pkg John2143/john2143.com    145        ref=refs/heads/production event_name=push
+pkg 2143-k8s-pkg 2143-Labs/2143-k8s         146        ref=refs/heads/main event_name=push,schedule,workflow_dispatch
+REPO=2143-Labs/2143-k8s fj site-fj 2143-Labs/site 147   ref=refs/heads/main event_name=push
+pkg site-pkg     2143-Labs/site             147        ref=refs/heads/main event_name=push,workflow_dispatch
 
 extra=$(sql "select ai.name from authorized_integration ai join \"user\" u on u.id=ai.user_id where u.lower_name='$BOT' and ai.name not in ($names)")
 [ -z "$extra" ] || { echo "not in this table: $extra" >&2; rc=1; }
