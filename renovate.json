@@ -93,7 +93,8 @@
         "ghcr.io/2143-labs/**",
         "ghcr.io/john2143/**",
         "ghcr.io/amandistry/**",
-        "ghcr.io/sooperu/**"
+        "ghcr.io/sooperu/**",
+        "git.2143.me/2143-labs/**"
       ],
       "enabled": false
     },
