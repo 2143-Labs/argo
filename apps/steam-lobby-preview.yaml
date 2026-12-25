@@ -10,10 +10,12 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
     - pullRequest:
-        github:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
           owner: 2143-Labs
           repo: steam-lobby
-          tokenRef: { secretName: github-token, key: token }
+          tokenRef: { secretName: forgejo-token, key: token }
         requeueAfterSeconds: 120
   template:
     metadata:
@@ -30,6 +32,7 @@ spec:
         path: workloads/steam-lobby-preview
         helm:
           parameters:
+            - { name: image.repository, value: registry.ts.2143.me/2143-labs/steam-lobby }
             - { name: image.tag, value: 'pr-{{.number}}' }
             - { name: namespace, value: 'steam-lobby-pr-{{.number}}' }
             - { name: ingress.host, value: 'pvp-{{.number}}.john2143.com' }
