@@ -65,7 +65,7 @@ spec:
             - name: IMAGE_HASH
               value: {{ include "odoo.imageHash" . | quote }}
             - name: ODOO_MODULES
-              value: {{ join "," .Values.modules | quote }}
+              value: {{ include "odoo.modules" . | quote }}
             - name: ODOO_HOST
               value: {{ required "host is required" .Values.host | quote }}
             - name: ODOO_COMPANY_NAME
@@ -154,6 +154,16 @@ spec:
               value: {{ .Values.turnUrls | quote }}
             - name: TURN_USER_LABEL
               value: odoo-{{ .Values.id }}
+            {{- end }}
+            {{- if .Values.shop }}
+            # Shared with the sunspot-shop backend (sunspot_shop controllers/main.py).
+            # Optional: without it the shop API refuses every call, and Odoo still starts.
+            - name: SUNSPOT_SHOP_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-shop-api
+                  key: SUNSPOT_SHOP_API_KEY
+                  optional: true
             {{- end }}
           ports:
             - name: http

@@ -13,6 +13,7 @@ filestoreSize: ""  # odoo-filestore PVC size
 oidc: false        # true once OpenBao john2143-com/<namespace>/oidc exists (docs/odoo.md)
 caldav: false      # true to inject CALDAV_CREDENTIALS (iCloud bridge, docs/odoo.md)
 turn: false        # true to inject TURN_AUTH_SECRET (Discuss call relay, docs/odoo.md)
+shop: false        # true to install sunspot_shop, the API behind sunspot.pet (docs/odoo.md)
 # TURN role names: turn1 = plat-nyc, turn2 = plat-bos, DNS decides. One
 # comma-bearing value, so it lives here and not in apps/.
 turnUrls: "turn:turn1.edge.2143.me:3478?transport=udp,turn:turn1.edge.2143.me:3478?transport=tcp,turn:turn2.edge.2143.me:3478?transport=udp,turn:turn2.edge.2143.me:3478?transport=tcp"

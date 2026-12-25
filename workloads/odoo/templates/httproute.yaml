@@ -39,7 +39,7 @@ spec:
       sectionName: {{ required "sectionName is required" .Values.sectionName }}
   hostnames:
     - {{ required "host is required" .Values.host }}
-  {{- include "odoo.routeRules" (dict "bouncer" "crowdsec-bouncer" "ns" .Values.namespace) | nindent 2 }}
+  {{- include "odoo.routeRules" (dict "bouncer" "crowdsec-bouncer" "ns" .Values.namespace "shop" .Values.shop) | nindent 2 }}
 {{- if .Values.bookingHost }}
 ---
 # The public booking page: no IP bans, ever (see the header), and "/"
