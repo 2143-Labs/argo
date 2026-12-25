@@ -1,7 +1,8 @@
 # how.poe.sale prod at https://how.poe.sale and https://how.john2143.com (namespace how-poe-sale, always-on).
-# CI in 2143-Labs/how.poe.sale bumps the image.tag line on every push to main
-# (build.yml job `deploy`, deploy key how-poe-sale-ci). Roll back by reverting
-# that bump commit. Previews are separate (see how-poe-sale-preview.yaml).
+# CI in 2143-Labs/how.poe.sale (git.2143.me) sets image.repository and image.tag
+# on every push to main (build.yml job `deploy`, integration how.poe.sale-fj in
+# scripts/forgejo-ci-integrations.sh). Roll back by reverting that bump commit.
+# Previews are separate (see how-poe-sale-preview.yaml).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
