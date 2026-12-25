@@ -13,7 +13,7 @@ data:
   #                 OpenBao john2143-com/default/zot-argo-ci)
   #   <name>-ci     push/pull its own repo, for the app repos that build on Forgejo:
   #                 2143-labs/{how-poe-sale,steam-lobby,dino-dash,moss-and-wool,balabusta,
-  #                 big-oil} and john2143/listen-brick (OpenBao
+  #                 big-oil} and john2143/{listen-brick,photo-streams} (OpenBao
   #                 john2143-com/default/zot-<name>-ci, made by scripts/zot-ci-users.sh)
   #   cluster-pull  read-only on every repo (imagePullSecrets; OpenBao shared/registry/zot-cluster-pull).
   #                 zot applies only the longest matching pattern, so a repo with its own entry
@@ -151,6 +151,12 @@ data:
             "john2143/listen-brick": {
               "policies": [
                 {"users": ["listen-brick-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "john2143/photo-streams": {
+              "policies": [
+                {"users": ["photo-streams-ci"], "actions": ["read", "create", "update"]},
                 {"users": ["cluster-pull"], "actions": ["read"]}
               ]
             }

@@ -69,6 +69,7 @@ moss-and-wool 2143-Labs/Moss-And-Wool
 balabusta     2143-Labs/balabusta
 big-oil       2143-Labs/big_oil
 listen-brick  John2143/listen-brick
+photo-streams John2143/photo-streams
 '
 while read -r name _; do
   [ -z "$name" ] || read_policy "$name-ci-registry" "zot-$name-ci"

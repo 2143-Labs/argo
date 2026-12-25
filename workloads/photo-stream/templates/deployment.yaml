@@ -1,0 +1,66 @@
+# A static web app that runs entirely in the browser: no accounts, uploads, storage or secrets.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: photo-stream
+  namespace: {{ required "namespace is required" .Values.namespace }}
+  labels:
+    app: photo-stream
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: photo-stream
+  template:
+    metadata:
+      labels:
+        app: photo-stream
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # Required: the image is amd64 only, and node pite is arm64.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: workload-type
+                    operator: In
+                    values: [general]
+      imagePullSecrets:
+        - name: registry-pull
+      containers:
+        - name: photo-stream
+          image: "{{ .Values.image.repository }}:{{ required "image.tag is required" .Values.image.tag }}"
+          # Tags are sha-<commit> and never move.
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi

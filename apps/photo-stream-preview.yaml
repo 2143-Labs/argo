@@ -1,0 +1,61 @@
+# One Application per open pull request in John2143/photo-streams (private, on git.2143.me),
+# served at https://photo-stream-{N}.john2143.com.
+#
+# The image is that repo's CI tag sha-<pull request head>, pushed only after its checks pass. Until
+# then a new preview waits in ImagePullBackOff, and an existing one keeps serving the previous
+# commit. Closing the pull request prunes the namespace and the routes.
+# Pattern copied from rots-web-preview and how-poe-sale-preview.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: photo-stream-preview
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
+          owner: John2143
+          repo: photo-streams
+          tokenRef: { secretName: forgejo-token, key: token }
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: 'photo-stream-pr-{{.number}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://git.2143.me/2143-Labs/argo.git
+        targetRevision: HEAD
+        path: workloads/photo-stream
+        helm:
+          parameters:
+            - { name: namespace, value: 'photo-stream-pr-{{.number}}' }
+            - { name: host, value: 'photo-stream-{{.number}}.john2143.com' }
+            - { name: image.tag, value: 'sha-{{.head_sha}}' }
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'photo-stream-pr-{{.number}}'
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Gateway API defaulting (see status-design.yaml).
+          jqPathExpressions:
+            - .spec.parentRefs[].group
+            - .spec.parentRefs[].kind
+            - .spec.rules[].backendRefs[].group
+            - .spec.rules[].backendRefs[].kind
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

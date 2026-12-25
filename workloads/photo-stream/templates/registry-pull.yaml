@@ -1,0 +1,36 @@
+# Pull credential for zot: OpenBao holds {username, token} of its read-only user cluster-pull.
+# Same shape as workloads/how-poe-sale/templates/registry-pull.yaml.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-pull
+  namespace: {{ required "namespace is required" .Values.namespace }}
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-shared-registry
+    kind: ClusterSecretStore
+  target:
+    name: registry-pull
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{"auths":{"registry.ts.2143.me":{"auth":"{{ `{{ printf "%s:%s" .username .token | b64enc }}` }}"}}}'
+  data:
+    - secretKey: username
+      remoteRef:
+        key: shared/registry/zot-cluster-pull
+        property: username
+    - secretKey: token
+      remoteRef:
+        key: shared/registry/zot-cluster-pull
+        property: token
+---
+# The ClusterSecretStore openbao-shared-registry logs in as this ServiceAccount.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-shared-registry
+  namespace: {{ required "namespace is required" .Values.namespace }}
+automountServiceAccountToken: false
