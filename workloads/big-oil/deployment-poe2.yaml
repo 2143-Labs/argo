@@ -46,7 +46,7 @@ spec:
         - name: registry-pull
       containers:
         - name: big-oil
-          image: ghcr.io/2143-labs/big-oil:27
+          image: registry.ts.2143.me/2143-labs/big-oil:1004
           # --since is ignored once the database holds hours; it exists so the
           # very first start backfills PoE2's whole history (2024-12-06 on).
           # The JSON routes live under /v1/poe2, beside PoE1's /v1.

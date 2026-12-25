@@ -44,7 +44,7 @@ spec:
         - name: registry-pull
       containers:
         - name: big-oil
-          image: ghcr.io/2143-labs/big-oil:27
+          image: registry.ts.2143.me/2143-labs/big-oil:1004
           # --since is ignored once the database holds hours; it exists so the
           # very first start backfills the league from its first hour.
           args:
