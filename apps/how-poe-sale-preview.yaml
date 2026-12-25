@@ -1,4 +1,4 @@
-# One Application per open PR in 2143-Labs/how.poe.sale, served at
+# One Application per open PR in 2143-Labs/how.poe.sale (git.2143.me), served at
 # https://how-{N}.john2143.com and scaled to zero by KEDA HTTP between visits.
 #
 # The image is CI's sha-<PR head SHA> tag (how.poe.sale build.yml, same-repo PRs
@@ -17,10 +17,12 @@ spec:
   goTemplateOptions: ["missingkey=error"]
   generators:
     - pullRequest:
-        github:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
           owner: 2143-Labs
           repo: how.poe.sale
-          tokenRef: { secretName: github-token, key: token }
+          tokenRef: { secretName: forgejo-token, key: token }
         requeueAfterSeconds: 120
   template:
     metadata:
@@ -41,6 +43,7 @@ spec:
             - { name: namespace, value: 'how-poe-sale-pr-{{.number}}' }
             - { name: host, value: 'how-{{.number}}.john2143.com' }
             - { name: routeName, value: 'how-pr-{{.number}}' }
+            - { name: image.repository, value: registry.ts.2143.me/2143-labs/how-poe-sale }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
             - { name: keda.enabled, value: 'true' }
             - { name: replicas, value: '1' }
