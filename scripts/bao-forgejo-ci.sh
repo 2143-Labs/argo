@@ -20,8 +20,6 @@
 #   policy fleet-deploy-read     read fleet-deploy (deploy key, rots4 read key, ntfy file)
 #   policy <name>-ci-registry    read zot-<name>-ci, one per app repo (APPS below); the
 #                                users come from scripts/zot-ci-users.sh
-#   policy ghcr-push             read ghcr-push (GitHub token, write:packages only, for
-#                                images that machines outside the house pull from ghcr.io)
 #   roles  see the table below
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
@@ -58,7 +56,6 @@ read_policy dotfiles-ci-registry zot-dotfiles-ci
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
-read_policy ghcr-push ghcr-push
 
 # <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
 APPS='
@@ -115,9 +112,6 @@ done <<<"$APPS"
 on() { # owner/repo ref events-json -> bound_claims
   echo "{ \"repository\": \"$1\", \"repository_owner\": \"${1%%/*}\", \"ref\": \"refs/heads/$2\", \"event_name\": $3 }"
 }
-role john2143-com-ghcr "$(on John2143/john2143.com production '["push"]')" '["ghcr-push"]'
-role site-ghcr "$(on 2143-Labs/site main '["push", "workflow_dispatch"]')" '["ghcr-push"]'
-role k8s-ghcr "$(on 2143-Labs/2143-k8s main '["push", "schedule", "workflow_dispatch"]')" '["ghcr-push"]'
 role status-production "$(on 2143-Labs/status main '["push", "workflow_dispatch"]')" '["ci-status-production"]'
 role ci-edge-drift "$(on 2143-Labs/edge-tofu main '["schedule", "workflow_dispatch"]')" \
   '["ci-edge-drift", "github-nix-read"]'

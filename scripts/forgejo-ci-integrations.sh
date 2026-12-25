@@ -6,7 +6,10 @@
 #
 # Each row belongs to the Forgejo user argo-ci (not an admin) and gets scope write:repository on
 # 2143-Labs/argo, or on the repo set before the row: `REPO=2143-Labs/2143-k8s fj <name> ...`
-# (argo-ci needs write access there, through the org team argoci). The run creates missing rows, prints every audience (not
+# (argo-ci needs write access there, through the org team argoci). A `pkg` row instead gets scope
+# write:package, for pushing images to git.2143.me/2143-labs/<image>: its token is the password for
+# `docker login git.2143.me -u argo-ci`. Forgejo cannot narrow that scope to one image, and argo-ci
+# can only write packages of 2143-Labs, not of a user. The run creates missing rows, prints every audience (not
 # secret: it goes in the workflow) and exits 1 when a live row differs from this table.
 # Forgejo's CLI can only create. To change or delete one, sign in to git.2143.me as argo-ci with a
 # Pocket ID one-time code: Settings → Authorized Integrations. An edit keeps the audience;
@@ -35,7 +38,7 @@ integration() { # name issuer claim=value...
   local name=$1 issuer=$2 a flags=() row want
   shift 2
   names+="${names:+,}'$name'"
-  want="$issuer $SCOPE false $REPO $(canon "$@")"
+  if [ "$REPO" = all ]; then want="$issuer $SCOPE true - $(canon "$@")"; else want="$issuer $SCOPE false $REPO $(canon "$@")"; fi
   row=$(lookup "$name")
   if [ -z "$row" ]; then
     for a in "$@"; do if [[ ${a#*=} == *,* ]]; then flags+=(--claim-in "$a"); else flags+=(--claim-eq "$a"); fi; done
@@ -48,6 +51,7 @@ integration() { # name issuer claim=value...
   [ "${row#*|}" = "$want" ] || { printf 'DRIFT %s\n  want %s\n  live %s\n' "$name" "$want" "${row#*|}" >&2; rc=1; }
 }
 gh() { local n=$1 repo=$2 id=$3; shift 3; integration "$n" "$GITHUB" "repository=$repo" "repository_id=$id" runner_environment=github-hosted "$@"; }
+pkg() { SCOPE=write:package REPO=all fj "$@"; }
 fj() { local n=$1 repo=$2 id=$3; shift 3; integration "$n" "$FORGEJO" "repository=$repo" "repository_id=$id" "$@"; }
 
 gh john2143.com  John2143/john2143.com     30784085   ref=refs/heads/master event_name=push
@@ -65,6 +69,8 @@ fj how.poe.sale-fj 2143-Labs/how.poe.sale  138        ref=refs/heads/main event_
 fj balabusta-fj  2143-Labs/balabusta       139        ref=refs/heads/main event_name=push,schedule
 fj listen-brick-fj John2143/listen-brick     140        ref=refs/heads/main event_name=push
 fj steam-lobby-fj 2143-Labs/steam-lobby      142        ref=refs/heads/production event_name=push
+fj john2143.com-fj John2143/john2143.com      145        ref=refs/heads/production event_name=push
+pkg john2143.com-pkg John2143/john2143.com    145        ref=refs/heads/production event_name=push
 
 extra=$(sql "select ai.name from authorized_integration ai join \"user\" u on u.id=ai.user_id where u.lower_name='$BOT' and ai.name not in ($names)")
 [ -z "$extra" ] || { echo "not in this table: $extra" >&2; rc=1; }
