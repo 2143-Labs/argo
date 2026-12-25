@@ -1,4 +1,6 @@
-# A static web app that runs entirely in the browser: no accounts, uploads, storage or secrets.
+# A static web app that runs entirely in the browser. That is true of the release only: pull
+# request previews run the server with a database and disk (server.enabled). The release has no
+# accounts, uploads, storage or secrets.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -7,6 +9,11 @@ metadata:
   labels:
     app: photo-stream
 spec:
+{{- if .Values.server.enabled }}
+  # Recreate: the blob PVC is ReadWriteOnce, so the old pod must release it before the new one mounts it.
+  strategy:
+    type: Recreate
+{{- end }}
   replicas: 1
   revisionHistoryLimit: 3
   selector:
@@ -22,6 +29,9 @@ spec:
         runAsNonRoot: true
         runAsUser: 65532
         runAsGroup: 65532
+{{- if .Values.server.enabled }}
+        fsGroup: 65532
+{{- end }}
         seccompProfile:
           type: RuntimeDefault
       # Required: the image is amd64 only, and node pite is arm64.
@@ -43,6 +53,24 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+{{- if .Values.server.enabled }}
+          env:
+            # CNPG creates Secret photo-stream-db-app with fqdn-uri once the Cluster is up.
+            - name: PS_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: photo-stream-db-app
+                  key: fqdn-uri
+            - name: PS_BLOB_DIR
+              value: /data/blobs
+            - name: PS_PUBLIC_HOST
+              value: {{ required "host is required" .Values.host | quote }}
+            - name: PS_SIGNUP_CODE_SHA256
+              value: {{ required "server.signupCodeSha256 is required when server.enabled" .Values.server.signupCodeSha256 | quote }}
+          volumeMounts:
+            - name: blobs
+              mountPath: /data/blobs
+{{- end }}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -50,7 +78,7 @@ spec:
               drop: ["ALL"]
           readinessProbe:
             httpGet:
-              path: /healthz
+              path: {{ if .Values.server.enabled }}/readyz{{ else }}/healthz{{ end }}
               port: http
             periodSeconds: 5
           livenessProbe:
@@ -63,4 +91,10 @@ spec:
               cpu: 10m
               memory: 32Mi
             limits:
-              memory: 128Mi
+              memory: {{ if .Values.server.enabled }}256Mi{{ else }}128Mi{{ end }}
+{{- if .Values.server.enabled }}
+      volumes:
+        - name: blobs
+          persistentVolumeClaim:
+            claimName: photo-stream-blobs
+{{- end }}
