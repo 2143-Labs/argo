@@ -1,0 +1,40 @@
+# Photo Streams browser-only preview (John2143/photo-streams) at https://photo-stream.john2143.com.
+# Release: set image.tag to sha-<commit on that repo's main>. Roll back by restoring the old tag.
+# Pull request previews are separate (photo-stream-preview.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: photo-stream
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/photo-stream
+    helm:
+      parameters:
+        - { name: namespace, value: photo-stream }
+        - { name: host, value: photo-stream.john2143.com }
+        - { name: image.tag, value: sha-8a5c85b20725fc91610f6ad87d3b9e9760a7b01e }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: photo-stream
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
