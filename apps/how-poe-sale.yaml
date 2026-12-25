@@ -25,8 +25,8 @@ spec:
         - { name: host, value: how.john2143.com }
         - { name: poeSaleHost, value: how.poe.sale }
         - { name: routeName, value: how-poe-sale }
-        - { name: image.repository, value: ghcr.io/2143-labs/how-poe-sale }
-        - { name: image.tag, value: sha-e8eedf2467514b68182580918b2106c1dca5b611 }
+        - { name: image.repository, value: registry.ts.2143.me/2143-labs/how-poe-sale }
+        - { name: image.tag, value: sha-8ae62c70c812d79360f0f1bd123f7da1bac04289 }
         - { name: keda.enabled, value: 'false' }
         - { name: replicas, value: '1' }
   destination:
