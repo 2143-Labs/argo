@@ -12,6 +12,34 @@ spec:
   hostnames:
     - "{{ required "host is required" .Values.host }}"
   rules:
+{{- if .Values.server.enabled }}
+    # API and blob uploads are class B (docs/public-edge.md): no AppSec inspection of the
+    # encrypted photo bodies, so crowdsec-bouncer-noappsec instead of crowdsec-bouncer.
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /api/
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+      backendRefs:
+        - name: photo-stream
+          namespace: {{ .Values.namespace }}
+          port: 80
+{{- end }}
     - matches:
         - path:
             type: PathPrefix

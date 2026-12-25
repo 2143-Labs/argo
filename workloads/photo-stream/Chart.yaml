@@ -1,5 +1,5 @@
 apiVersion: v2
 name: photo-stream
-description: Photo Streams browser-only web preview (John2143/photo-streams); one release, plus one per open pull request
+description: Photo Streams (John2143/photo-streams); the release is browser-only, pull request previews add a throwaway database and disk
 type: application
 version: 0.1.0

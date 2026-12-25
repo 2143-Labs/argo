@@ -3,7 +3,9 @@
 #
 # The image is that repo's CI tag sha-<pull request head>, pushed only after its checks pass. Until
 # then a new preview waits in ImagePullBackOff, and an existing one keeps serving the previous
-# commit. Closing the pull request prunes the namespace and the routes.
+# commit. Each preview also has a throwaway CNPG database and a 2Gi disk for encrypted photo blobs,
+# both on longhorn (Delete), so closing the pull request prunes the namespace, routes, database
+# and disk. The release (apps/photo-stream.yaml) sets no server values and stays browser-only.
 # Pattern copied from rots-web-preview and how-poe-sale-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -40,6 +42,9 @@ spec:
             - { name: namespace, value: 'photo-stream-pr-{{.number}}' }
             - { name: host, value: 'photo-stream-{{.number}}.john2143.com' }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
+            - { name: server.enabled, value: "true" }
+            # SHA-256 of the 32-char sign-up code (the code itself is never in git).
+            - { name: server.signupCodeSha256, value: "72325d974f618de8ec489c10b1d04102731d08a94d1417281e6fc4a3a8350da3", forceString: true }
       destination:
         server: https://kubernetes.default.svc
         namespace: 'photo-stream-pr-{{.number}}'
