@@ -1,0 +1,34 @@
+# No ipFamilyPolicy: the server listens on IPv4 only, and a dual-stack Service would make about
+# half the requests fail.
+apiVersion: v1
+kind: Service
+metadata:
+  name: photo-stream
+  namespace: {{ required "namespace is required" .Values.namespace }}
+  labels:
+    app: photo-stream
+spec:
+  type: ClusterIP
+  selector:
+    app: photo-stream
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+---
+# The HTTPRoute lives in `default`; this lets it reach the Service.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-httproute-to-photo-stream
+  namespace: {{ required "namespace is required" .Values.namespace }}
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
+  to:
+    - group: ""
+      kind: Service
+      name: photo-stream

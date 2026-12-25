@@ -1,0 +1,9 @@
+# Owned by the Application so closing a pull request prunes the namespace too.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{ required "namespace is required" .Values.namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+  labels:
+    app.kubernetes.io/part-of: photo-stream

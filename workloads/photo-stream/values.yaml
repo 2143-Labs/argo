@@ -1,0 +1,7 @@
+# Every empty string is set by apps/photo-stream.yaml (release) or
+# apps/photo-stream-preview.yaml (per pull request); the templates fail to render if one is empty.
+namespace: ""   # photo-stream or photo-stream-pr-<N>; also the HTTPRoute name in `default`
+host: ""        # photo-stream.john2143.com or photo-stream-<N>.john2143.com
+image:
+  repository: registry.ts.2143.me/john2143/photo-streams
+  tag: ""       # sha-<commit>: a commit on main (release) or the pull request head (preview)
