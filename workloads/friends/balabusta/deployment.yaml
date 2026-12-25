@@ -28,7 +28,7 @@ spec:
         - name: registry-pull
       containers:
         - name: balabusta
-          image: ghcr.io/2143-labs/balabusta:20
+          image: registry.ts.2143.me/2143-labs/balabusta:1002
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 101

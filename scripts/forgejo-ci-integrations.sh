@@ -62,6 +62,9 @@ gh 1stanniversary Sooperu/1stanniversary   1331472506 ref=refs/heads/main event_
 fj rots4         2143-Labs/rots4           38         ref=refs/heads/main event_name=push
 fj dotfiles      John2143/dotfiles         3          ref=refs/heads/master event_name=push
 fj how.poe.sale-fj 2143-Labs/how.poe.sale  138        ref=refs/heads/main event_name=push
+fj balabusta-fj  2143-Labs/balabusta       139        ref=refs/heads/main event_name=push,schedule
+fj listen-brick-fj John2143/listen-brick     140        ref=refs/heads/main event_name=push
+fj steam-lobby-fj 2143-Labs/steam-lobby      142        ref=refs/heads/production event_name=push
 
 extra=$(sql "select ai.name from authorized_integration ai join \"user\" u on u.id=ai.user_id where u.lower_name='$BOT' and ai.name not in ($names)")
 [ -z "$extra" ] || { echo "not in this table: $extra" >&2; rc=1; }

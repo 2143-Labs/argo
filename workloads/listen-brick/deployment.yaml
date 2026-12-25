@@ -35,7 +35,7 @@ spec:
         - name: registry-pull
       containers:
         - name: listen-brick
-          image: ghcr.io/john2143/listen-brick:4   # CI rewrites this tag
+          image: registry.ts.2143.me/john2143/listen-brick:1002   # CI rewrites this tag
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsNonRoot: true
