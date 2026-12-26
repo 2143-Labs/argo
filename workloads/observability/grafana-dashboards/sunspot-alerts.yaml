@@ -1,0 +1,87 @@
+# Sunspot watch: the three sunspot-watch-* CronJobs in namespace sunspot-watch
+# (workloads/sunspot-watch) look at production every 5 minutes and fail when
+# something is wrong. This rule fires when any of them has not succeeded for 15
+# minutes, or when one has no success series at all (the absent() terms).
+#
+# MERGE ONLY after sunspot-watch-up, sunspot-watch-database and
+# sunspot-watch-certificates have each succeeded once. A job that never
+# succeeded has no kube_cronjob_status_last_successful_time series, so the
+# absent() terms below are true at once and this fires immediately.
+#
+# To remove: first delete this ConfigMap and have Grafana drop the provisioned
+# rule with a deleteRules entry (or a stateless Grafana restart) so the
+# absent() terms stop evaluating; ONLY THEN delete apps/sunspot-watch.yaml and
+# workloads/sunspot-watch, otherwise the absent() terms keep firing after the
+# jobs are gone.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: sunspot-alerts
+  namespace: observability
+  labels:
+    grafana_alert: "1"
+data:
+  sunspot-alerts.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: sunspot
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: sunspot-watch
+            title: Sunspot watch
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 3600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: >-
+                    time() - max by (cronjob) (kube_cronjob_status_last_successful_time{cluster="", cronjob=~"sunspot-watch-.*"})
+                    or absent(kube_cronjob_status_last_successful_time{cluster="", cronjob="sunspot-watch-up"}) * 1000
+                    or absent(kube_cronjob_status_last_successful_time{cluster="", cronjob="sunspot-watch-database"}) * 1000
+                    or absent(kube_cronjob_status_last_successful_time{cluster="", cronjob="sunspot-watch-certificates"}) * 1000
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 900
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: Alerting
+            execErrState: Error
+            for: 0s
+            labels:
+              severity: critical
+            annotations:
+              summary: 'Sunspot: {{ $labels.cronjob }} has failed for 15 minutes'
+              description: >-
+                A sunspot-watch CronJob in namespace sunspot-watch has not succeeded for
+                15 minutes. Read the last run with
+                kubectl -n sunspot-watch logs job/<newest>.
