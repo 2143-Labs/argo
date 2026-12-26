@@ -56,7 +56,7 @@ Removing a name from the list uninstalls nothing. Uninstall it in Odoo (Apps) fi
 
 If `odoo-init` crash-loops during `-u all`, revert the `image` bump. If the old image then fails too, the database is half-migrated and only the dump can recover it.
 
-Odoo supports 18.0 until about late 2027. The move to 19.0 goes through OpenUpgrade and is its own project; the OCA US modules (`OCA/l10n-usa`) exist only on 18.0 today.
+Odoo supports 18.0 until about late 2027. A major upgrade goes through OpenUpgrade, one version at a time, and is its own project. Checked on 2026-12-25 against the 54 OCA modules installed on `odoo-labs`: 10 are missing on 19.0 and 35 on 20.0 (including `auth_oidc`, the Pocket ID login), the US modules (`OCA/l10n-usa`) exist only on 18.0, and OpenUpgrade 20.0 has no migration scripts yet. An OCA branch existing says nothing about its modules: look inside it.
 
 ## Public booking page
 
@@ -123,6 +123,18 @@ Tick **Create a video room per booking** on a booking type (the field sits under
 The call rings the employee only while they have an Odoo tab open, so staff open the link at the start time.
 
 With `turn` set for the instance, each call gets 6-hour TURN credentials for the shared edge relay, minted from `TURN_AUTH_SECRET` by `models/mail_ice_server.py`. s2 was dropped on 2026-12-03. The relay runs on edge-tofu s1 (Newark) as `turn:s1.edge.2143.me:3478`; the URL list is `TURN_URLS` in `workloads/odoo/values.yaml` (UDP and TCP), and the username carries `TURN_USER_LABEL` = `odoo-<id>` so the relay's log names the company. It refuses to peer to private, CGNAT and link-local addresses, and each company has its own secret, OpenBao `consumers/edge/turn/odoo-<id>`, one of the relay's `static-auth-secret` values. Without both variables Odoo falls back to Google STUN, and two people on networks that block direct connections see a call that connects but shows nothing. To check it, in `odoo shell`: `env["mail.ice.server"]._get_ice_servers()` returns one entry per configured URL. Rotating a secret means updating OpenBao, re-rendering and recreating the slot (the relay's config is cloud-config, so there is no in-place path), then letting Reloader restart the Odoo pod; until both sides agree, calls fall back to STUN.
+
+## sunspot.pet shop
+
+`o.2143.me` runs the store behind <https://sunspot.pet>: products, prices, carts, orders and Stripe payments all live in Odoo. The pages and `/shop-api` come from the cloud cluster (`2143-Labs/tenant-sunspot`, code in `2143-Labs/sunspot`), which calls the in-repo addon `sunspot_shop` at `/sunspot-shop/api/v1`. `shop: "true"` in `apps/odoo-labs.yaml` turns it on; `odoo-aross` does not have it.
+
+- **Key.** Both sides send and check `SUNSPOT_SHOP_API_KEY`: here OpenBao `john2143-com/odoo-labs/shop-api`, in the cloud `t-sunspot` key `shop-api`. Rotate both together. Without it the API answers 401 and the store shows an error; the rest of Odoo is unaffected.
+- **Products.** The addon creates the five products once, at install. After that, edit price, name and Published in Odoo. The store sells every published product that has a `sunspot_shop_slug`, but only knows how to describe the slugs in the sunspot repo's `web/site/src/catalog.ts`.
+- **Delivery.** Checkout uses the published delivery method named `Standard delivery`. Renaming or unpublishing it stops checkout.
+- **Payments.** Invoicing > Configuration > Payment Providers > Stripe. State `Test Mode` makes the store say that nothing is charged. An order has at most one payable PaymentIntent: changing the cart or address cancels it at Stripe too. Before switching to live keys, delete the draft orders made in test mode (their intents do not exist in live mode).
+- **Bans.** `/sunspot-shop` and `/payment/stripe/webhook` never IP-ban: all customers arrive from one cloud address, and a blocked webhook leaves paid orders unpaid.
+
+Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop --stop-after-init`.
 
 ## Staff
 

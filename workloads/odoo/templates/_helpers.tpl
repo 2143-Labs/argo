@@ -27,7 +27,8 @@ middleware gating the public rules: "crowdsec-bouncer", which IP-bans, for the
 back office, or "crowdsec-bouncer-appsec-only", which never IP-bans a client,
 for the booking host; scripts/validations/booking-never-ban.sh requires the
 latter on book.*), "ns" (the namespace holding the Service) and optional
-"root" (a path that "/" redirects to; set only on booking hosts).
+"root" (a path that "/" redirects to; set only on booking hosts) and "shop"
+(true on the host serving the sunspot.pet API).
 */}}
 {{- define "odoo.routeRules" -}}
 rules:
@@ -44,6 +45,35 @@ rules:
             type: ReplaceFullPath
             replaceFullPath: {{ .root }}
           statusCode: 302
+  {{- end }}
+  {{- if .shop }}
+  # The sunspot.pet shop: machine-to-machine calls that must never earn or meet an
+  # IP ban. All customers reach /sunspot-shop from the cloud cluster's one address
+  # (the key is checked by the addon), and Stripe signs its webhook. A ban on
+  # either stops checkout, or loses payments that went through.
+  - matches:
+      - path: { type: PathPrefix, value: /sunspot-shop }
+      - path: { type: Exact, value: /payment/stripe/webhook }
+    filters:
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: public-rate-limit
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: public-inflight-limit
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: crowdsec-bouncer-appsec-only
+    backendRefs:
+      - name: odoo
+        namespace: {{ .ns }}
+        port: 80
   {{- end }}
   # Rule 1: LAN and tailnet only.
   - matches:
@@ -116,6 +146,11 @@ rules:
         port: 80
 {{- end }}
 
+{{/* The comma-separated modules odoo-init installs. */}}
+{{- define "odoo.modules" -}}
+{{ (.Values.shop | ternary (append .Values.modules "sunspot_shop") .Values.modules) | join "," }}
+{{- end }}
+
 {{/* Changes only with the image: odoo-init runs `-u all` when it does. */}}
 {{- define "odoo.imageHash" -}}
 {{ .Values.image | sha256sum | trunc 16 }}
@@ -127,7 +162,7 @@ host and the oidc flag. odoo-init does nothing when it matches the marker on the
 filestore (files/init.sh).
 */}}
 {{- define "odoo.initHash" -}}
-{{ list .Values.image (join "," .Values.modules) (.Files.Get "files/init.sh") (.Files.Get "files/company.py") (.Files.Get "files/chart.py") (.Files.Get "files/setup.py") .Values.host (toString .Values.oidc) | join "|" | sha256sum | trunc 16 }}
+{{ list .Values.image (include "odoo.modules" .) (.Files.Get "files/init.sh") (.Files.Get "files/company.py") (.Files.Get "files/chart.py") (.Files.Get "files/setup.py") .Values.host (toString .Values.oidc) | join "|" | sha256sum | trunc 16 }}
 {{- end }}
 
 {{/*
