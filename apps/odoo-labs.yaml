@@ -38,6 +38,8 @@ spec:
         - { name: caldav, value: "true" }
         - { name: turn, value: "true" }
         - { name: shop, value: "true" }
+        # The shared image in values.yaml has no sunspot_shop yet; drop this once it does.
+        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-7c9fee1b158bbf5e23f18470f0a059ad78b3e2b0 }
   destination:
     server: https://kubernetes.default.svc
     namespace: odoo-labs
