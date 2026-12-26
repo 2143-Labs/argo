@@ -1,0 +1,55 @@
+image: docker.io/library/python:3.13.18-alpine3.24
+# Every five minutes; the alert rule fires when a job has not succeeded for 15.
+schedule: "*/5 * * * *"
+
+# sunspot-watch-up: public endpoints. Each healthz URL must answer 200 with the
+# body "ok", /api/me must answer 401, the site 200. Each check gets two tries,
+# one more after retry_wait_secs.
+up:
+  # Today only the device server answers a healthz; Services is added here in
+  # A14, step 3 (https://services.sunspot.pet/healthz).
+  healthz:
+    - https://device.sunspot.pet/healthz
+  me_url: https://app.sunspot.pet/api/me
+  me_status: 401
+  site_url: https://sunspot.pet/
+  site_status: 200
+  timeout_secs: 10
+  retry_wait_secs: 20
+
+# sunspot-watch-database: GET /healthz/parts on the device port (docs/operations/device-server.md).
+# database_ms and archive_failing are checked again 60 s later when the first
+# answer is bad.
+database:
+  parts_url: https://device.sunspot.pet/healthz/parts
+  timeout_secs: 10
+  retry_wait_secs: 60
+  max_ms: 2000
+  max_bytes: 1000000000
+  max_backup_age_secs: 93600
+
+# sunspot-watch-certificates: TLS names that exist today, each must have more
+# than min_days left. services.sunspot.pet, apple-to-server.sunspot.pet and
+# id.sunspot.pet join when they are deployed (A12, A14).
+certificates:
+  hosts:
+    - sunspot.pet
+    - www.sunspot.pet
+    - app.sunspot.pet
+    - device.sunspot.pet
+    - flash.sunspot.pet
+  min_days: 14
+  timeout_secs: 10
+  # ISO date the current TestFlight build expires (90 days after upload), set in
+  # A14, step 10. Empty skips the check.
+  testflight_expires_utc: ""
+
+# sunspot-watch-test: fourth CronJob, off by default. Step 5 of A25 turns it on
+# to ask for /healthz, then points path at /nope to prove the alert fires, and
+# removes it again.
+test:
+  enabled: false
+  base_url: https://device.sunspot.pet
+  path: /healthz
+  timeout_secs: 10
+  retry_wait_secs: 20
