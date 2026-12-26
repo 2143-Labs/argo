@@ -65,8 +65,22 @@ spec:
               value: /data/blobs
             - name: PS_PUBLIC_HOST
               value: {{ required "host is required" .Values.host | quote }}
-            - name: PS_SIGNUP_CODE_SHA256
-              value: {{ required "server.signupCodeSha256 is required when server.enabled" .Values.server.signupCodeSha256 | quote }}
+            {{- /* A login provider without a client ID is off; the server needs at least one. */}}
+            {{- if not (or .Values.server.pocketIdClientId .Values.server.googleClientId .Values.server.appleClientId) }}
+            {{- fail "server.enabled needs server.pocketIdClientId, server.googleClientId or server.appleClientId" }}
+            {{- end }}
+            {{- with .Values.server.pocketIdClientId }}
+            - name: PS_POCKET_ID_CLIENT_ID
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.server.googleClientId }}
+            - name: PS_GOOGLE_CLIENT_ID
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.server.appleClientId }}
+            - name: PS_APPLE_CLIENT_ID
+              value: {{ . | quote }}
+            {{- end }}
           volumeMounts:
             - name: blobs
               mountPath: /data/blobs
