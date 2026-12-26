@@ -41,5 +41,6 @@ RUN mkdir -p /opt/oca/src /opt/oca/addons \
  && test -f /opt/oca/addons/auth_oidc/__manifest__.py
 # In-repo addons. The OCA tree above is third-party; this one is ours.
 COPY --chown=odoo:odoo addons/ /opt/aross/addons/
-RUN test -f /opt/aross/addons/booking_public/__manifest__.py
+RUN test -f /opt/aross/addons/booking_public/__manifest__.py \
+ && test -f /opt/aross/addons/sunspot_shop/__manifest__.py
 USER odoo
