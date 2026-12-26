@@ -50,6 +50,6 @@ certificates:
 test:
   enabled: true
   base_url: https://device.sunspot.pet
-  path: /healthz
+  path: /nope
   timeout_secs: 10
   retry_wait_secs: 20
