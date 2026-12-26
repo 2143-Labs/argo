@@ -29,8 +29,8 @@ database:
   max_backup_age_secs: 93600
 
 # sunspot-watch-certificates: TLS names that exist today, each must have more
-# than min_days left. services.sunspot.pet, apple-to-server.sunspot.pet and
-# id.sunspot.pet join when they are deployed (A12, A14).
+# than min_days left. services.sunspot.pet and id.sunspot.pet join
+# when they are deployed (A14).
 certificates:
   hosts:
     - sunspot.pet
@@ -38,6 +38,7 @@ certificates:
     - app.sunspot.pet
     - device.sunspot.pet
     - flash.sunspot.pet
+    - apple-to-server.sunspot.pet
   min_days: 14
   timeout_secs: 10
   # ISO date the current TestFlight build expires (90 days after upload), set in
