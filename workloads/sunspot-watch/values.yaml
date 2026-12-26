@@ -6,10 +6,9 @@ schedule: "*/5 * * * *"
 # body "ok", /api/me must answer 401, the site 200. Each check gets two tries,
 # one more after retry_wait_secs.
 up:
-  # Today only the device server answers a healthz; Services is added here in
-  # A14, step 3 (https://services.sunspot.pet/healthz).
   healthz:
     - https://device.sunspot.pet/healthz
+    - https://services.sunspot.pet/healthz
   me_url: https://app.sunspot.pet/api/me
   me_status: 401
   site_url: https://sunspot.pet/
@@ -29,8 +28,7 @@ database:
   max_backup_age_secs: 93600
 
 # sunspot-watch-certificates: TLS names that exist today, each must have more
-# than min_days left. services.sunspot.pet and id.sunspot.pet join
-# when they are deployed (A14).
+# than min_days left.
 certificates:
   hosts:
     - sunspot.pet
@@ -39,6 +37,8 @@ certificates:
     - device.sunspot.pet
     - flash.sunspot.pet
     - apple-to-server.sunspot.pet
+    - services.sunspot.pet
+    - id.sunspot.pet
   min_days: 14
   timeout_secs: 10
   # ISO date the current TestFlight build expires (90 days after upload), set in
