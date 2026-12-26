@@ -48,8 +48,8 @@ certificates:
 # to ask for /healthz, then points path at /nope to prove the alert fires, and
 # removes it again.
 test:
-  enabled: true
+  enabled: false
   base_url: https://device.sunspot.pet
-  path: /nope
+  path: /healthz
   timeout_secs: 10
   retry_wait_secs: 20
