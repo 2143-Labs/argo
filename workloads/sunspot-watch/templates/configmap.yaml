@@ -1,0 +1,7 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: watch
+data:
+  watch.py: |
+{{ .Files.Get "files/watch.py" | indent 4 }}

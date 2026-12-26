@@ -1,0 +1,27 @@
+# sunspot-watch: production liveness checks for sunspot.pet. Three CronJobs
+# (workloads/sunspot-watch, every 5 minutes) ask the public endpoints, the
+# database parts and the TLS certificates and fail when something is wrong.
+# The alert rule in workloads/observability/grafana-dashboards/sunspot-alerts.yaml
+# tells John over ntfy when a job has not succeeded for 15 minutes.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sunspot-watch
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/sunspot-watch
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sunspot-watch
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

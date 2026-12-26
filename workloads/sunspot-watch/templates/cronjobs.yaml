@@ -1,0 +1,61 @@
+# Every five minutes: public endpoints, database parts and TLS certificates.
+# A failing check exits 1 and prints one plain sentence per check; the alert
+# rule sunspot-watch (workloads/observability/grafana-dashboards/
+# sunspot-alerts.yaml) fires when a job has not succeeded for 15 minutes.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sunspot-watch-up
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+{{- include "sunspot-watch.jobSpec" (dict "root" . "mode" "up") | nindent 6 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sunspot-watch-database
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+{{- include "sunspot-watch.jobSpec" (dict "root" . "mode" "database") | nindent 6 }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sunspot-watch-certificates
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+{{- include "sunspot-watch.jobSpec" (dict "root" . "mode" "certificates") | nindent 6 }}
+{{- if .Values.test.enabled }}
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: sunspot-watch-test
+spec:
+  schedule: {{ .Values.schedule | quote }}
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 300
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+{{- include "sunspot-watch.jobSpec" (dict "root" . "mode" "test") | nindent 6 }}
+{{- end }}
