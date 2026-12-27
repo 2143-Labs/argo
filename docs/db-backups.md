@@ -10,7 +10,7 @@ was exercised against the real buckets before the first cluster was switched on.
 
 ## 1. What is backed up
 
-Nine CloudNativePG clusters, via the Barman Cloud plugin (chart `0.9.0`, plugin
+Ten CloudNativePG clusters, via the Barman Cloud plugin (chart `0.9.0`, plugin
 `v0.16.0`), with continuous WAL archiving plus a daily base backup:
 
 | namespace | cluster | bucket | schedule (UTC) |
@@ -21,6 +21,7 @@ Nine CloudNativePG clusters, via the Barman Cloud plugin (chart `0.9.0`, plugin
 | `mattermost` | `mattermost-db` | home | `04:30` |
 | `odoo-aross` | `odoo-db` | business | `04:40` |
 | `odoo-labs` | `odoo-db` | business | `04:40` |
+| `odoo-labs` | `btcpay-db` | business | `04:45` |
 | `rots-prod` | `rots-db` | home | `04:50` |
 | `default` | `temporal-db` | home | `05:00` |
 | `default` | `litellm-db` | home | `05:15` |
@@ -35,7 +36,7 @@ Two MariaDB dumps, via the `seafile-mariadb-offsite` CronJob:
 Buckets, both in `us-east-005` but in **two different Backblaze accounts**:
 
 - `j2143-argo-db-backups-home` — home apps and `default`'s Seafile dump
-- `j2143-argo-db-backups` — business data: both Odoo databases, `aross-files`
+- `j2143-argo-db-backups` — business data: both Odoo databases, `btcpay-db`, `aross-files`
 
 Prefixes. Everything this system writes is under `databases/`, because the bucket root is
 reserved for future Longhorn backups:

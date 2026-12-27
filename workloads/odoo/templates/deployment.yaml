@@ -165,6 +165,24 @@ spec:
                   key: SUNSPOT_SHOP_API_KEY
                   optional: true
             {{- end }}
+            {{- if .Values.btcpay }}
+            # Monero payments (payment_btcpay models/payment_provider.py). Optional:
+            # without the key the store takes cards only, and Odoo still starts.
+            - name: BTCPAY_URL
+              value: http://btcpay.{{ .Values.namespace }}.svc
+            - name: BTCPAY_STORE_ID
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-btcpay
+                  key: BTCPAY_STORE_ID
+                  optional: true
+            - name: BTCPAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: odoo-btcpay
+                  key: BTCPAY_API_KEY
+                  optional: true
+            {{- end }}
           ports:
             - name: http
               containerPort: 8069

@@ -1,0 +1,25 @@
+# https://btcpay.ts.2143.me (LAN and tailnet only): BTCPay Server, which takes Monero for
+# the store behind sunspot.pet. In odoo-labs beside the Odoo that uses it, whose network
+# policies, pull secret and backup credentials it shares. docs/odoo.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: btcpay
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/btcpay
+    directory:
+      exclude: "image/**"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: odoo-labs
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
