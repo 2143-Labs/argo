@@ -1,0 +1,41 @@
+name: Build and push btcpay
+
+# Builds on the self-hosted Forgejo runners (git.2143.me) and pushes
+# registry.ts.2143.me/2143-labs/btcpay:sha-<commit> as zot user argo-ci, whose password the
+# job reads from OpenBao (role argo-ci-registry, scripts/bao-forgejo-ci.sh) with its OIDC token.
+on:
+  push:
+    branches: [main]
+    paths:
+      - workloads/btcpay/image/**
+      - .github/workflows/btcpay-image.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: [self-hosted, nixos]
+    enable-openid-connect: true
+    env:
+      IMAGE: registry.ts.2143.me/2143-labs/btcpay
+      CONTEXT: workloads/btcpay/image
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Build and push image
+        run: |
+          set -euo pipefail
+          AUTHDIR=$(mktemp -d "${RUNNER_TEMP:-/tmp}/zot.XXXXXX")
+          ref="$IMAGE:sha-$GITHUB_SHA"
+          trap 'rm -rf "$AUTHDIR"; docker rmi -f "$ref" >/dev/null 2>&1 || true' EXIT
+          scripts/ci-openbao-read.sh argo-ci-registry john2143-com/default/zot-argo-ci "$AUTHDIR/zot.json"
+          jq -r .token "$AUTHDIR/zot.json" | skopeo login --authfile "$AUTHDIR/auth.json" \
+            --username "$(jq -r .username "$AUTHDIR/zot.json")" --password-stdin registry.ts.2143.me
+          # docker is rootful podman over its socket on the runner host.
+          docker build --platform linux/amd64 -t "$ref" -f "$CONTEXT/Dockerfile" "$CONTEXT"
+          docker save -o "$AUTHDIR/img.tar" "$ref"
+          skopeo copy --authfile "$AUTHDIR/auth.json" "docker-archive:$AUTHDIR/img.tar" "docker://$ref"
+          echo "pushed $ref"

@@ -20,7 +20,7 @@ from odoo.tools import email_normalize
 
 from odoo.addons.payment.controllers.portal import PaymentPortal
 
-from ..models.sale_order import COMMITTED, PaymentInProgress, PaymentUnavailable
+from ..models.sale_order import PaymentInProgress, PaymentUnavailable
 
 _logger = logging.getLogger(__name__)
 
@@ -157,6 +157,20 @@ def _filled_cart(website, token):
         raise ShopError(422, "Your cart has expired")
     if not _product_lines(order):
         raise ShopError(422, "Your cart is empty")
+    return order
+
+
+def _payable_order(website, token):
+    """A cart that is ready to be paid, locked."""
+    order = _find_order(website, token)
+    if order:
+        order._sunspot_lock()
+        if order._sunspot_has_money():
+            raise PaymentInProgress()
+    order = _filled_cart(website, token)
+    if order.partner_id == website.user_id.partner_id:
+        raise ShopError(422, "Please enter your delivery address first")
+    order._check_cart_is_ready_to_be_paid()
     return order
 
 
@@ -372,22 +386,16 @@ class SunspotShop(http.Controller):
             raise ShopError(503, "Delivery is not configured yet")
         order._set_delivery_method(carrier)
         _reprice(order)
-        return _cart(website, order)
+        methods = ["card"]
+        if order._sunspot_monero_provider():
+            methods.append("monero")
+        return {**_cart(website, order), "payment_methods": methods}
 
     @shop_route("/payment/intent", "POST")
     def payment_intent(self, body):
         website = _website()
-        env = website.env
-        order = _find_order(website, body.get("token"))
-        if order:
-            order._sunspot_lock()
-            if order._sunspot_payments().filtered(lambda tx: tx.state in COMMITTED):
-                raise PaymentInProgress()
-        order = _filled_cart(website, body.get("token"))
-        if order.partner_id == website.user_id.partner_id:
-            raise ShopError(422, "Please enter your delivery address first")
-        order._check_cart_is_ready_to_be_paid()
-        provider = env["payment.provider"].search(
+        order = _payable_order(website, body.get("token"))
+        provider = website.env["payment.provider"].search(
             [
                 ("code", "=", "stripe"),
                 ("state", "in", ("test", "enabled")),
@@ -423,19 +431,30 @@ class SunspotShop(http.Controller):
             "test_mode": provider.state == "test",
         }
 
+    @shop_route("/payment/crypto", "POST")
+    def payment_crypto(self, body):
+        website = _website()
+        order = _payable_order(website, body.get("token"))
+        provider = order._sunspot_monero_provider()
+        if not provider:
+            raise ShopError(503, "Monero is not available")
+        return order._sunspot_crypto(provider)
+
     @shop_route("/order", "GET")
     def order(self, query):
         website = _website()
         order = _find_order(website, query.get("token"))
         if not order:
             raise ShopError(404, "Order not found")
-        order._sunspot_sync_payment()
+        crypto = order._sunspot_sync_payment()
         status = order._sunspot_status()
         known = order.partner_id != website.user_id.partner_id
         return {
             "reference": order.name,
             "status": status,
             "paid": status == "paid",
+            "method": order._sunspot_method(),
+            "crypto": crypto,
             "amount_total": _money(order.amount_total),
             "currency": order.currency_id.name,
             "email": order.partner_id.email if known else None,
