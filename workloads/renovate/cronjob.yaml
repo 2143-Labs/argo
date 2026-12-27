@@ -3,9 +3,11 @@
 # helm_modules/). Replaces running Renovate from a NixOS host: a CronJob needs
 # no fleet host, survives host reboots, and logs in-cluster.
 #
-# The token is a fine-grained PAT owned by John2143, scoped to 2143-Labs/argo.
-# It lives at consumers/data/john2143-com/renovate/renovate-token (key
-# `token`) and is rendered by workloads/secrets/renovate-renovate-token.yaml.
+# Runs as the Forgejo user `renovate` (not an admin; org team renovatebot: write on
+# code, issues and pulls of 2143-Labs/argo only) and opens its PRs and Dependency
+# Dashboard on git.2143.me. Both tokens live at
+# consumers/data/john2143-com/renovate/renovate-token and are rendered by
+# workloads/secrets/renovate-renovate-token.yaml.
 #
 # A missed window is skipped, not replayed (startingDeadlineSeconds: 600): if the
 # cluster is down at 05:00 Sunday, trigger one by hand with
@@ -58,7 +60,17 @@ spec:
                 - name: RENOVATE_BASE_DIR
                   value: /tmp/renovate
                 - name: RENOVATE_PLATFORM
-                  value: github
+                  value: forgejo
+                # In-cluster address, as workloads/github-mirror uses: no Traefik, no
+                # CrowdSec ban. GIT_URL makes git clone and push use it too.
+                - name: RENOVATE_ENDPOINT
+                  value: http://forgejo.default.svc.cluster.local/
+                - name: RENOVATE_GIT_URL
+                  value: endpoint
+                # Renovate leaves a branch alone when its commits have another author,
+                # so changing this strands every open update branch.
+                - name: RENOVATE_GIT_AUTHOR
+                  value: Renovate Bot <renovate@2143.me>
                 - name: RENOVATE_REPOSITORIES
                   value: 2143-Labs/argo
                 - name: RENOVATE_ONBOARDING
@@ -70,6 +82,13 @@ spec:
                     secretKeyRef:
                       name: renovate-token
                       key: token
+                # Release notes only; optional, so updates run without it.
+                - name: RENOVATE_GITHUB_COM_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-token
+                      key: github_com_token
+                      optional: true
               resources:
                 requests: {cpu: 100m, memory: 256Mi}
                 limits: {cpu: "1", memory: 1Gi}
