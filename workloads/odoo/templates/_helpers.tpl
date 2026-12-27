@@ -148,7 +148,10 @@ rules:
 
 {{/* The comma-separated modules odoo-init installs. */}}
 {{- define "odoo.modules" -}}
-{{ (.Values.shop | ternary (append .Values.modules "sunspot_shop") .Values.modules) | join "," }}
+{{- $modules := .Values.modules -}}
+{{- if .Values.shop }}{{ $modules = append $modules "sunspot_shop" }}{{ end -}}
+{{- if .Values.btcpay }}{{ $modules = append $modules "payment_btcpay" }}{{ end -}}
+{{ $modules | join "," }}
 {{- end }}
 
 {{/* Changes only with the image: odoo-init runs `-u all` when it does. */}}

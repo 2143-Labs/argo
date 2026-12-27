@@ -1,0 +1,23 @@
+# Traefik -> BTCPay. Odoo -> BTCPay and all egress are covered by the namespace's own
+# policies (workloads/odoo/templates/network-policies.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-traefik-btcpay
+  namespace: odoo-labs
+spec:
+  podSelector:
+    matchLabels:
+      app: btcpay
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 49392
+          protocol: TCP

@@ -315,6 +315,10 @@ data:
         - name: "music.ts.2143.me"
           type: "A"
           value: "192.168.6.6"
+        # btcpay.ts.2143.me (Monero payments of sunspot.pet, lan-only)
+        - name: "btcpay.ts.2143.me"
+          type: "A"
+          value: "192.168.6.6"
         # big-oil.ts.2143.me (book uploads and undelayed books, lan-only)
         - name: "big-oil.ts.2143.me"
           type: "A"

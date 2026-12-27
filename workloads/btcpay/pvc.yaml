@@ -1,0 +1,19 @@
+# BTCPay's data directory and the view-only wallet file. The wallet file also records
+# which addresses were handed out. Losing it risks giving two customers the same
+# address: docs/odoo.md.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: btcpay-data
+  namespace: odoo-labs
+  labels:
+    # Nightly Longhorn backup (workloads/storage/templates/longhorn-backup-job.yaml).
+    recurring-job-group.longhorn.io/default: enabled
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: ["ReadWriteOnce"]
+  storageClassName: longhorn-2
+  resources:
+    requests:
+      storage: 5Gi

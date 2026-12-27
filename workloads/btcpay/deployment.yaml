@@ -1,0 +1,180 @@
+# BTCPay Server for sunspot.pet's Monero payments: no Bitcoin, no NBXplorer.
+#   btcpay  the server, with the Monero plugin (image/Dockerfile)
+#   wallet  monero-wallet-rpc on loopback, with a view-only wallet
+#   poke    the calls the plugin expects from a node of its own (see below)
+# The node is monerod on arch (dotfiles nixos/modules/monerod.nix). 10.42.5.1 is arch's
+# pod gateway: its restricted RPC is reachable from pods only. While arch is off, Monero
+# is unavailable and card payments go on.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: btcpay
+  namespace: odoo-labs
+  labels:
+    app: btcpay
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy:
+    type: Recreate # one wallet file, one writer
+  selector:
+    matchLabels:
+      app: btcpay
+  template:
+    metadata:
+      labels:
+        app: btcpay
+    spec:
+      imagePullSecrets:
+        - name: registry-pull
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      # monero-wallet-rpc saves the wallet when it is told to stop.
+      terminationGracePeriodSeconds: 120
+      # Same placement as Odoo (odoo.affinity).
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: kubernetes.io/arch
+                    operator: In
+                    values: [amd64]
+                  - key: kubernetes.io/hostname
+                    operator: NotIn
+                    values: [closet, arch]
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: kubernetes.io/hostname
+                    operator: In
+                    values: [big]
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 980
+        runAsGroup: 980
+        fsGroup: 980
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # BTCPay loads plugins from its data directory: replace the copy there with the
+        # one this image was built with.
+        - name: plugins
+          image: &btcpay registry.ts.2143.me/2143-labs/btcpay:sha-REPLACED_IN_A6
+          command:
+            - sh
+            - -ec
+            - |
+              mkdir -p /datadir/Plugins
+              rm -rf /datadir/Plugins/BTCPayServer.Plugins.Monero
+              cp -r /opt/plugins/BTCPayServer.Plugins.Monero /datadir/Plugins/
+          securityContext: &locked
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          volumeMounts:
+            - {name: data, mountPath: /datadir, subPath: datadir}
+      containers:
+        - name: btcpay
+          image: *btcpay
+          command: ["dotnet", "BTCPayServer.dll"]
+          workingDir: /app
+          env:
+            - {name: HOME, value: /tmp}
+            - {name: BTCPAY_NETWORK, value: mainnet}
+            - {name: BTCPAY_BIND, value: "0.0.0.0:49392"}
+            - {name: BTCPAY_DATADIR, value: /datadir}
+            - {name: BTCPAY_PLUGINDIR, value: /datadir/Plugins}
+            - {name: BTCPAY_NODEFAULTCHAIN, value: "true"}
+            - {name: BTCPAY_XFORWARDEDPROTO, value: https}
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: btcpay-db-app
+                  key: password
+            - name: BTCPAY_POSTGRES
+              value: User ID=btcpay;Password=$(DB_PASSWORD);Host=btcpay-db-rw;Port=5432;Database=btcpay
+            - {name: BTCPAY_XMR_DAEMON_URI, value: "http://10.42.5.1:18089"}
+            - {name: BTCPAY_XMR_WALLET_DAEMON_URI, value: "http://127.0.0.1:18082"}
+            - {name: BTCPAY_XMR_WALLET_DAEMON_WALLETDIR, value: /wallet}
+            - {name: BTCPAY_SSRFEXCEPTIONS, value: "10.42.5.1:18089;127.0.0.1:18082"}
+          ports:
+            - {name: http, containerPort: 49392}
+          # Answers 200 while the node is away too: card payments and settings still work.
+          readinessProbe:
+            httpGet: {path: /api/v1/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /api/v1/health, port: http}
+            initialDelaySeconds: 120
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          resources:
+            requests: {cpu: 50m, memory: 512Mi}
+            limits: {memory: 1500Mi}
+          securityContext: *locked
+          volumeMounts:
+            - {name: data, mountPath: /datadir, subPath: datadir}
+            - {name: data, mountPath: /wallet, subPath: wallet, readOnly: true}
+        - name: wallet
+          image: &monero docker.io/btcpayserver/monero:0.18.5.5@sha256:61caecccef421194641e59cce5776190de79ad4e7973fef96f30af86e94b07ed
+          command:
+            - monero-wallet-rpc
+            - --non-interactive
+            - --rpc-bind-ip=127.0.0.1
+            - --rpc-bind-port=18082
+            - --disable-rpc-login
+            - --daemon-address=10.42.5.1:18089
+            - --untrusted-daemon
+            - --wallet-dir=/wallet
+            - --log-file=/dev/null
+            - "--tx-notify=/usr/bin/curl -sS -o /dev/null http://127.0.0.1:49392/monerolikedaemoncallback/tx?cryptoCode=xmr&hash=%s"
+          env:
+            - {name: HOME, value: /tmp}
+          resources:
+            requests: {cpu: 20m, memory: 64Mi}
+            limits: {memory: 512Mi}
+          securityContext: *locked
+          volumeMounts:
+            - {name: data, mountPath: /wallet, subPath: wallet}
+        # The plugin counts confirmations only when a node announces a block, and opens the
+        # wallet only when BTCPay starts; the wallet saves new addresses only when told to.
+        # Every 20 s this does all three. It never prints an answer.
+        - name: poke
+          image: *monero
+          command:
+            - sh
+            - -c
+            - |
+              trap 'exit 0' TERM
+              rpc() {
+                curl -s -m 60 -H 'Content-Type: application/json' http://127.0.0.1:18082/json_rpc \
+                  -d "{\"jsonrpc\":\"2.0\",\"id\":\"0\",\"method\":\"$1\",\"params\":$2}"
+              }
+              while :; do
+                sleep 20 & wait $!
+                case "$(rpc get_height '{}')" in
+                  *'"result"'*) rpc store '{}' >/dev/null ;;
+                  *'"error"'*)
+                    if [ -f /wallet/wallet.keys ]; then
+                      rpc open_wallet '{"filename":"wallet","password":""}' >/dev/null
+                    fi ;;
+                esac
+                curl -s -m 10 -o /dev/null 'http://127.0.0.1:49392/monerolikedaemoncallback/block?cryptoCode=xmr&hash=poke'
+              done
+          resources:
+            requests: {cpu: 5m, memory: 16Mi}
+            limits: {memory: 64Mi}
+          securityContext: *locked
+          volumeMounts:
+            - {name: data, mountPath: /wallet, subPath: wallet, readOnly: true}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: btcpay-data

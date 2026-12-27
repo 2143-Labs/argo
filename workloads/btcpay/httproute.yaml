@@ -1,0 +1,30 @@
+# https://btcpay.ts.2143.me: LAN and tailnet only, never a public host. Customers see
+# Monero addresses on sunspot.pet, not here. In default because the wildcard listener
+# admits only default and Middlewares are namespace-local.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: btcpay
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      namespace: default
+      sectionName: ts-2143-me-wildcard-https
+  hostnames:
+    - btcpay.ts.2143.me
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+      backendRefs:
+        - name: btcpay
+          namespace: odoo-labs
+          port: 80

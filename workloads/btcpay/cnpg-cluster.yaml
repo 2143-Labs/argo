@@ -1,0 +1,57 @@
+# BTCPay's database: invoices, the store's settings and the wallet's view key (it can
+# see incoming payments but not spend them). CNPG renders Secret btcpay-db-app, which
+# deployment.yaml reads. docs/adding-a-cnpg-database.md.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: btcpay-db
+  namespace: odoo-labs
+  annotations:
+    # Payment records: an Argo prune must never delete them. Remove only by hand.
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  instances: 2
+  primaryUpdateMethod: switchover
+  # Same placement as odoo-db (workloads/odoo/templates/cnpg-cluster.yaml).
+  affinity:
+    enablePodAntiAffinity: true
+    podAntiAffinityType: required
+    topologyKey: kubernetes.io/hostname
+    nodeAffinity:
+      requiredDuringSchedulingIgnoredDuringExecution:
+        nodeSelectorTerms:
+          - matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: NotIn
+                values: [nas, pite, office]
+      preferredDuringSchedulingIgnoredDuringExecution:
+        - weight: 100
+          preference:
+            matchExpressions:
+              - key: kubernetes.io/hostname
+                operator: In
+                values: [big, closet]
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  storage:
+    size: 5Gi
+    storageClass: longhorn-cnpg
+  walStorage:
+    size: 2Gi
+    storageClass: longhorn-cnpg
+  bootstrap:
+    initdb:
+      database: btcpay
+      owner: btcpay
+  plugins:
+    - name: barman-cloud.cloudnative-pg.io
+      enabled: true
+      isWALArchiver: true
+      parameters:
+        barmanObjectName: btcpay-db-offsite
