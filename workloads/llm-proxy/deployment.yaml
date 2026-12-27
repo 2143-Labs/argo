@@ -58,7 +58,7 @@ spec:
               topologyKey: kubernetes.io/hostname
       containers:
         - name: litellm
-          image: ghcr.io/berriai/litellm:1.110.4
+          image: ghcr.io/berriai/litellm:1.115.1
           ports:
             - containerPort: 4000
               protocol: TCP

@@ -528,6 +528,9 @@ data:
     litellm_settings:
       drop_params: true
       set_verbose: false
+      # Subscription requests log tokens but $0 by default; report an estimated
+      # Gemini API-rate cost where LiteLLM has pricing for the requested model.
+      price_subscriptions_at_api_rates: true
       # Prometheus counters for Mimir (Alloy scrapes /metrics per pod). The
       # callback list is what mounts the endpoint at all
       # (proxy/common_utils/callback_utils.py, initialize_callbacks_on_proxy ->
