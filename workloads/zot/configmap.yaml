@@ -9,7 +9,7 @@ data:
   #                 john2143-com/default/zot-rots4-ci with the job's Forgejo OIDC token)
   #   dotfiles-ci   push/pull 2143-labs/frigate-genai-{genai,ffmpeg} (dotfiles
   #                 build-frigate-genai.yml; OpenBao john2143-com/default/zot-dotfiles-ci)
-  #   argo-ci       push/pull 2143-labs/{odoo,tmodloader,vpn-enroll} (this repo's *-image.yml;
+  #   argo-ci       push/pull 2143-labs/{odoo,btcpay,tmodloader,vpn-enroll} (this repo's *-image.yml;
   #                 OpenBao john2143-com/default/zot-argo-ci)
   #   <name>-ci     push/pull its own repo, for the app repos that build on Forgejo:
   #                 2143-labs/{how-poe-sale,steam-lobby,dino-dash,moss-and-wool,balabusta,
@@ -95,6 +95,12 @@ data:
               ]
             },
             "2143-labs/odoo": {
+              "policies": [
+                {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/btcpay": {
               "policies": [
                 {"users": ["argo-ci"], "actions": ["read", "create", "update"]},
                 {"users": ["cluster-pull"], "actions": ["read"]}
