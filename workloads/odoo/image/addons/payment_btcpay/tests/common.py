@@ -1,5 +1,6 @@
 import time
 from decimal import Decimal
+from urllib.parse import parse_qs, urlsplit
 
 from odoo.addons.payment_btcpay.models.payment_provider import BtcpayUnavailable
 
@@ -15,6 +16,14 @@ class FakeBtcpay:
         if self.down:
             raise BtcpayUnavailable("down")
         parts = path.split("/")
+        if parts[0] == "stores" and method == "GET":
+            query = parse_qs(urlsplit(path).query)
+            return [
+                invoice
+                for invoice in self.invoices.values()
+                if invoice["metadata"]["orderId"] in query["orderId"]
+                and invoice["status"] in query["status"]
+            ]
         if parts[0] == "stores":
             invoice_id = "inv%d" % (len(self.invoices) + 1)
             self.invoices[invoice_id] = {
@@ -24,6 +33,7 @@ class FakeBtcpay:
                 + 60 * payload["checkout"]["expirationMinutes"],
                 "amount": payload["amount"],
                 "currency": payload["currency"],
+                "metadata": payload["metadata"],
                 "payload": payload,
                 "paid": Decimal(0),
             }

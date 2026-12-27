@@ -1,7 +1,9 @@
 import logging
 import os
+import time
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
 
 import psycopg2
 from markupsafe import Markup
@@ -17,6 +19,9 @@ METHOD = "XMR-CHAIN"
 PRICE_MINUTES = 15
 # How long BTCPay, and the cron here, keep watching an address after its price expired.
 MONITORING_MINUTES = 24 * 60
+# An invoice left over from a rolled back request is used if its price still
+# holds for at least this long.
+REUSE_SECONDS = 10 * 60
 WATCH_CANCELLED = timedelta(days=2)
 
 
@@ -49,11 +54,25 @@ class PaymentTransaction(models.Model):
         store = os.environ.get("BTCPAY_STORE_ID")
         if not store:
             raise BtcpayUnavailable("BTCPay is not set up")
+        path = "stores/%s/invoices" % store
+        amount = "%.*f" % (self.currency_id.decimal_places, self.amount)
+        # Odoo runs a request again after a database conflict. The transaction is
+        # rolled back, the invoice at BTCPay is not: look for it first.
+        query = urlencode({"orderId": self.reference, "status": "New"})
+        for invoice in self.provider_id._btcpay_request("GET", "%s?%s" % (path, query)):
+            if (
+                (invoice.get("metadata") or {}).get("orderId") == self.reference
+                and invoice["currency"] == self.currency_id.name
+                and Decimal(str(invoice["amount"])) == Decimal(amount)
+                and int(invoice["expirationTime"]) - time.time() > REUSE_SECONDS
+            ):
+                self.provider_reference = invoice["id"]
+                return
         invoice = self.provider_id._btcpay_request(
             "POST",
-            "stores/%s/invoices" % store,
+            path,
             {
-                "amount": "%.*f" % (self.currency_id.decimal_places, self.amount),
+                "amount": amount,
                 "currency": self.currency_id.name,
                 "metadata": {"orderId": self.reference},
                 "checkout": {
