@@ -19,6 +19,8 @@ _logger = logging.getLogger(__name__)
 COMMITTED = ("pending", "authorized", "done")
 # Stripe statuses of the same (payment_stripe/const.py STATUS_MAPPING).
 INTENT_COMMITTED = ("processing", "requires_capture", "succeeded")
+# PayPal order statuses in which the customer can still approve or pay.
+PAYPAL_PAYABLE = ("CREATED", "PAYER_ACTION_REQUIRED", "APPROVED")
 
 
 class PaymentInProgress(Exception):
@@ -26,7 +28,14 @@ class PaymentInProgress(Exception):
 
 
 class PaymentUnavailable(Exception):
-    """Stripe or BTCPay did not answer, or refused the request."""
+    """Stripe, PayPal or BTCPay did not answer, or refused the request."""
+
+
+def _paypal_capture(order):
+    """The payment inside a PayPal order, or None if it was never captured."""
+    units = order.get("purchase_units") or [{}]
+    captures = (units[0].get("payments") or {}).get("captures") or [None]
+    return captures[0]
 
 
 class SaleOrder(models.Model):
@@ -90,6 +99,8 @@ class SaleOrder(models.Model):
     def _sunspot_release_payment(self):
         """Cancel this cart's payment attempts, at Stripe or BTCPay as well as here.
 
+        PayPal needs no call: only our own capture route can take that money.
+
         Cancelling only in Odoo would leave the PaymentIntent payable from a tab
         that is still open: the customer is charged the old total, and Odoo
         refuses to move the cancelled transaction to done.
@@ -101,6 +112,12 @@ class SaleOrder(models.Model):
                 raise PaymentUnavailable() from error
             if not released:
                 raise PaymentInProgress()
+        for tx in self._sunspot_open_payments("paypal"):
+            tx._sunspot_paypal_sync()
+            if tx.state in COMMITTED:
+                raise PaymentInProgress()
+            if tx.state != "cancel":
+                tx._set_canceled(extra_allowed_states=("error",))
         for tx in self._sunspot_open_payments("stripe"):
             intent = self._sunspot_intent(tx)
             if intent["status"] in INTENT_COMMITTED:
@@ -139,6 +156,68 @@ class SaleOrder(models.Model):
         # "pi_123_secret_456" -> "pi_123", what Odoo itself stores on notification.
         tx.provider_reference = secret.split("_secret_")[0]
         return secret
+
+    def _sunspot_paypal_provider(self):
+        """The PayPal provider, if the shop may offer it.
+
+        Not a sandbox PayPal on a live store: it would give the goods away.
+        """
+        providers = self.env["payment.provider"].search(
+            [
+                ("code", "in", ("paypal", "stripe")),
+                ("state", "in", ("test", "enabled")),
+                ("is_published", "=", True),
+                ("company_id", "=", self.company_id.id),
+            ]
+        )
+        paypal = providers.filtered(lambda provider: provider.code == "paypal")[:1]
+        if paypal.state == "test" and "enabled" in (providers - paypal).mapped("state"):
+            return paypal.browse()
+        return paypal
+
+    def _sunspot_paypal_order(self, create_transaction):
+        """Id of the one payable PayPal order of this order, new or still good."""
+        for tx in self._sunspot_open_payments("paypal"):
+            status = tx._sunspot_paypal_sync()
+            if tx.state in COMMITTED:
+                raise PaymentInProgress()
+            if status in PAYPAL_PAYABLE and not self.currency_id.compare_amounts(
+                tx.amount, self.amount_total
+            ):
+                return tx.provider_reference
+        self._sunspot_release_payment()
+        tx = create_transaction()
+        try:
+            tx.provider_reference = tx._get_processing_values()["order_id"]
+        except (ValidationError, requests.RequestException) as error:
+            _logger.warning("sunspot_shop: no PayPal order for %s", tx.reference)
+            raise PaymentUnavailable() from error
+        return tx.provider_reference
+
+    def _sunspot_paypal_capture(self):
+        """Take the money the customer has just approved at PayPal.
+
+        Returns "captured", "declined", or None without an attempt to capture.
+        """
+        tx = self._sunspot_open_payments("paypal")[-1:]
+        if not tx:
+            return None
+        status, body = tx._sunspot_paypal_request(
+            "POST",
+            "/v2/checkout/orders/%s/capture" % tx.provider_reference,
+            key=payment_utils.generate_idempotency_key(tx, scope="sunspot_capture"),
+        )
+        capture = _paypal_capture(body) if status < 300 else None
+        if capture:
+            tx._sunspot_paypal_apply(capture)
+        else:
+            tx._sunspot_paypal_sync()  # it may have been captured before
+        if tx.state in COMMITTED:
+            self.env.ref("payment.cron_post_process_payment_tx")._trigger()
+            return "captured"
+        if tx.state != "cancel":
+            tx._set_canceled(extra_allowed_states=("error",))
+        return "declined"
 
     def _sunspot_monero_provider(self):
         """The BTCPay provider, if this customer may pay with Monero.
@@ -232,6 +311,8 @@ class SaleOrder(models.Model):
                 raise PaymentUnavailable() from error
             if invoice["status"] == "New":
                 crypto = self._sunspot_crypto_values(invoice)
+        for tx in self._sunspot_open_payments("paypal"):
+            tx._sunspot_paypal_sync()
         for tx in self._sunspot_open_payments("stripe"):
             try:
                 intent = self._sunspot_intent(tx)
@@ -255,12 +336,14 @@ class SaleOrder(models.Model):
         return crypto
 
     def _sunspot_method(self):
-        """How the customer is paying, or paid: "card", "monero" or None."""
+        """How the customer is paying, or paid: "card", "paypal", "monero" or None."""
         payments = self._sunspot_payments().filtered(
             lambda tx: tx.state != "cancel" or tx.btcpay_needs_review
         )
         payment = (payments.filtered(lambda tx: tx.state == "done") or payments)[-1:]
-        return {"stripe": "card", "btcpay": "monero"}.get(payment.provider_code)
+        return {"stripe": "card", "paypal": "paypal", "btcpay": "monero"}.get(
+            payment.provider_code
+        )
 
     def _sunspot_status(self):
         if self.state == "cancel":
