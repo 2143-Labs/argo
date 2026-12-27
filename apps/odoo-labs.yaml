@@ -40,7 +40,7 @@ spec:
         - { name: shop, value: "true" }
         - { name: btcpay, value: "true" }
         # The shared image in values.yaml has no sunspot_shop yet; drop this once it does.
-        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-7c9fee1b158bbf5e23f18470f0a059ad78b3e2b0 }
+        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-9522ccda687dc652b56f0c4a5e7bf7bc0c720521 }
   destination:
     server: https://kubernetes.default.svc
     namespace: odoo-labs
