@@ -136,6 +136,7 @@ With `turn` set for the instance, each call gets 6-hour TURN credentials for the
   - *Leave off until products ship from stock:* Affirm and Afterpay, which do not allow pre-orders, and live PayPal, whose policy bars taking money for goods the seller does not have yet.
 - **PayPal.** Payment Providers > PayPal, with the app's Client ID and Client Secret. The store offers it when the provider is published and in `Test Mode` (PayPal's sandbox) or `Enabled`, but never in `Test Mode` while Stripe is `Enabled`.
   - *No webhook.* Do not generate one: the addon takes the payment and checks PayPal itself, and Odoo's webhook marks orders paid while PayPal still holds the money. The scheduled action `PayPal: check payments` finishes held payments every ten minutes.
+  - *Switching it off.* Unpublish the provider. Setting live PayPal to `Disabled` makes Odoo ask PayPal's sandbox instead, so payments in progress can no longer be checked and carts with an open PayPal payment cannot be changed.
   - *Refunds* are made in PayPal, then booked by hand in Odoo.
   - *Going from sandbox to live.* Odoo keeps PayPal's access token for up to nine hours, so for that long after the switch PayPal may refuse it and the store says that payment is unavailable.
 - **Monero.** `workloads/btcpay` (BTCPay Server at <https://btcpay.ts.2143.me>, LAN and tailnet only) makes the addresses and watches for payments, using `monerod` on `arch` (`nixos/modules/monerod.nix` in the dotfiles repo). No server holds a key that can spend: the wallet's 25 words exist only on paper.
