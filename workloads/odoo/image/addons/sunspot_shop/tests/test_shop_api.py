@@ -3,9 +3,12 @@ import os
 from unittest.mock import patch
 
 from odoo.exceptions import ValidationError
+from odoo.fields import Command
 from odoo.tests import tagged
 from odoo.tests.common import HttpCase
 from odoo.tools import mute_logger
+
+from odoo.addons.payment_btcpay.tests.common import patch_btcpay
 
 API = "/sunspot-shop/api/v1"
 KEY = "test-key"
@@ -62,7 +65,7 @@ class TestSunspotShop(HttpCase):
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
-        key = patch.dict(os.environ, {"SUNSPOT_SHOP_API_KEY": KEY})
+        key = patch.dict(os.environ, {"SUNSPOT_SHOP_API_KEY": KEY, "BTCPAY_STORE_ID": "store"})
         # Not start(): HttpCase inspects every started patch, and fails on a dict one.
         cls.enterClassContext(key)
         cls.provider = cls.env.ref("payment.payment_provider_stripe")
@@ -76,6 +79,7 @@ class TestSunspotShop(HttpCase):
             }
         )
         cls.provider.payment_method_ids.filtered(lambda m: m.code == "card").active = True
+        cls.monero = cls.env.ref("payment_btcpay.payment_provider_btcpay")
 
     def setUp(self):
         super().setUp()
@@ -86,6 +90,8 @@ class TestSunspotShop(HttpCase):
             "_stripe_make_request",
             lambda provider, *args, **kwargs: fake.request(provider, *args, **kwargs),
         )
+
+        self.btcpay = patch_btcpay(self)
 
     def call(self, path, body=None, status=200, key=KEY):
         headers = {"X-Sunspot-Shop-Key": key} if key is not None else {}
@@ -348,3 +354,183 @@ class TestSunspotShop(HttpCase):
         product = self.variant("SUN-SPOT-MESH-L")
         self.call("/cart/update", {"token": token, "product_id": product, "qty": 2}, status=503)
         self.assertEqual(self.order(token).amount_total, 120)
+
+    # Monero: 1 XMR is 100 USD, so the 120 USD collar costs 1.2 XMR.
+
+    def monero_order(self):
+        """A checked out order with a Monero price on screen."""
+        self.monero.state = "enabled"
+        token = self.checked_out()
+        self.call("/payment/crypto", {"token": token})
+        return token
+
+    def test_who_is_offered_monero(self):
+        self.env["res.users"].create(
+            {
+                "name": "Staff",
+                "login": "staff-login@example.com",
+                "email": "Staff <staff@example.com>",
+                "groups_id": [Command.set(self.env.ref("base.group_user").ids)],
+            }
+        )
+        portal = self.env["res.users"].create(
+            {
+                "name": "Portal",
+                "login": "portal@example.com",
+                "groups_id": [Command.set(self.env.ref("base.group_portal").ids)],
+            }
+        )
+        self.assertTrue(portal.share)
+        self.assertEqual(self.monero.state, "disabled")
+        everyone = ("ada@example.com", "portal@example.com")
+        staff = ("staff@example.com", "STAFF@example.com", "staff-login@example.com")
+        for state, offered in (("disabled", ()), ("test", staff), ("enabled", staff + everyone)):
+            self.monero.write({"state": state, "is_published": state == "enabled"})
+            for email in staff + everyone:
+                with self.subTest(state=state, email=email):
+                    token = self.add()["token"]
+                    cart = self.call("/checkout", {"token": token, **ADDRESS, "email": email})
+                    methods = ["card", "monero"] if email in offered else ["card"]
+                    self.assertEqual(cart["payment_methods"], methods)
+                    if email in offered:
+                        self.call("/payment/crypto", {"token": token})
+                    else:
+                        error = self.call("/payment/crypto", {"token": token}, status=503)
+                        self.assertEqual(error["error"], "Monero is not available")
+
+    def test_crypto_needs_the_same_as_a_card(self):
+        self.monero.state = "enabled"
+        self.call("/payment/crypto", {"token": "nope"}, status=422)
+        token = self.add()["token"]
+        self.call("/payment/crypto", {"token": token}, status=422)
+        self.call("/payment/crypto", {"token": token}, status=401, key="wrong")
+        self.assertFalse(self.btcpay.invoices)
+
+    def test_one_payable_invoice_per_order(self):
+        self.monero.state = "enabled"
+        token = self.checked_out()
+        first = self.call("/payment/crypto", {"token": token})
+        self.assertEqual(
+            {k: first[k] for k in ("amount_due", "amount_paid", "currency", "order_total")},
+            {"amount_due": "1.2", "amount_paid": "0", "currency": "XMR", "order_total": "120.00"},
+        )
+        self.assertTrue(first["uri"].startswith("monero:" + first["address"]))
+        self.assertEqual(self.call("/payment/crypto", {"token": token}), first)
+        status = self.call("/order?token=" + token)
+        self.assertEqual(
+            (status["status"], status["method"], status["crypto"]), ("unpaid", "monero", first)
+        )
+        self.assertEqual(self.btcpay.payable(), ["inv1"])
+        # The price ran out, whether or not BTCPay has noticed yet.
+        self.btcpay.invoices["inv1"]["expirationTime"] = 1
+        self.call("/payment/crypto", {"token": token})
+        self.assertEqual(self.btcpay.payable(), ["inv2"])
+        self.btcpay.invoices["inv2"]["status"] = "Expired"
+        status = self.call("/order?token=" + token)
+        self.assertEqual(
+            (status["status"], status["method"], status["crypto"]), ("unpaid", None, None)
+        )
+        self.call("/payment/crypto", {"token": token})
+        self.assertEqual(self.btcpay.payable(), ["inv3"])
+
+    def test_switching_between_card_and_monero(self):
+        self.monero.state = "enabled"
+        token = self.checked_out()
+        for round_ in range(1, 3):
+            self.call("/payment/intent", {"token": token})
+            self.assertEqual((len(self.stripe.payable()), self.btcpay.payable()), (1, []))
+            self.assertEqual(self.call("/order?token=" + token)["method"], "card")
+            self.call("/payment/crypto", {"token": token})
+            self.assertEqual(
+                (self.stripe.payable(), self.btcpay.payable()), ([], ["inv%d" % round_])
+            )
+        self.call("/payment/intent", {"token": token})
+        self.stripe.intents["pi_3"]["status"] = "succeeded"
+        self.call("/payment/crypto", {"token": token}, status=409)
+        status = self.call("/order?token=" + token)
+        self.assertEqual((status["status"], status["method"]), ("paid", "card"))
+        self.assertEqual(self.btcpay.payable(), [])
+
+    def test_cart_change_and_monero(self):
+        token = self.monero_order()
+        self.add(qty=2, token=token)
+        self.assertEqual(self.btcpay.payable(), [])
+        self.assertEqual(self.call("/payment/crypto", {"token": token})["amount_due"], "2.4")
+        self.btcpay.pay("inv2", "0.4")
+        product = self.variant("SUN-SPOT-MESH-L")
+        self.call("/cart/update", {"token": token, "product_id": product, "qty": 1}, status=409)
+        self.call("/cart/clear", {"token": token}, status=409)
+        self.call("/checkout", {"token": token, **ADDRESS}, status=409)
+        self.call("/payment/intent", {"token": token}, status=409)
+        self.assertEqual(self.order(token).amount_total, 240)
+        # Still on offer: the customer can send the rest.
+        crypto = self.call("/order?token=" + token)["crypto"]
+        self.assertEqual((crypto["amount_due"], crypto["amount_paid"]), ("2", "0.4"))
+        self.assertEqual(self.call("/payment/crypto", {"token": token}), crypto)
+
+    @mute_logger("odoo.addons.mail.models.mail_mail")
+    def test_monero_is_paid(self):
+        token = self.monero_order()
+        self.btcpay.pay("inv1", "1.2", "Processing")
+        status = self.call("/order?token=" + token)
+        self.assertEqual(
+            (status["status"], status["method"], status["crypto"]), ("processing", "monero", None)
+        )
+        order = self.order(token)
+        order.transaction_ids._post_process()
+        self.assertEqual(self.call("/order?token=" + token)["status"], "processing")
+        self.call("/payment/crypto", {"token": token}, status=409)
+        self.btcpay.invoices["inv1"]["status"] = "Settled"
+        self.env["payment.transaction"]._cron_btcpay_sync()
+        order.transaction_ids._post_process()
+        status = self.call("/order?token=" + token)
+        self.assertEqual((status["status"], status["paid"]), ("paid", True))
+        self.assertEqual((order.state, order.transaction_ids.payment_id.amount), ("sale", 120))
+
+    def test_part_payment_that_expires(self):
+        token = self.monero_order()
+        self.btcpay.pay("inv1", "0.4", "Expired")
+        for _again in range(2):
+            status = self.call("/order?token=" + token)
+            self.assertEqual((status["status"], status["method"]), ("review", "monero"))
+        self.assertEqual(len(self.order(token).activity_ids), 1)
+        for path in ("/payment/crypto", "/payment/intent"):
+            self.call(path, {"token": token}, status=409)
+
+    def test_late_payment(self):
+        """Money sent to an address the customer had already moved on from."""
+        token = self.monero_order()
+        self.call("/payment/intent", {"token": token})
+        self.btcpay.pay("inv1", "1.2")
+        self.env["payment.transaction"]._cron_btcpay_sync()
+        self.assertEqual(self.call("/order?token=" + token)["status"], "review")
+        self.call("/payment/intent", {"token": token}, status=409)
+        self.assertEqual(self.call("/cart?token=" + token)["lines"], [])
+        # The card payment that was already open went through as well.
+        self.stripe.intents["pi_1"]["status"] = "succeeded"
+        status = self.call("/order?token=" + token)
+        self.assertEqual((status["status"], status["method"]), ("paid", "card"))
+        self.env["payment.transaction"]._cron_btcpay_sync()
+        order = self.order(token)
+        self.assertEqual(order.transaction_ids.sorted("id").mapped("state"), ["cancel", "done"])
+        self.assertEqual(len(order.activity_ids), 1)
+
+    def test_btcpay_is_down(self):
+        self.monero.state = "enabled"
+        token = self.checked_out()
+        self.btcpay.down = True
+        error = self.call("/payment/crypto", {"token": token}, status=503)
+        self.assertEqual(error["error"], "Payment is temporarily unavailable")
+        self.assertFalse(self.order(token).transaction_ids)
+        self.call("/payment/intent", {"token": token})
+        self.assertEqual(len(self.stripe.payable()), 1)
+        self.call("/payment/crypto", {"token": token}, status=503)
+        self.call("/payment/intent", {"token": token})
+        self.assertEqual(len(self.stripe.payable()), 1)
+        self.stripe.intents[self.stripe.payable()[0]["id"]]["status"] = "succeeded"
+        self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
+        # A price already on screen must not look expired.
+        self.btcpay.down = False
+        token = self.monero_order()
+        self.btcpay.down = True
+        self.call("/order?token=" + token, status=503)

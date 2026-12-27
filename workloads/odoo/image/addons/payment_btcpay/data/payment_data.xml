@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo noupdate="1">
+    <record id="payment_method_monero" model="payment.method">
+        <field name="name">Monero</field>
+        <field name="code">monero</field>
+        <field name="sequence">1000</field>
+        <field name="active">False</field>
+        <field name="image" type="base64" file="payment_btcpay/static/img/monero.png" />
+        <field name="support_refund">none</field>
+    </record>
+
+    <record id="payment_provider_btcpay" model="payment.provider">
+        <field name="name">Monero (BTCPay)</field>
+        <field name="code">btcpay</field>
+        <field name="state">disabled</field>
+        <field name="is_published" eval="False" />
+        <field name="image_128" type="base64" file="payment_btcpay/static/img/monero.png" />
+        <field name="module_id" ref="base.module_payment_btcpay" />
+        <field name="payment_method_ids" eval="[Command.set([ref('payment_method_monero')])]" />
+    </record>
+
+    <record id="ir_cron_btcpay_sync" model="ir.cron">
+        <field name="name">BTCPay: check payments</field>
+        <field name="model_id" ref="payment.model_payment_transaction" />
+        <field name="state">code</field>
+        <field name="code">model._cron_btcpay_sync()</field>
+        <field name="interval_number">1</field>
+        <field name="interval_type">minutes</field>
+    </record>
+</odoo>

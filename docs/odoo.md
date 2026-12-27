@@ -134,7 +134,7 @@ With `turn` set for the instance, each call gets 6-hour TURN credentials for the
 - **Payments.** Invoicing > Configuration > Payment Providers > Stripe. State `Test Mode` makes the store say that nothing is charged. An order has at most one payable PaymentIntent: changing the cart or address cancels it at Stripe too. Before switching to live keys, delete the draft orders made in test mode (their intents do not exist in live mode).
 - **Bans.** `/sunspot-shop` and `/payment/stripe/webhook` never IP-ban: all customers arrive from one cloud address, and a blocked webhook leaves paid orders unpaid.
 
-Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop --stop-after-init`.
+Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop,/payment_btcpay --stop-after-init`.
 
 ## Staff
 
