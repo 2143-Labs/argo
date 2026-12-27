@@ -61,7 +61,7 @@ spec:
         # BTCPay loads plugins from its data directory: replace the copy there with the
         # one this image was built with.
         - name: plugins
-          image: &btcpay registry.ts.2143.me/2143-labs/btcpay:sha-REPLACED_IN_A6
+          image: &btcpay registry.ts.2143.me/2143-labs/btcpay:sha-9697d626210bfb8c5749ea922604120b7a638192
           command:
             - sh
             - -ec
