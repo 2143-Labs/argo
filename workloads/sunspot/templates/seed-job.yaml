@@ -1,0 +1,75 @@
+{{- $ns := required "namespace is required" .Values.namespace }}
+# Creates the account, family and staff session a test server starts with: the five
+# inserts of ensure_session() in tests/hil/bench-server.py of 2143-Labs/sunspot.
+# Runs as an Argo CD Sync hook at wave 1, after the Deployment is healthy, so the
+# server's migrations have made the tables. Idempotent: ON CONFLICT DO NOTHING.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: seed
+  namespace: {{ $ns }}
+  labels:
+    app: sunspot-seed
+  annotations:
+    argocd.argoproj.io/hook: Sync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  backoffLimit: 10
+  activeDeadlineSeconds: 600
+  template:
+    metadata:
+      labels:
+        app: sunspot-seed
+    spec:
+      restartPolicy: OnFailure
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: seed
+          image: ghcr.io/cloudnative-pg/postgresql:16.6
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sunspot-db-app
+                  key: uri
+            - name: SESSION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: sunspot-server
+                  key: session_token
+          command: ["/bin/sh", "-c"]
+          args:
+            - |-
+              set -eu
+              psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -v token="$SESSION_TOKEN" <<'SQL'
+              INSERT INTO users (id, name, staff, created_at)
+              VALUES ('bench', 'Bench', TRUE, floor(extract(epoch from now()))::bigint)
+              ON CONFLICT DO NOTHING;
+              INSERT INTO identities (id, provider, subject, user_id, created_at)
+              VALUES ('bench', 'pocketid', 'bench', 'bench', floor(extract(epoch from now()))::bigint)
+              ON CONFLICT DO NOTHING;
+              INSERT INTO families (id, name, created_at)
+              VALUES ('bench', 'Bench', floor(extract(epoch from now()))::bigint)
+              ON CONFLICT DO NOTHING;
+              INSERT INTO members (family_id, user_id, role, created_at)
+              VALUES ('bench', 'bench', 'manager', floor(extract(epoch from now()))::bigint)
+              ON CONFLICT DO NOTHING;
+              INSERT INTO user_sessions (token_hash, user_id, staff, expires_at)
+              VALUES (encode(sha256(convert_to(:'token', 'UTF8')), 'hex'), 'bench', TRUE,
+                      floor(extract(epoch from now()))::bigint + 365 * 86400)
+              ON CONFLICT DO NOTHING;
+              SQL
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 200m, memory: 128Mi}

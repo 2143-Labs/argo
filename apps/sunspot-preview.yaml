@@ -1,0 +1,71 @@
+# One Application per open pull request in 2143-Labs/sunspot (private, on Forgejo
+# git.2143.me) carrying the label preview, served at https://sunspot-{N}.john2143.com.
+#
+# The chart lives here (workloads/sunspot), not in sunspot: the AppProject does not
+# allow that repo as a source. The image is sunspot CI's server-pr-<N>-<head sha> tag
+# on registry.ts.2143.me/2143-labs/sunspot (same-repo PRs only), pushed by
+# .github/workflows/preview.yml, so a PR has no working server until that workflow
+# publishes the image for its head. Each preview gets its own namespace, CNPG database
+# on longhorn (deleted with the pull request), secrets from OpenBao's shared
+# sunspot-preview domain and a UDP port in 38000-38999 on 192.168.6.33. Removing the
+# preview label or closing the PR prunes the namespace, database and routes.
+# Pattern copied from rots-web-preview.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sunspot-preview
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
+          owner: 2143-Labs
+          repo: sunspot
+          # Only labelled pull requests get a test server. Removing the label prunes it.
+          labels: [preview]
+          tokenRef: { secretName: forgejo-token, key: token }
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: 'sunspot-pr-{{.number}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://git.2143.me/2143-Labs/argo.git
+        targetRevision: HEAD
+        path: workloads/sunspot
+        helm:
+          parameters:
+            - { name: namespace, value: 'sunspot-pr-{{.number}}' }
+            - { name: host, value: 'sunspot-{{.number}}.john2143.com' }
+            - { name: image.tag, value: 'server-pr-{{.number}}-{{.head_sha}}' }
+            # .number is a string in the pullRequest generator, hence atoi.
+            - { name: udpPort, value: '{{ add 38000 (mod (atoi .number) 1000) }}' }
+            - { name: db.storageClass, value: longhorn }
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'sunspot-pr-{{.number}}'
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Gateway API defaulting (see status-design.yaml).
+          jqPathExpressions:
+            - .spec.parentRefs[].group
+            - .spec.parentRefs[].kind
+            - .spec.rules[].backendRefs[].group
+            - .spec.rules[].backendRefs[].kind
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

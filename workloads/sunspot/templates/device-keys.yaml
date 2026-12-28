@@ -1,0 +1,27 @@
+{{- $ns := required "namespace is required" .Values.namespace }}
+# Secret device-keys from OpenBao shared/sunspot-preview/device-keys: one property
+# per collar identity, each a 32-hex factory key. The server mounts this at /keys;
+# one file per collar, named by its identity (scripts/bao-sunspot-preview.sh seeds
+# the sixteen identities 2143000000000f00 to 2143000000000f0f).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: device-keys
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-shared-sunspot-preview
+    kind: ClusterSecretStore
+  target:
+    name: device-keys
+    creationPolicy: Owner
+  data:
+{{- range $i := untilStep 0 16 1 }}
+    - secretKey: "2143000000000f{{ printf "%02x" $i }}"
+      remoteRef:
+        key: shared/sunspot-preview/device-keys
+        property: "2143000000000f{{ printf "%02x" $i }}"
+{{- end }}

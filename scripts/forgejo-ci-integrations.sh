@@ -70,6 +70,7 @@ fj balabusta-fj  2143-Labs/balabusta       139        ref=refs/heads/main event_
 fj listen-brick-fj John2143/listen-brick     140        ref=refs/heads/main event_name=push
 fj steam-lobby-fj 2143-Labs/steam-lobby      142        ref=refs/heads/production event_name=push
 fj john2143.com-fj John2143/john2143.com      145        ref=refs/heads/production event_name=push
+fj sunspot       2143-Labs/sunspot           42         ref=refs/heads/main event_name=push
 pkg john2143.com-pkg John2143/john2143.com    145        ref=refs/heads/production event_name=push
 pkg 2143-k8s-pkg 2143-Labs/2143-k8s         146        ref=refs/heads/main event_name=push,schedule,workflow_dispatch
 REPO=2143-Labs/2143-k8s fj site-fj 2143-Labs/site 147   ref=refs/heads/main event_name=push

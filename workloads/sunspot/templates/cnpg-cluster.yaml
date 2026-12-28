@@ -1,0 +1,30 @@
+{{- $ns := required "namespace is required" .Values.namespace }}
+{{- $storageClass := required "db.storageClass is required" .Values.db.storageClass }}
+# Throwaway PostgreSQL for the test server. One instance: preview data is throwaway
+# and deleted with the namespace; sunspot-nonprod is a test server too. No backups.
+# Previews use longhorn (reclaimPolicy Delete), so the data goes with the pull
+# request; nonprod uses longhorn-cnpg.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: sunspot-db
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  instances: 1
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.6
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+  storage:
+    size: 2Gi
+    storageClass: {{ $storageClass }}
+  bootstrap:
+    initdb:
+      database: sunspot
+      owner: sunspot

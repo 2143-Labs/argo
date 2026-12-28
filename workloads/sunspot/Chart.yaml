@@ -1,0 +1,7 @@
+apiVersion: v2
+name: sunspot
+description: Sunspot device server and app (2143-Labs/sunspot); test copies for pull requests and main
+type: application
+version: 0.1.0
+# Every empty value is set by apps/sunspot-preview.yaml (per pull request) or
+# apps/sunspot-nonprod.yaml (main); the templates fail to render if one is empty.

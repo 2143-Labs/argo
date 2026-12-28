@@ -13,8 +13,8 @@ data:
   #                 OpenBao john2143-com/default/zot-argo-ci)
   #   <name>-ci     push/pull its own repo, for the app repos that build on Forgejo:
   #                 2143-labs/{how-poe-sale,steam-lobby,dino-dash,moss-and-wool,balabusta,
-  #                 big-oil} and john2143/{listen-brick,photo-streams} (OpenBao
-  #                 john2143-com/default/zot-<name>-ci, made by scripts/zot-ci-users.sh)
+  #                 big-oil} and john2143/{listen-brick,photo-streams}, 2143-labs/sunspot
+  #                 (OpenBao john2143-com/default/zot-<name>-ci, made by scripts/zot-ci-users.sh)
   #   cluster-pull  read-only on every repo (imagePullSecrets; OpenBao shared/registry/zot-cluster-pull).
   #                 zot applies only the longest matching pattern, so a repo with its own entry
   #                 must list cluster-pull again; "**" covers only repos without one.
@@ -23,7 +23,10 @@ data:
   # else in that repo goes at the next GC, so every component rots4 CI publishes (its IMAGES
   # list in .github/workflows/build_nix.yml) needs a keepTags entry here, or prod loses its
   # image the day after it is pushed. The frigate-genai, odoo, tmodloader and vpn-enroll
-  # repos keep every tag, as do all other repos (last policy).
+  # repos keep every tag, as do all other repos (last policy). The sunspot repo keeps
+  # per-commit PR tags server-pr-<N>-<head sha> for 14 days after their last push or
+  # pull, and the 20 newest server-main-<sha7> tags; every other sunspot tag goes at
+  # the next GC (sunspot .github/workflows/preview.yml pushes them).
   # `render` is the demo renderer image (component render in that IMAGES list): the 20 newest
   # render-<sha7> tags, plus render-latest, a moving tag the render worker falls back to when
   # a recording's own build image is gone (its pattern keeps no count, so it never expires).
@@ -63,6 +66,15 @@ data:
                 "2143-labs/vpn-enroll"
               ],
               "keepTags": [{"patterns": [".*"]}]
+            },
+            {
+              "repositories": ["2143-labs/sunspot"],
+              "deleteReferrers": true,
+              "deleteUntagged": true,
+              "keepTags": [
+                {"patterns": ["^server-pr-[0-9]+-[0-9a-f]{40}$"], "pushedWithin": "336h", "pulledWithin": "336h"},
+                {"patterns": ["^server-main-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20}
+              ]
             },
             {"repositories": ["**"], "keepTags": [{"patterns": [".*"]}]}
           ]
@@ -163,6 +175,12 @@ data:
             "john2143/photo-streams": {
               "policies": [
                 {"users": ["photo-streams-ci"], "actions": ["read", "create", "update"]},
+                {"users": ["cluster-pull"], "actions": ["read"]}
+              ]
+            },
+            "2143-labs/sunspot": {
+              "policies": [
+                {"users": ["sunspot-ci"], "actions": ["read", "create", "update"]},
                 {"users": ["cluster-pull"], "actions": ["read"]}
               ]
             }

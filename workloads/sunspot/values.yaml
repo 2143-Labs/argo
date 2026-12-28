@@ -1,0 +1,15 @@
+# Sunspot device server test copies: one per labelled pull request
+# (apps/sunspot-preview.yaml) and one for main (apps/sunspot-nonprod.yaml).
+# Every empty string is required and set by those Applications.
+namespace: ""   # sunspot-pr-<N> or sunspot-nonprod; also the HTTPRoute name in `default`
+host: ""        # sunspot-<N>.john2143.com or sunspot.john2143.com
+image:
+  repository: registry.ts.2143.me/2143-labs/sunspot
+  tag: ""       # server-pr-<N>-<head sha> (preview) or server-main-<sha7> (main)
+# UDP port for the collars, on the shared 192.168.6.33 address
+# (docs/network-edge.md). 38000 + (N mod 1000) for a preview; 39000 for main.
+udpPort: ""
+db:
+  # Throwaway previews use longhorn (reclaimPolicy Delete, so test data goes
+  # with the pull request); sunspot-nonprod uses longhorn-cnpg like production.
+  storageClass: ""

@@ -1,0 +1,108 @@
+{{- $ns := required "namespace is required" .Values.namespace }}
+{{- $host := required "host is required" .Values.host }}
+{{- $tag := required "image.tag is required" .Values.image.tag }}
+{{- $udpPort := required "udpPort is required" .Values.udpPort }}
+# The Sunspot device server and app, as tenant-sunspot/deploy/device/deployment.yaml
+# runs production, with a throwaway database and secrets from OpenBao's shared
+# sunspot-preview domain. One writer to the database, so never two pods.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: sunspot
+  namespace: {{ $ns }}
+  labels:
+    app: sunspot
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  revisionHistoryLimit: 3
+  selector:
+    matchLabels:
+      app: sunspot
+  template:
+    metadata:
+      labels:
+        app: sunspot
+    spec:
+      imagePullSecrets:
+        - name: registry-pull
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      # Required: the image is amd64 only, and node pite is arm64.
+      affinity:
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions:
+                  - key: workload-type
+                    operator: In
+                    values: [general]
+      containers:
+        - name: sunspot
+          image: "{{ .Values.image.repository }}:{{ $tag }}"
+          # Tags are commit-specific and never move.
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: SUNSPOT_LISTEN, value: "0.0.0.0:8080"}
+            - {name: SUNSPOT_UDP_LISTEN, value: "0.0.0.0:2143"}
+            - name: SUNSPOT_DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: sunspot-db-app
+                  key: uri
+            - {name: SUNSPOT_KEYS_DIR, value: /keys}
+            - {name: SUNSPOT_DATA_KEY_FILE, value: /data-key/data_key}
+            - {name: SUNSPOT_OWNER_KEYS, value: "1"}
+            - {name: SUNSPOT_DB_METRICS_URL, value: "http://sunspot-db-metrics:9187/metrics"}
+            # The cluster's pods and nodes: only from them is X-Forwarded-For believed.
+            - {name: SUNSPOT_TRUSTED_PROXIES, value: "10.42.0.0/16"}
+            - {name: RUST_LOG, value: info}
+            - {name: SUNSPOT_APP_LISTEN, value: "0.0.0.0:8081"}
+            - {name: SUNSPOT_APP_URL, value: "https://{{ $host }}"}
+            - {name: SUNSPOT_SERVICES_URL, value: ""}
+            - {name: SUNSPOT_FIRMWARE_URL, value: ""}
+            - {name: SUNSPOT_SIGNUP, value: invited}
+            - {name: SUNSPOT_OIDC_ISSUER, value: "https://au.2143.me"}
+            - {name: SUNSPOT_OIDC_CLIENT_ID, value: sunspot-preview}
+            - {name: SUNSPOT_OIDC_GROUP, value: tenant-sunspot-admin}
+            - {name: SUNSPOT_WEB_DIR, value: /web}
+            - {name: SUNSPOT_CONTACT, value: john@john2143.com}
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: app, containerPort: 8081}
+            - {name: udp, containerPort: 2143, protocol: UDP}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 20m, memory: 128Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /healthz, port: http}
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+          volumeMounts:
+            - {name: keys, mountPath: /keys, readOnly: true}
+            - {name: data-key, mountPath: /data-key, readOnly: true}
+      volumes:
+        # One file per collar, named by its identity. Optional, so the server starts
+        # (and refuses every message) while the Secret is missing.
+        - name: keys
+          secret: {secretName: device-keys, defaultMode: 0440, optional: true}
+        # Not optional: a pod without the file would stop at once.
+        - name: data-key
+          secret:
+            secretName: sunspot-server
+            defaultMode: 0440
+            items:
+              - {key: data_key, path: data_key}
