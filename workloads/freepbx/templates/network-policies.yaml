@@ -1,0 +1,123 @@
+# FreePBX namespace: default-deny ingress AND egress. Every allowed flow is listed
+# here; everything else is refused. Ports are container ports.
+#
+#   kube-system/traefik  -> freepbx:80                 admin UI (lan-only route)
+#   node pod gateways    -> freepbx:sipPort, RTP /udp  softphones; VIP traffic arrives
+#                                                      masqueraded into 10.42.0.0/16
+#   freepbx              -> db:3306
+#   freepbx              -> internet:80,443/tcp        FreePBX module mirror
+#   freepbx              -> internet:587/tcp           Scaleway TEM (voicemail email)
+#   freepbx              -> internet:5061/tcp          VoIP.ms SIP over TLS
+#   freepbx              -> internet:5080/tcp          VoIP.ms unencrypted fallback
+#   freepbx              -> internet:10001-20000/udp   VoIP.ms media
+#   every pod            -> kube-system:53             DNS
+#
+# "internet" is IPv4 0.0.0.0/0 minus RFC1918 and CGNAT (tailnet), the tier in
+# workloads/network-policies/00-pattern.yaml.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+  namespace: freepbx
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+  namespace: freepbx
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: freepbx
+  namespace: freepbx
+spec:
+  podSelector:
+    matchLabels:
+      app: freepbx
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 80
+          protocol: TCP
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.0/16
+      ports:
+        - port: {{ .Values.sipPort }}
+          protocol: UDP
+        - port: {{ .Values.rtpStart }}
+          endPort: {{ .Values.rtpEnd }}
+          protocol: UDP
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: db
+      ports:
+        - port: 3306
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 100.64.0.0/10
+              - 192.168.0.0/16
+      ports:
+        - port: 80
+          protocol: TCP
+        - port: 443
+          protocol: TCP
+        - port: 587
+          protocol: TCP
+        - port: 5061
+          protocol: TCP
+        - port: 5080
+          protocol: TCP
+        - port: 10001
+          endPort: 20000
+          protocol: UDP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: db
+  namespace: freepbx
+spec:
+  podSelector:
+    matchLabels:
+      app: db
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: freepbx
+      ports:
+        - port: 3306
+          protocol: TCP

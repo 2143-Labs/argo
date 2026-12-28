@@ -1,0 +1,45 @@
+# https://pbx.ts.2143.me: LAN and tailnet only, never a public host. In default because
+# the wildcard listener admits only default and Middlewares are namespace-local.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: freepbx
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      namespace: default
+      sectionName: ts-2143-me-wildcard-https
+  hostnames:
+    - pbx.ts.2143.me
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+      backendRefs:
+        - name: freepbx
+          namespace: freepbx
+          port: 80
+---
+# Lets that route reach this namespace's freepbx Service, and nothing else here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: allow-default-httproutes
+  namespace: freepbx
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
+  to:
+    - group: ""
+      kind: Service
+      name: freepbx
