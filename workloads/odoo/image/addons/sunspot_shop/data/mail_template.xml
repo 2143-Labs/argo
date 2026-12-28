@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_template_updates_confirm" model="mail.template">
+            <field name="name">Sunspot: Confirm launch updates</field>
+            <field name="model_id" ref="model_sunspot_updates_request" />
+            <field name="email_from">"Sunspot" &lt;labs@2143.me&gt;</field>
+            <field name="email_to">{{ object.email }}</field>
+            <field name="subject">Confirm your Sunspot launch updates</field>
+            <field name="body_html" type="html">
+<div style="margin: 0; padding: 0">
+    <p>Please confirm that you want to hear about our launch.</p>
+    <p>
+        <a t-att-href="ctx['confirm_url']" style="background-color:#2143a3; padding:8px 16px; text-decoration:none; color:#fff; border-radius:5px;">Confirm my email</a>
+    </p>
+    <p>If you didn't ask for this, ignore this email and you won't hear from us.</p>
+</div>
+            </field>
+        </record>
+    </data>
+</odoo>
