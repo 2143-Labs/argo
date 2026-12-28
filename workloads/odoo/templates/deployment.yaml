@@ -55,7 +55,7 @@ spec:
             - name: filestore
               mountPath: /var/lib/odoo
         {{- if .Values.nonprod }}
-        # Scrubs a fresh copy of production before anything else opens it.
+        # Scrubs a restored production database before anything else opens it.
         {{- include "odoo.nonprodInit" (dict "root" . "step" "pre") | nindent 8 }}
         {{- end }}
         # Installs and updates modules when INIT_HASH changed (files/init.sh).

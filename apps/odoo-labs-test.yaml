@@ -1,7 +1,6 @@
-# https://odoo-test.john2143.com - a test copy of odoo-labs, for trying changes before
+# https://odoo-test.john2143.com - a second Odoo set up like odoo-labs, for trying changes before
 # production. LAN and tailnet only; only Stripe's webhook path is public.
-# scripts/odoo-test-refresh.sh replaces its data with a fresh copy of production, and
-# files/nonprod.sh scrubs that copy before Odoo starts. No offsite backup: nothing here is worth
+# It started empty and holds no customer data. No offsite backup: nothing here is worth
 # keeping. OpenBao (mount consumers): john2143-com/odoo-labs-test/{odoo-admin,oidc,stripe,
 # shop-api}, written by scripts/odoo-test-secrets.sh. docs/odoo.md.
 apiVersion: argoproj.io/v1alpha1
@@ -49,18 +48,12 @@ spec:
         - .spec.rules[].backendRefs[].group
         - .spec.rules[].backendRefs[].kind
         - .spec.rules[].backendRefs[].weight
-    # scripts/odoo-test-refresh.sh stops Odoo while it replaces the database.
-    - group: apps
-      kind: Deployment
-      jsonPointers:
-        - /spec/replicas
   syncPolicy:
     automated:
       prune: true
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
-      - RespectIgnoreDifferences=true
     managedNamespaceMetadata:
       labels:
         pod-security.kubernetes.io/enforce: baseline

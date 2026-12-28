@@ -151,17 +151,11 @@ Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_
 
 ## Test copy
 
-<https://odoo-test.john2143.com> (`apps/odoo-labs-test.yaml`, namespace `odoo-labs-test`) is a copy of `odoo-labs` for trying changes first. It opens from the home LAN and John's tailnet only; Stripe's webhook path is the one public path. It has its own Pocket ID client, Stripe sandbox and shop API key. A banner on every page marks it as a test copy.
+<https://odoo-test.john2143.com> (`apps/odoo-labs-test.yaml`, namespace `odoo-labs-test`) is a second Odoo with the setup of `odoo-labs`, for trying changes first. It opens from the home LAN and John's tailnet only; Stripe's webhook path is the one public path. It has its own Pocket ID client, Stripe sandbox and shop API key. A banner on every page marks it as a test copy.
 
-**Refresh it** from production before any big trial, and to rehearse an image change on real data. This erases everything done in test:
-
-```bash
-ssh closet.local bash -s < scripts/odoo-test-refresh.sh
-```
-
-- **What makes it safe.** `nonprod: "true"` adds two initContainers around `odoo-init` (`files/nonprod.sh`). Once per copy they run `odoo neutralize` and `files/nonprod-scrub.sql`, which replace every customer's email address, remove production's credentials and switch off every payment provider except Stripe. If that fails, Odoo does not start.
-- **It still holds real names, postal addresses and orders.** Give nobody access who may not see production.
-- **Email is real.** It goes out as `labs_odoo_test@m.2143.me`. Customers in the copy have addresses ending in `@example.invalid`, so only `2143.me` addresses and ones typed into test get mail.
+- **It started empty, and production's data is never copied in.** Its setup comes from git: the chart, the image and the modules.
+- **What makes it safe.** `nonprod: "true"` adds two initContainers around `odoo-init` (`files/nonprod.sh`). On a new database they run `odoo neutralize` and `files/nonprod-scrub.sql`, which switch off every payment provider except Stripe. If a production database is ever restored here, they also replace its customers' email addresses and remove its credentials. If that fails, Odoo does not start.
+- **Email is real.** It goes out as `labs_odoo_test@m.2143.me` to whatever address is typed into test.
 - **Off here:** Monero (its coins are real even in test mode), PayPal, the iCloud bridge, SMS, postal mail, and jobs that call paid or outside services.
 - **Try an image change:** pin the new image in `apps/odoo-labs-test.yaml` only.
 - **Secrets:** `scripts/odoo-test-secrets.sh` stores them in OpenBao `john2143-com/odoo-labs-test/{oidc,stripe,odoo-admin,shop-api}`. `--replace oidc` or `--replace stripe` changes one.
