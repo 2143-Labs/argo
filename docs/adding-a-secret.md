@@ -181,6 +181,25 @@ works through that pattern (issue alongside the old value, move the consumers,
 verify, then retire) and documents `scripts/seaweedfs-rotate.py`, which automates
 it for the SeaweedFS identities.
 
+### Rotating the CrowdSec registration token
+
+`crowdsec/crowdsec-lapi-secrets` holds `csLapiSecret` and `registrationToken`. Agents
+use the token only to register, so it can be replaced without an overlap. Traefik
+fails open while CrowdSec restarts. Patch only the token:
+
+```fish
+openssl rand -hex 24 | jq -Rc '{registrationToken: .}' | bao kv patch -mount=consumers -method=rw john2143-com/crowdsec/crowdsec-lapi-secrets - >/dev/null
+kubectl annotate externalsecret -n crowdsec crowdsec-lapi-secrets force-sync=(date +%s) --overwrite
+# wait until `kubectl -n crowdsec get pods` shows a new LAPI pod, then:
+kubectl -n crowdsec rollout status deploy/crowdsec-lapi
+```
+
+Reloader restarts LAPI, AppSec and the agents together. A pod that registers while the
+old LAPI still answers is refused and stays stuck: once LAPI is ready, delete any agent
+or AppSec pod that is not `Ready`. Then `cscli machines list` in the LAPI pod must show
+a fresh heartbeat for every agent. Undo with `bao kv rollback -mount=consumers -version=<n>`
+and the same `force-sync`.
+
 ## 6. Rules
 
 - Never commit a secret value. This repository is **public**.
