@@ -1,6 +1,5 @@
-# A static web app that runs entirely in the browser. That is true of the release only: pull
-# request previews run the server with a database and disk (server.enabled). The release has no
-# accounts, uploads, storage or secrets.
+# With server.enabled, the server with accounts, a database and a disk for encrypted photos. Without
+# it, a static web app that runs entirely in the browser and has no storage or secrets.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
