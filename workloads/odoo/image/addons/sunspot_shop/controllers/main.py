@@ -18,7 +18,6 @@ from odoo.fields import Command
 from odoo.http import request
 from odoo.tools import email_normalize
 
-from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.controllers.portal import PaymentPortal
 
 from ..models.sale_order import PaymentInProgress, PaymentUnavailable
@@ -173,22 +172,6 @@ def _payable_order(website, token):
         raise ShopError(422, "Please enter your delivery address first")
     order._check_cart_is_ready_to_be_paid()
     return order
-
-
-def _new_transaction(order, provider, method, **kwargs):
-    return PaymentPortal()._create_transaction(
-        provider_id=provider.id,
-        payment_method_id=method.id,
-        token_id=None,
-        amount=order.amount_total,
-        currency_id=order.currency_id.id,
-        partner_id=order.partner_invoice_id.id,
-        flow="direct",
-        tokenization_requested=False,
-        landing_route=RETURN_URL,
-        custom_create_values={"sale_order_ids": [Command.set(order.ids)]},
-        **kwargs,
-    )
 
 
 def _new_cart(website):
@@ -404,8 +387,6 @@ class SunspotShop(http.Controller):
         order._set_delivery_method(carrier)
         _reprice(order)
         methods = ["card"]
-        if order._sunspot_paypal_provider():
-            methods.append("paypal")
         if order._sunspot_monero_provider():
             methods.append("monero")
         return {**_cart(website, order), "payment_methods": methods}
@@ -426,46 +407,29 @@ class SunspotShop(http.Controller):
         method = provider.payment_method_ids.filtered(lambda m: m.code == "card")[:1]
         if not method:
             raise ShopError(503, "Payment is not configured yet")
+
+        def create_transaction():
+            return PaymentPortal()._create_transaction(
+                provider_id=provider.id,
+                payment_method_id=method.id,
+                token_id=None,
+                amount=order.amount_total,
+                currency_id=order.currency_id.id,
+                partner_id=order.partner_invoice_id.id,
+                flow="direct",
+                tokenization_requested=False,
+                landing_route=RETURN_URL,
+                custom_create_values={"sale_order_ids": [Command.set(order.ids)]},
+            )
+
         return {
             "provider": "stripe",
             "publishable_key": provider.stripe_publishable_key,
-            "client_secret": order._sunspot_client_secret(
-                lambda: _new_transaction(order, provider, method)
-            ),
+            "client_secret": order._sunspot_client_secret(create_transaction),
             "amount": _money(order.amount_total),
             "currency": order.currency_id.name,
             "test_mode": provider.state == "test",
         }
-
-    @shop_route("/payment/paypal", "POST")
-    def payment_paypal(self, body):
-        website = _website()
-        order = _payable_order(website, body.get("token"))
-        provider = order._sunspot_paypal_provider()
-        method = provider.payment_method_ids.filtered(lambda m: m.code == "paypal")[:1]
-        if not method:
-            raise ShopError(503, "PayPal is not available")
-
-        def create_transaction():
-            # PayPal answers a repeated reference with the order it made before, at
-            # the old price: never use the reference of a rolled back request again.
-            prefix = payment_utils.singularize_reference_prefix(prefix=order.name)
-            return _new_transaction(order, provider, method, reference_prefix=prefix)
-
-        return {
-            "client_id": provider.paypal_client_id,
-            "order_id": order._sunspot_paypal_order(create_transaction),
-            "amount": _money(order.amount_total),
-            "currency": order.currency_id.name,
-            "test_mode": provider.state == "test",
-        }
-
-    @shop_route("/payment/paypal/capture", "POST")
-    def payment_paypal_capture(self, body):
-        result = _payable_order(_website(), body.get("token"))._sunspot_paypal_capture()
-        if not result:
-            raise ShopError(422, "Your PayPal payment has expired. Please try again.")
-        return {"result": result}
 
     @shop_route("/payment/crypto", "POST")
     def payment_crypto(self, body):
