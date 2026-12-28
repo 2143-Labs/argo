@@ -11,7 +11,7 @@ fj actions dispatch testflight.yml main -r 2143-Labs/sunspot
 | App | Repository | Bundle ID |
 |---|---|---|
 | Sunspot Pets | `2143-Labs/sunspot` | `pet.sunspot.app` |
-| Slapp | `2143-Labs/Slapp` | `dev.slapp.client` |
+| Slapp ("Slapp Chat" at Apple) | `2143-Labs/Slapp` | `dev.slapp.client` |
 | photo-streams (no iPhone project yet) | `John2143/photo-streams` | `cloud.john2143.photostreams` |
 
 ## How it works
@@ -38,7 +38,7 @@ The distribution certificate goes into a keychain that Tauri makes for the build
 
 4. It must belong to `2143-Labs`: the MacBook runner is registered for that organisation only. Jobs of a `John2143/…` repository would wait for ever.
 5. Actions must be on. Repositories that came from GitHub have it off: Settings > Units, or `edit_repo` with `has_actions`.
-6. `tauri.conf.json` has the bundle ID; `Info.ios.plist` has a text for each permission the app asks for.
+6. `tauri.conf.json` has the bundle ID; `Info.ios.plist` has a text for each permission the app asks for. The app icon must have no alpha channel, and `tauri icon` always writes one: Slapp's `release` command shows how to fill the corners and drop it.
 7. `flake.nix` has a dev shell `ios` for `aarch64-darwin`: Rust with the iOS targets and `llvm-tools`, Node, CocoaPods. Copy it from Slapp.
 8. A build command that takes the build number and uploads. Copy the `release` command of Slapp's dev script. The build number is the minutes since 1970.
 9. `testflight.yml`. Copy Slapp's `.forgejo/workflows/testflight.yml` and change the bundle ID and the command.
@@ -80,6 +80,7 @@ The entry `appstore` has the fields `key` (the `.p8`), `key_id`, `issuer`, `team
 | OpenBao answers 400 or 403 | The repository is not in the role `ios-release`, or the run is not a dispatch on `main` or `master`. |
 | `doesn't include the … entitlement` | The capability is missing on the App ID. Tick it and dispatch again. |
 | `exportArchive No Accounts` | The build ran without `ios-signing.sh` and Xcode's sign-in has run out: Xcode > Settings > Accounts. |
+| `Invalid large app icon … alpha channel (90717)` | The icon has transparency (step 6). `sips -g hasAlpha <icon>.png` must say `no`. |
 | `Apple refused the build` | The reason is in App Store Connect > TestFlight and in Apple's email. |
 
 Before trusting a change to `ios-signing.sh`, run it on the MacBook with `UPLOAD=0`, `APPSTORE_JSON` set to a file with the fields above, and a build command that does not upload.
