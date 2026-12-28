@@ -1,5 +1,5 @@
 # Pelican panel runtime env (non-secret). APP_KEY + DB_PASSWORD come from the
-# pelican-env Secret via envFrom. The official pelican-dev/panel image runs
+# pelican-env Secret via envFrom. The official pelican/panel image runs
 # php-fpm + queue-worker + supercronic via supervisord; Caddy serves :80
 # HTTP-only behind the proxy (BEHIND_PROXY=true); /pelican-data persists
 # .env/backups/plugins. envFrom maps each key here to one env var.
