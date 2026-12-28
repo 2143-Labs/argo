@@ -92,7 +92,13 @@ for _ in $(seq 1 60); do
   build=$(asc GET "builds?filter[app]=$app&sort=-uploadedDate&limit=1" |
     jq -c --argjson t "$started" 'first(.data[]? | select((.attributes.version | tonumber? // 0) >= $t)) // empty')
   case "$(jq -r '.attributes.processingState' <<<"${build:-null}" 2>/dev/null)" in
-    VALID) jq -r '"Build \(.attributes.version) is ready in TestFlight until \(.attributes.expirationDate[0:10])."' <<<"$build"; exit 0 ;;
+    VALID)
+      jq -r '"Apple accepted build \(.attributes.version). It works until \(.attributes.expirationDate[0:10])."' <<<"$build"
+      state=$(asc GET "builds/$(jq -r .id <<<"$build")/buildBetaDetail" | jq -r .data.attributes.internalBuildState)
+      [ "$state" != MISSING_EXPORT_COMPLIANCE ] ||
+        echo "::warning::Nobody can install it yet: answer the encryption question in App Store Connect > TestFlight."
+      exit 0
+      ;;
     FAILED | INVALID) echo "Apple refused the build: $(jq -r .attributes.processingState <<<"$build"). See App Store Connect > TestFlight." >&2; exit 1 ;;
   esac
   sleep 30
