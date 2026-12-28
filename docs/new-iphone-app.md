@@ -40,7 +40,7 @@ The distribution certificate goes into a keychain that Tauri makes for the build
 5. Actions must be on. Repositories that came from GitHub have it off: Settings > Units, or `edit_repo` with `has_actions`.
 6. `tauri.conf.json` has the bundle ID; `Info.ios.plist` has a text for each permission the app asks for.
 7. `flake.nix` has a dev shell `ios` for `aarch64-darwin`: Rust with the iOS targets and `llvm-tools`, Node, CocoaPods. Copy it from Slapp.
-8. A build command that takes the build number and uploads. Copy `release` from Slapp's `scripts/dev`. The build number is the minutes since 1970.
+8. A build command that takes the build number and uploads. Copy the `release` command of Slapp's dev script. The build number is the minutes since 1970.
 9. `testflight.yml`. Copy Slapp's `.forgejo/workflows/testflight.yml` and change the bundle ID and the command.
 
 **In this repository:**
