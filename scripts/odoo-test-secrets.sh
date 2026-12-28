@@ -3,7 +3,7 @@
 #
 #   nix shell nixpkgs#openssl nixpkgs#jq -c ./scripts/odoo-test-secrets.sh [--replace oidc|stripe]...
 #
-# Asks for the Pocket ID client of "Odoo test" and the keys of the Stripe sandbox, without showing
+# Asks for the Pocket ID client "odoo-labs-test" and the keys of the Stripe sandbox, without showing
 # them, and makes the admin password and the shop API key itself. An entry that exists is kept,
 # so a rerun is safe; --replace asks for that entry again. Prints names only.
 # Needs `bao` logged in with an admin token.
@@ -59,8 +59,8 @@ wanted() {
 }
 
 if wanted oidc; then
-  ask OIDC_CLIENT_ID 'Pocket ID client "Odoo test", client ID'
-  ask OIDC_CLIENT_SECRET 'Pocket ID client "Odoo test", client secret'
+  ask OIDC_CLIENT_ID 'Pocket ID client "odoo-labs-test", client ID'
+  ask OIDC_CLIENT_SECRET 'Pocket ID client "odoo-labs-test", client secret'
   put "$ODOO/oidc" OIDC_CLIENT_ID OIDC_CLIENT_SECRET
 fi
 if wanted stripe; then

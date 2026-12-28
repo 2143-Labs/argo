@@ -9,7 +9,7 @@ One Odoo Community 18.0 + OCA instance per company: `https://o.aross.studio` (ar
 - Chart `workloads/odoo`, one Application per company: `apps/odoo-aross.yaml`, `apps/odoo-labs.yaml`. Per-company values are the `helm.parameters` there; shared ones (image, module list, DB size) are in `workloads/odoo/values.yaml`.
 - Image `registry.ts.2143.me/2143-labs/odoo:sha-<commit>` (zot; pods pull it with Secret `registry-pull`), built on the Forgejo runners by `.github/workflows/odoo-image.yml` from `workloads/odoo/image/` (the `Dockerfile` pins the Odoo base image by digest; `oca-repos.txt` pins every OCA repo by commit).
 - OpenBao, mount `consumers`: `john2143-com/<namespace>/odoo-admin` (first-init admin password), `john2143-com/<namespace>/oidc` (Pocket ID client), `john2143-com/<namespace>/caldav` (iCloud app-specific passwords, optional), `shared/mail/scaleway-tem-smtp` (outgoing mail, shared).
-- Pocket ID (`https://au.2143.me`): one OIDC client per company, allowed groups `aross` and `labs`.
+- Pocket ID (`https://au.2143.me`): one OIDC client per Odoo, allowed groups `aross`, `labs` and `odoo-labs-test`.
 - Mail goes out through Scaleway TEM as `aross_odoo@m.2143.me` / `labs_odoo@m.2143.me` (`m.2143.me` is the only TEM-verified domain).
 
 ## How start-up works
@@ -171,7 +171,7 @@ ssh closet.local bash -s < scripts/odoo-test-refresh.sh
 
 Two gates decide access:
 
-1. **The Pocket ID group** (`aross` or `labs`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
+1. **The Pocket ID group** (`aross`, `labs` or `odoo-labs-test`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
 2. **The Odoo user** decides what they can do: user type (Internal User, or Portal for customers) and app groups.
 
 Sign-up is invitation-only (`auth_signup.invitation_scope = b2b`, set in `files/setup.py`; the Website app would otherwise default it to free sign-up, which turns every Pocket ID user into a portal account on first sign-in). A Pocket ID user with no Odoo account and no invitation is refused.
