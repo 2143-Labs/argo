@@ -1,4 +1,5 @@
 import os
+import time
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -88,6 +89,24 @@ class TestBtcpay(TransactionCase):
                 },
             },
         )
+
+    def test_a_repeated_request_uses_the_same_invoice(self):
+        """Odoo rolled the transaction back and runs the request again."""
+        fake = patch_btcpay(self)
+        tx = self.attempt()
+
+        def again():
+            tx.provider_reference = False
+            tx._btcpay_create_invoice()
+            return tx.provider_reference, len(fake.invoices)
+
+        self.assertEqual(again(), ("inv1", 1))
+        fake.invoices["inv1"]["expirationTime"] = int(time.time()) + 5 * 60
+        self.assertEqual(again(), ("inv2", 2))
+        tx.amount = 60
+        self.assertEqual(again(), ("inv3", 3))
+        # Another order's invoice is never used.
+        self.assertEqual(self.attempt().provider_reference, "inv4")
 
     def test_status_table(self):
         fake = patch_btcpay(self)

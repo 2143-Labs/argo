@@ -2,6 +2,8 @@ import json
 import os
 from unittest.mock import patch
 
+from freezegun import freeze_time
+
 from odoo.exceptions import ValidationError
 from odoo.fields import Command
 from odoo.tests import tagged
@@ -9,6 +11,7 @@ from odoo.tests.common import HttpCase
 from odoo.tools import mute_logger
 
 from odoo.addons.payment_btcpay.tests.common import patch_btcpay
+from odoo.addons.sunspot_shop.models.sale_order import PaymentUnavailable
 
 API = "/sunspot-shop/api/v1"
 KEY = "test-key"
@@ -46,6 +49,7 @@ class FakeStripe:
                 "amount": payload["amount"],
                 "description": payload["description"],
                 "client_secret": intent_id + "_secret_x",
+                "payload": payload,
             }
             return self.intents[intent_id]
         _, intent_id, *action = endpoint.split("/")
@@ -58,6 +62,68 @@ class FakeStripe:
 
     def payable(self):
         return [i for i in self.intents.values() if i["status"].startswith("requires_")]
+
+
+class FakePaypal:
+    """The part of PayPal's Orders API the addon relies on."""
+
+    def __init__(self):
+        self.orders = {}
+        self.captures = {}
+        self.outcome = "COMPLETED"  # of the next capture; None: the card is refused
+        self.down = False
+        self.lose_answer = False
+
+    def create(self, provider, endpoint, json_payload=None, idempotency_key=None, **kwargs):
+        if self.down:
+            raise ValidationError("PayPal: down")
+        assert endpoint == "/v2/checkout/orders", endpoint
+        # As PayPal does: a repeated key returns the first order, whatever is asked.
+        for order in self.orders.values():
+            if order["key"] == idempotency_key:
+                return order
+        order_id = "PP%d" % (len(self.orders) + 1)
+        self.orders[order_id] = {
+            "id": order_id,
+            "key": idempotency_key,
+            "status": "PAYER_ACTION_REQUIRED",
+            "purchase_units": json_payload["purchase_units"],
+        }
+        return self.orders[order_id]
+
+    def request(self, tx, method, path, key=None):
+        if self.down:
+            raise PaymentUnavailable()
+        _, _, kind, collection, *rest = path.split("/")
+        if (kind, collection) == ("payments", "captures"):
+            return 200, self.captures[rest[0]]
+        order = self.orders.get(rest[0])
+        if not order:
+            return 404, {"name": "RESOURCE_NOT_FOUND"}
+        if rest[1:] == ["capture"]:
+            assert method == "POST" and key
+            if order["status"] != "APPROVED":
+                return 422, {"name": "UNPROCESSABLE_ENTITY"}
+            if not self.outcome:
+                return 422, {"details": [{"issue": "INSTRUMENT_DECLINED"}]}
+            capture = {
+                "id": "CAP-" + order["id"],
+                "status": self.outcome,
+                "amount": {
+                    "currency_code": order["purchase_units"][0]["amount"]["currency_code"],
+                    "value": "%.2f" % order["purchase_units"][0]["amount"]["value"],
+                },
+            }
+            self.captures[capture["id"]] = capture
+            order["purchase_units"][0]["payments"] = {"captures": [capture]}
+            order["status"] = "COMPLETED"
+            if self.lose_answer:
+                raise PaymentUnavailable()
+        return 200, order
+
+    def approve(self, order_id):
+        """The customer agrees in PayPal's window."""
+        self.orders[order_id]["status"] = "APPROVED"
 
 
 @tagged("post_install", "-at_install")
@@ -80,6 +146,14 @@ class TestSunspotShop(HttpCase):
         )
         cls.provider.payment_method_ids.filtered(lambda m: m.code == "card").active = True
         cls.monero = cls.env.ref("payment_btcpay.payment_provider_btcpay")
+        cls.paypal_provider = cls.env.ref("payment.payment_provider_paypal")
+        cls.paypal_provider.write(
+            {
+                "paypal_email_account": "shop@example.com",
+                "paypal_client_id": "paypal-client",
+                "paypal_client_secret": "dummy",
+            }
+        )
 
     def setUp(self):
         super().setUp()
@@ -92,6 +166,18 @@ class TestSunspotShop(HttpCase):
         )
 
         self.btcpay = patch_btcpay(self)
+        self.paypal = FakePaypal()
+        paypal = self.paypal
+        self.patch(
+            type(self.env["payment.provider"]),
+            "_paypal_make_request",
+            lambda provider, *args, **kwargs: paypal.create(provider, *args, **kwargs),
+        )
+        self.patch(
+            type(self.env["payment.transaction"]),
+            "_sunspot_paypal_request",
+            lambda tx, *args, **kwargs: paypal.request(tx, *args, **kwargs),
+        )
 
     def call(self, path, body=None, status=200, key=KEY):
         headers = {"X-Sunspot-Shop-Key": key} if key is not None else {}
@@ -354,6 +440,232 @@ class TestSunspotShop(HttpCase):
         product = self.variant("SUN-SPOT-MESH-L")
         self.call("/cart/update", {"token": token, "product_id": product, "qty": 2}, status=503)
         self.assertEqual(self.order(token).amount_total, 120)
+
+    def test_stripe_chooses_the_payment_methods(self):
+        token = self.checked_out()
+        self.call("/payment/intent", {"token": token})
+        payload = self.stripe.intents["pi_1"]["payload"]
+        self.assertEqual(payload["automatic_payment_methods[enabled]"], "true")
+        self.assertNotIn("payment_method_types[]", payload)
+        # Any other order in this Odoo is paid as before.
+        partner = self.env["res.partner"].create({"name": "Client"})
+        order = self.env["sale.order"].create({"partner_id": partner.id})
+        tx = self.env["payment.transaction"].create(
+            {
+                "provider_id": self.provider.id,
+                "payment_method_id": self.env.ref("payment.payment_method_card").id,
+                "amount": 10,
+                "currency_id": order.currency_id.id,
+                "partner_id": partner.id,
+                "operation": "online_direct",
+                "sale_order_ids": [Command.set(order.ids)],
+            }
+        )
+        payload = tx._stripe_prepare_payment_intent_payload()
+        self.assertEqual(payload["payment_method_types[]"], "card")
+        self.assertNotIn("automatic_payment_methods[enabled]", payload)
+
+    # PayPal
+
+    def paypal_order(self, approved=True):
+        """A checked out order whose customer has just agreed at PayPal."""
+        self.paypal_provider.write({"state": "test", "is_published": True})
+        token = self.checked_out()
+        payment = self.call("/payment/paypal", {"token": token})
+        if approved:
+            self.paypal.approve(payment["order_id"])
+        return token
+
+    def test_when_paypal_is_offered(self):
+        for paypal, published, stripe, offered in (
+            ("disabled", False, "test", False),
+            ("test", False, "test", False),
+            ("test", True, "test", True),
+            ("test", True, "enabled", False),
+            ("enabled", True, "enabled", True),
+        ):
+            with self.subTest(paypal=paypal, published=published, stripe=stripe):
+                self.paypal_provider.write({"state": paypal, "is_published": published})
+                self.provider.state = stripe
+                token = self.add()["token"]
+                cart = self.call("/checkout", {"token": token, **ADDRESS})
+                self.assertEqual(
+                    cart["payment_methods"], ["card", "paypal"] if offered else ["card"]
+                )
+                if offered:
+                    payment = self.call("/payment/paypal", {"token": token})
+                    self.assertIs(payment["test_mode"], paypal == "test")
+                else:
+                    error = self.call("/payment/paypal", {"token": token}, status=503)
+                    self.assertEqual(error["error"], "PayPal is not available")
+
+    def test_one_payable_paypal_order(self):
+        token = self.paypal_order(approved=False)
+        first = self.call("/payment/paypal", {"token": token})
+        self.assertEqual(
+            first,
+            {
+                "client_id": "paypal-client",
+                "order_id": "PP1",
+                "amount": "120.00",
+                "currency": self.env.company.currency_id.name,
+                "test_mode": True,
+            },
+        )
+        self.assertEqual(len(self.paypal.orders), 1)
+        status = self.call("/order?token=" + token)
+        self.assertEqual((status["status"], status["method"]), ("unpaid", "paypal"))
+        # PayPal forgot the order: it expires after some hours.
+        del self.paypal.orders["PP1"]
+        self.paypal.orders["PP0"] = {"key": None}
+        self.assertEqual(self.call("/payment/paypal", {"token": token})["order_id"], "PP2")
+
+    def test_one_payable_attempt_across_all_methods(self):
+        self.monero.write({"state": "enabled", "is_published": True})
+        token = self.paypal_order(approved=False)
+        attempts = self.order(token).transaction_ids
+        for path, code in (
+            ("/payment/intent", "stripe"),
+            ("/payment/paypal", "paypal"),
+            ("/payment/crypto", "btcpay"),
+            ("/payment/paypal", "paypal"),
+            ("/payment/intent", "stripe"),
+        ):
+            self.call(path, {"token": token})
+            attempts = self.order(token).transaction_ids
+            self.assertEqual(
+                attempts.filtered(lambda tx: tx.state == "draft").mapped("provider_code"), [code]
+            )
+            self.assertEqual(len(self.stripe.payable()), int(code == "stripe"))
+            self.assertEqual(len(self.btcpay.payable()), int(code == "btcpay"))
+        self.assertEqual(len(attempts), 6)
+
+    def test_cart_change_and_paypal(self):
+        token = self.paypal_order()
+        self.add(qty=2, token=token)
+        error = self.call("/payment/paypal/capture", {"token": token}, status=422)
+        self.assertIn("expired", error["error"])
+        self.assertFalse(self.paypal.captures)
+        payment = self.call("/payment/paypal", {"token": token})
+        self.assertEqual((payment["order_id"], payment["amount"]), ("PP2", "240.00"))
+        # The old window approves the old order: that takes no money.
+        self.paypal.approve("PP1")
+        result = self.call("/payment/paypal/capture", {"token": token})
+        self.assertEqual(result, {"result": "declined"})
+        self.assertFalse(self.paypal.captures)
+
+    def test_paypal_order_of_a_rolled_back_request(self):
+        """The first request failed after PayPal had made an order for the old total."""
+        self.paypal_provider.write({"state": "test", "is_published": True})
+        token = self.checked_out()
+        create = self.paypal.create
+
+        def lose_the_answer(*args, **kwargs):
+            create(*args, **kwargs)
+            raise ValidationError("PayPal: timeout")
+
+        self.paypal.create = lose_the_answer
+        with freeze_time("2027-01-01 10:00:00"):
+            self.call("/payment/paypal", {"token": token}, status=503)
+        self.assertFalse(self.order(token).transaction_ids)
+        self.paypal.create = create
+        self.add(qty=2, token=token)
+        with freeze_time("2027-01-01 10:00:05"):
+            payment = self.call("/payment/paypal", {"token": token})
+        order = self.paypal.orders[payment["order_id"]]
+        self.assertEqual(order["purchase_units"][0]["amount"]["value"], 240)
+
+    @mute_logger("odoo.addons.mail.models.mail_mail")
+    def test_paypal_is_paid(self):
+        token = self.paypal_order()
+        result = self.call("/payment/paypal/capture", {"token": token})
+        self.assertEqual(result, {"result": "captured"})
+        status = self.call("/order?token=" + token)
+        self.assertEqual((status["status"], status["method"]), ("paid", "paypal"))
+        order = self.order(token)
+        order.transaction_ids._post_process()
+        self.assertEqual((order.state, order.transaction_ids.payment_id.amount), ("sale", 120))
+        self.assertEqual(order.transaction_ids.provider_reference, "CAP-PP1")
+        self.call("/payment/paypal/capture", {"token": token}, status=409)
+        self.assertEqual(len(order.transaction_ids), 1)
+        self.assertEqual(len(self.paypal.captures), 1)
+
+    @mute_logger("odoo.addons.mail.models.mail_mail")
+    def test_paypal_holds_the_money(self):
+        token = self.paypal_order()
+        self.paypal.outcome = "PENDING"
+        result = self.call("/payment/paypal/capture", {"token": token})
+        self.assertEqual(result, {"result": "captured"})
+        order = self.order(token)
+        order.transaction_ids._post_process()
+        for _again in range(2):
+            self.env["payment.transaction"]._cron_sunspot_paypal_sync()
+            status = self.call("/order?token=" + token)
+            self.assertEqual((status["status"], status["method"]), ("processing", "paypal"))
+        self.call("/payment/intent", {"token": token}, status=409)
+        self.paypal.captures["CAP-PP1"]["status"] = "COMPLETED"
+        self.env["payment.transaction"]._cron_sunspot_paypal_sync()
+        self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
+        order.transaction_ids._post_process()
+        self.assertEqual((order.state, order.transaction_ids.payment_id.amount), ("sale", 120))
+
+    def test_paypal_refuses_held_money(self):
+        token = self.paypal_order()
+        self.paypal.outcome = "PENDING"
+        self.call("/payment/paypal/capture", {"token": token})
+        self.paypal.captures["CAP-PP1"]["status"] = "DECLINED"
+        self.env["payment.transaction"]._cron_sunspot_paypal_sync()
+        self.assertEqual(self.call("/order?token=" + token)["status"], "unpaid")
+
+    def test_paypal_declines(self):
+        for outcome in (None, "DECLINED", "FAILED"):
+            with self.subTest(outcome=outcome):
+                self.paypal.outcome = outcome
+                token = self.paypal_order()
+                result = self.call("/payment/paypal/capture", {"token": token})
+                self.assertEqual(result, {"result": "declined"})
+                first = self.order(token).transaction_ids
+                self.assertEqual(first.state, "cancel")
+                payment = self.call("/payment/paypal", {"token": token})
+                self.assertNotEqual(payment["order_id"], first.provider_reference)
+                self.paypal.approve(payment["order_id"])
+                self.paypal.outcome = "COMPLETED"
+                self.call("/payment/paypal/capture", {"token": token})
+                self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
+
+    def test_paypal_capture_answer_is_lost(self):
+        for found_by in ("order page", "cron"):
+            with self.subTest(found_by=found_by):
+                self.paypal.lose_answer = True
+                token = self.paypal_order()
+                self.call("/payment/paypal/capture", {"token": token}, status=503)
+                self.paypal.lose_answer = False
+                self.assertEqual(self.order(token).transaction_ids.state, "draft")
+                self.call("/payment/intent", {"token": token}, status=409)
+                self.call("/payment/paypal", {"token": token}, status=409)
+                self.assertFalse(self.stripe.intents)
+                if found_by == "cron":
+                    self.env["payment.transaction"]._cron_sunspot_paypal_sync()
+                    self.assertEqual(self.order(token).transaction_ids.state, "done")
+                self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
+
+    def test_paypal_is_down(self):
+        self.paypal_provider.write({"state": "test", "is_published": True})
+        token = self.checked_out()
+        self.paypal.down = True
+        self.call("/payment/paypal", {"token": token}, status=503)
+        self.assertFalse(self.order(token).transaction_ids)
+        self.call("/payment/intent", {"token": token})
+        self.paypal.down = False
+        token = self.paypal_order()
+        self.paypal.down = True
+        # A customer who may have paid is never told "unpaid".
+        self.call("/order?token=" + token, status=503)
+        self.call("/payment/paypal/capture", {"token": token}, status=503)
+        self.env["payment.transaction"]._cron_sunspot_paypal_sync()
+        self.paypal.down = False
+        self.call("/payment/paypal/capture", {"token": token})
+        self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
 
     # Monero: 1 XMR is 100 USD, so the 120 USD collar costs 1.2 XMR.
 
