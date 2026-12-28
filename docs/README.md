@@ -26,6 +26,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [Matter server: fabric, restore and the start-up guard](matter-server.md)
 - [Music Assistant: deployment, hostNetwork and dedicated-Pi migration](music-assistant.md)
 - [k3s store paths: why GC must not break a node](k3s-store-paths.md)
+- [iPhone apps: from a new app to TestFlight](new-iphone-app.md)
 - [Games tracker: ArgoCD status scrape, tracker label, PR token](games-tracker.md)
 - [Terraria (tModLoader) server: mods, version bumps, console, backups](terraria.md)
 
