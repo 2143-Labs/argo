@@ -14,8 +14,8 @@ SIZES = [("Small", "S"), ("Large", "L")]
 def post_init_hook(env):
     """Create the storefront's products, once, when the addon is installed.
 
-    Prices, names and publishing are then edited in Odoo; module updates do not
-    run this again.
+    Prices, names and publishing then come from the sunspot repo's
+    manufacturing/odoo/products.toml; module updates do not run this again.
     """
     size = env["product.attribute"].create(
         {

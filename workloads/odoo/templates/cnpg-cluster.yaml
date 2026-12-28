@@ -6,9 +6,11 @@ kind: Cluster
 metadata:
   name: odoo-db
   namespace: {{ required "namespace is required" .Values.namespace }}
+  {{- if not .Values.nonprod }}
   annotations:
     # Company books: an Argo prune must never delete them. Remove only by hand.
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  {{- end }}
 spec:
   instances: {{ .Values.db.instances }}
   # Promote a replica before touching the primary; `restart` deletes it in place
@@ -61,6 +63,7 @@ spec:
       # (odoo/modules/registry.py:202).
       postInitApplicationSQL:
         - CREATE EXTENSION IF NOT EXISTS pg_trgm
+  {{- if not .Values.nonprod }}
   # Continuous WAL archiving + base backups offsite via ObjectStore odoo-db-offsite
   # (offsite-backup.yaml). docs/db-backups.md.
   plugins:
@@ -69,3 +72,4 @@ spec:
       isWALArchiver: true
       parameters:
         barmanObjectName: odoo-db-offsite
+  {{- end }}

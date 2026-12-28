@@ -16,9 +16,8 @@ from odoo import SUPERUSER_ID, http
 from odoo.exceptions import UserError, ValidationError
 from odoo.fields import Command
 from odoo.http import request
-from odoo.tools import email_normalize
+from odoo.tools import email_normalize, hash_sign, verify_hash_signed
 
-from odoo.addons.payment import utils as payment_utils
 from odoo.addons.payment.controllers.portal import PaymentPortal
 
 from ..models.sale_order import PaymentInProgress, PaymentUnavailable
@@ -28,8 +27,13 @@ _logger = logging.getLogger(__name__)
 API = "/sunspot-shop/api/v1"
 COUNTRIES = ("US", "GB")
 CARRIER = "Standard delivery"
-RETURN_URL = "https://sunspot.pet/checkout/return"
+SITE_URL = os.environ.get("SUNSPOT_SITE_URL", "https://sunspot.pet").rstrip("/")
+RETURN_URL = SITE_URL + "/checkout/return"
 MAX_QTY = 99
+UPDATES_LIST = "sunspot_shop.mailing_list_updates"
+UPDATES_TEMPLATE = "sunspot_shop.mail_template_updates_confirm"
+UPDATES_HOURLY_LIMIT = 60
+UPDATES_SCOPE = "sunspot-updates"
 # field: (label, maximum length, required)
 ADDRESS = {
     "email": ("email address", 254, True),
@@ -175,22 +179,6 @@ def _payable_order(website, token):
     return order
 
 
-def _new_transaction(order, provider, method, **kwargs):
-    return PaymentPortal()._create_transaction(
-        provider_id=provider.id,
-        payment_method_id=method.id,
-        token_id=None,
-        amount=order.amount_total,
-        currency_id=order.currency_id.id,
-        partner_id=order.partner_invoice_id.id,
-        flow="direct",
-        tokenization_requested=False,
-        landing_route=RETURN_URL,
-        custom_create_values={"sale_order_ids": [Command.set(order.ids)]},
-        **kwargs,
-    )
-
-
 def _new_cart(website):
     order = website.env["sale.order"].create(
         {
@@ -282,6 +270,42 @@ def _address(env, body):
         "zip": values["postal_code"],
         "country_id": country.id,
     }, values["note"]
+
+
+def _record(env, xml_id):
+    """An addon record, found without relying on the public user's access."""
+    model, res_id = env["ir.model.data"].sudo()._xmlid_to_res_model_res_id(xml_id)
+    return env[model].sudo().browse(res_id)
+
+
+def _updates_email(body):
+    value = body.get("email")
+    if not isinstance(value, str):
+        raise ShopError(422, "Please enter a valid email address", "email")
+    email = email_normalize(value.strip())
+    if not email or len(value.strip()) > 254 or len(email) > 254:
+        raise ShopError(422, "Please enter a valid email address", "email")
+    return email
+
+
+def _updates_subscribed(env, email):
+    """On the list and not opted out, and not on the blacklist."""
+    contact = env["mailing.contact"].sudo().search(
+        [("email_normalized", "=", email)], limit=1
+    )
+    if not contact:
+        return False
+    subscription = env["mailing.subscription"].sudo().search(
+        [
+            ("contact_id", "=", contact.id),
+            ("list_id", "=", _record(env, UPDATES_LIST).id),
+        ],
+        limit=1,
+    )
+    if not subscription or subscription.opt_out:
+        return False
+    blacklisted = env["mail.blacklist"].sudo().search([("email", "=", email)], limit=1)
+    return not blacklisted
 
 
 class SunspotShop(http.Controller):
@@ -404,8 +428,6 @@ class SunspotShop(http.Controller):
         order._set_delivery_method(carrier)
         _reprice(order)
         methods = ["card"]
-        if order._sunspot_paypal_provider():
-            methods.append("paypal")
         if order._sunspot_monero_provider():
             methods.append("monero")
         return {**_cart(website, order), "payment_methods": methods}
@@ -426,46 +448,29 @@ class SunspotShop(http.Controller):
         method = provider.payment_method_ids.filtered(lambda m: m.code == "card")[:1]
         if not method:
             raise ShopError(503, "Payment is not configured yet")
+
+        def create_transaction():
+            return PaymentPortal()._create_transaction(
+                provider_id=provider.id,
+                payment_method_id=method.id,
+                token_id=None,
+                amount=order.amount_total,
+                currency_id=order.currency_id.id,
+                partner_id=order.partner_invoice_id.id,
+                flow="direct",
+                tokenization_requested=False,
+                landing_route=RETURN_URL,
+                custom_create_values={"sale_order_ids": [Command.set(order.ids)]},
+            )
+
         return {
             "provider": "stripe",
             "publishable_key": provider.stripe_publishable_key,
-            "client_secret": order._sunspot_client_secret(
-                lambda: _new_transaction(order, provider, method)
-            ),
+            "client_secret": order._sunspot_client_secret(create_transaction),
             "amount": _money(order.amount_total),
             "currency": order.currency_id.name,
             "test_mode": provider.state == "test",
         }
-
-    @shop_route("/payment/paypal", "POST")
-    def payment_paypal(self, body):
-        website = _website()
-        order = _payable_order(website, body.get("token"))
-        provider = order._sunspot_paypal_provider()
-        method = provider.payment_method_ids.filtered(lambda m: m.code == "paypal")[:1]
-        if not method:
-            raise ShopError(503, "PayPal is not available")
-
-        def create_transaction():
-            # PayPal answers a repeated reference with the order it made before, at
-            # the old price: never use the reference of a rolled back request again.
-            prefix = payment_utils.singularize_reference_prefix(prefix=order.name)
-            return _new_transaction(order, provider, method, reference_prefix=prefix)
-
-        return {
-            "client_id": provider.paypal_client_id,
-            "order_id": order._sunspot_paypal_order(create_transaction),
-            "amount": _money(order.amount_total),
-            "currency": order.currency_id.name,
-            "test_mode": provider.state == "test",
-        }
-
-    @shop_route("/payment/paypal/capture", "POST")
-    def payment_paypal_capture(self, body):
-        result = _payable_order(_website(), body.get("token"))._sunspot_paypal_capture()
-        if not result:
-            raise ShopError(422, "Your PayPal payment has expired. Please try again.")
-        return {"result": result}
 
     @shop_route("/payment/crypto", "POST")
     def payment_crypto(self, body):
@@ -475,6 +480,82 @@ class SunspotShop(http.Controller):
         if not provider:
             raise ShopError(503, "Monero is not available")
         return order._sunspot_crypto(provider)
+
+    @shop_route("/updates/subscribe", "POST")
+    def updates_subscribe(self, body):
+        env = request.env
+        email = _updates_email(body)
+        if _updates_subscribed(env, email):
+            return {"status": "sent"}
+        env.cr.execute(
+            """
+            SELECT count(*) FROM sunspot_updates_request
+            WHERE last_sent > (now() at time zone 'UTC') - interval '1 hour'
+            """
+        )
+        if env.cr.fetchone()[0] >= UPDATES_HOURLY_LIMIT:
+            raise ShopError(429, "Too many sign-ups right now. Please try again later.")
+        env.cr.execute(
+            """
+            INSERT INTO sunspot_updates_request
+                (email, last_sent, create_date, write_date, create_uid, write_uid)
+            VALUES (%s, now() at time zone 'UTC', now() at time zone 'UTC',
+                    now() at time zone 'UTC', %s, %s)
+            ON CONFLICT (email) DO UPDATE
+               SET last_sent = now() at time zone 'UTC'
+             WHERE sunspot_updates_request.last_sent
+                   < (now() at time zone 'UTC') - interval '10 minutes'
+            RETURNING id
+            """,
+            (email, SUPERUSER_ID, SUPERUSER_ID),
+        )
+        row = env.cr.fetchone()
+        if not row:
+            return {"status": "sent"}
+        token = hash_sign(env(su=True), UPDATES_SCOPE, email, expiration_hours=168)
+        link = SITE_URL + "/updates/confirm#t=" + token
+        template = _record(env, UPDATES_TEMPLATE).with_context(confirm_url=link)
+        template.send_mail(row[0])
+        _record(env, "mail.ir_cron_mail_scheduler_action")._trigger()
+        return {"status": "sent"}
+
+    @shop_route("/updates/confirm", "POST")
+    def updates_confirm(self, body):
+        env = request.env
+        token = body.get("token")
+        email = None
+        if isinstance(token, str) and 0 < len(token) <= 512:
+            try:
+                email = verify_hash_signed(env(su=True), UPDATES_SCOPE, token)
+            except (ValueError, TypeError):
+                email = None
+        if not isinstance(email, str) or not email:
+            raise ShopError(422, "This link has expired. Please sign up again.")
+        contacts = env["mailing.contact"].sudo()
+        contact = contacts.search([("email_normalized", "=", email)], limit=1)
+        if not contact:
+            contact = contacts.create({"email": email, "name": email})
+        subscription = env["mailing.subscription"].sudo().search(
+            [
+                ("contact_id", "=", contact.id),
+                ("list_id", "=", _record(env, UPDATES_LIST).id),
+            ],
+            limit=1,
+        )
+        if subscription:
+            subscription.write({"opt_out": False, "opt_out_reason_id": False})
+        else:
+            env["mailing.subscription"].sudo().create(
+                {"contact_id": contact.id, "list_id": _record(env, UPDATES_LIST).id}
+            )
+        blacklisted = (
+            env["mail.blacklist"]
+            .sudo()
+            .with_context(active_test=False)
+            .search([("email", "=", email)])
+        )
+        blacklisted.filtered("active").write({"active": False})
+        return {"status": "subscribed"}
 
     @shop_route("/order", "GET")
     def order(self, query):

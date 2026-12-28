@@ -44,7 +44,7 @@ spec:
                       - general
       containers:
         - name: element-web
-          image: vectorim/element-web:v1.12.36
+          image: vectorim/element-web:v1.12.38
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
