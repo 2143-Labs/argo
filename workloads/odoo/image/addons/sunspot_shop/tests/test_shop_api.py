@@ -120,6 +120,15 @@ class TestSunspotShop(HttpCase):
         self.call("/checkout", {"token": token, **ADDRESS})
         return token
 
+    def test_edits_show_in_the_product_log(self):
+        beacon = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-beacon")])
+        self.env.cr.precommit.run()
+        before = beacon.message_ids
+        beacon.write({"name": "Beacon", "list_price": 61, "is_published": False})
+        self.env.cr.precommit.run()
+        logged = (beacon.message_ids - before).sudo().tracking_value_ids.field_id.mapped("name")
+        self.assertEqual(sorted(logged), ["is_published", "list_price", "name"])
+
     def test_key_is_required(self):
         self.call("/catalog", status=401, key=None)
         self.call("/catalog", status=401, key="wrong")
