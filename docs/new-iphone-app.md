@@ -48,7 +48,7 @@ The distribution certificate goes into a keychain that Tauri makes for the build
 10. Add the repository to the role `ios-release` in `scripts/bao-forgejo-ci.sh`, merge, and run the script (an admin sign-in to OpenBao is needed).
 11. Add the app to the table above.
 
-Then dispatch the workflow. It is green only when testers can get the build.
+Then dispatch the workflow. Green means Apple has accepted the build. If the log also warns about the encryption question, nobody can install the build until John has answered it (see Testers).
 
 ## Testers
 
@@ -81,6 +81,7 @@ The entry `appstore` has the fields `key` (the `.p8`), `key_id`, `issuer`, `team
 | `doesn't include the … entitlement` | The capability is missing on the App ID. Tick it and dispatch again. |
 | `exportArchive No Accounts` | The build ran without `ios-signing.sh` and Xcode's sign-in has run out: Xcode > Settings > Accounts. |
 | `Invalid large app icon … alpha channel (90717)` | The icon has transparency (step 6). `sips -g hasAlpha <icon>.png` must say `no`. |
+| Green, but testers see no build; `Missing Compliance` | The encryption question is open (see Testers). |
 | `Apple refused the build` | The reason is in App Store Connect > TestFlight and in Apple's email. |
 
 Before trusting a change to `ios-signing.sh`, run it on the MacBook with `UPLOAD=0`, `APPSTORE_JSON` set to a file with the fields above, and a build command that does not upload.
