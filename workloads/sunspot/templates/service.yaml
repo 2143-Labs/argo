@@ -1,0 +1,181 @@
+{{- $ns := required "namespace is required" .Values.namespace }}
+{{- $udpPort := required "udpPort is required" .Values.udpPort | int }}
+# No ipFamilyPolicy: the server listens on IPv4 only, and a dual-stack Service would make
+# about half of the requests fail.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sunspot
+  namespace: {{ $ns }}
+  labels:
+    app: sunspot
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  type: ClusterIP
+  selector:
+    app: sunspot
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP
+    - name: app
+      port: 8081
+      targetPort: app
+      protocol: TCP
+---
+# CloudNativePG's metrics of the primary instance, read by sunspot-server for
+# /healthz/parts (SUNSPOT_DB_METRICS_URL). Same shape as
+# tenant-sunspot/deploy/db/metrics-service.yaml.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sunspot-db-metrics
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  selector:
+    cnpg.io/cluster: sunspot-db
+    cnpg.io/instanceRole: primary
+  ports:
+    - {name: metrics, port: 9187, targetPort: 9187}
+---
+# Collars' UDP port, on the address shared with the ROTS previews (docs/network-edge.md):
+# 192.168.6.33:38000-39000, from the house only, no router rule. MetalLB shares a VIP
+# across differing selectors only with externalTrafficPolicy: Cluster and a shared key.
+apiVersion: v1
+kind: Service
+metadata:
+  name: sunspot-udp
+  namespace: {{ $ns }}
+  labels:
+    app: sunspot
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    metallb.io/loadBalancerIPs: "192.168.6.33,fd00:6::33"
+    metallb.io/allow-shared-ip: rots-preview
+spec:
+  type: LoadBalancer
+  allocateLoadBalancerNodePorts: false
+  externalTrafficPolicy: Cluster
+  ipFamilyPolicy: PreferDualStack
+  ipFamilies: [IPv4, IPv6]
+  selector:
+    app: sunspot
+  ports:
+    - name: udp
+      port: {{ $udpPort }}
+      targetPort: 2143
+      protocol: UDP
+---
+# The HTTPRoute lives in `default`; this lets it reach the Service.
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: allow-httproute-to-sunspot
+  namespace: {{ $ns }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
+  to:
+    - group: ""
+      kind: Service
+      name: sunspot
+---
+# Public, class B on /v1/ (the collars' and base stations' HTTP door) and class A
+# on / (the app). In `default` because the gate Middlewares resolve only in the
+# route's own namespace and the *.john2143.com listener admits it. No Anubis: the
+# app's API clients are JSON clients and would get the challenge page.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $ns }}
+  namespace: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  parentRefs:
+    - name: shared-gateway
+      sectionName: john2143-wildcard-https
+  hostnames:
+    - "{{ required "host is required" .Values.host }}"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer-noappsec
+      backendRefs:
+        - name: sunspot
+          namespace: {{ $ns }}
+          port: 80
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-rate-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: public-inflight-limit
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: crowdsec-bouncer
+      backendRefs:
+        - name: sunspot
+          namespace: {{ $ns }}
+          port: 8081
+---
+# http:// -> https://.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ $ns }}-http-to-https
+  namespace: default
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  parentRefs:
+    - name: shared-gateway
+      sectionName: acme-http
+  hostnames:
+    - "{{ required "host is required" .Values.host }}"
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301

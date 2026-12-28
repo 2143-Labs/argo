@@ -226,6 +226,7 @@ Notes:
 | seaweedfs-s3-lan (S3 8333, WireGuard/LAN) | 192.168.6.31 | fd00:6::31 |
 | rots-prod gameserver UDP (slot `k` on `36000 + k`; 1,000 slots so `36000-36999` of the forwarded `36000-37999` is in use, and one Service per slot shares the VIP via `allow-shared-ip: rots-prod`) | 192.168.6.32 | 2600:4040:25fc:8df1::32 (public; no ULA) |
 | rots-preview gameservers UDP (31000-34999; every `rots-pr-*` shares it via `allow-shared-ip: rots-preview`) | 192.168.6.33 | fd00:6::33 |
+| sunspot test servers UDP (38000-39000; `sunspot-pr-*` and `sunspot-nonprod` share `.6.33` with the rots previews via `allow-shared-ip: rots-preview`; from the house only, no router rule — see [network-edge.md](network-edge.md)) | 192.168.6.33 | fd00:6::33 |
 | typesense-lan (8108, WireGuard/LAN) | 192.168.6.34 | fd00:6::34 |
 | terraria-game (7777/TCP) | 192.168.6.35 | fd00:6::35 |
 | forgejo-ssh (22, 2222 → Forgejo SSH) | 192.168.6.36 | v4-only by design (`git.2143.me` is A-only) |

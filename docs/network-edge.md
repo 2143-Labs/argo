@@ -188,6 +188,11 @@ routed `/60` to the MikroTik, so a `v6 native:` forward accept and the
 Every other `.6.x` service has no WAN path by design (LAN and tailnet only),
 including LiveKit's `50000/udp`. No TURN listener lives in this cluster at all
 any more: TURN is on the edges as plain `tcp/3478`, with no `turns:`/443 path.
+The Sunspot test servers (`sunspot-<N>.john2143.com` for labelled pull requests
+and `sunspot.john2143.com` for main) take UDP 38000-39000 on `.6.33`
+(`fd00:6::33`), shared with the ROTS previews through `allow-shared-ip:
+rots-preview`. They are reachable from the house only: there is no Verizon entry
+and no MikroTik dst-nat rule (HTTPS arrives through `shared-gateway`).
 
 Those three VIPs are the whole forwarded IPv6 surface. Everything else keeps its
 `fd00:6::X` address for LAN and tailnet use and has no v6 path from outside:
