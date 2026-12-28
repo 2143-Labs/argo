@@ -83,6 +83,25 @@ case, and it is the only one available when the instance to move is the lowest n
 
 An unplanned failure needs nothing for routing: BFD withdraws the node, and when it comes back its speaker re-announces on its own.
 
+### After the reboot: CrowdSec pods
+
+A CrowdSec agent or AppSec pod can stay stuck in its init container after its node reboots.
+While the AppSec pod is stuck, that cluster has no WAF (Traefik fails open). Check in both clusters:
+
+```fish
+kubectl -n crowdsec get pods -l k8s-app=crowdsec
+```
+
+Once `crowdsec-lapi` is `1/1`, delete any other pod that is not: `kubectl -n crowdsec delete pod <pod>`.
+The replacement registers under a new name. Both causes were seen on 2026-12-27:
+
+- `big`, agent: `cscli lapi register` started while LAPI was unreachable and hung for 10 minutes. It has no timeout.
+- `plat-nyc`, AppSec: the pod kept its name but lost its credentials, so LAPI answered `403 … user already exist` on every retry.
+
+Do not print the init container's process list (`ps`) into a log or an agent session:
+the registration token is one of its arguments. If it leaks, see
+[rotating the CrowdSec registration token](adding-a-secret.md#rotating-the-crowdsec-registration-token).
+
 ## Add a node
 
 1. Router: a static DHCP lease for the node's NIC, and admit it to BGP: `mikrotik-connect r '/ip firewall address-list add list=k8s-nodes address=<node-ip> comment=<node>'`.
