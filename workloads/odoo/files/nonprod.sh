@@ -1,7 +1,8 @@
 #!/bin/bash
 # initContainers nonprod-pre and nonprod-post of a test copy (values.yaml nonprod: true), before
-# and after odoo-init. Makes the database safe to test with, even a restored production one: no real customer can be emailed,
-# and no credential of production is left in it. Any failure stops the pod before Odoo starts.
+# and after odoo-init. Makes the database safe to test with, even a restored production one:
+# no real customer can be emailed, and no credential of production is left in it.
+# Any failure stops the pod before Odoo starts.
 set -euo pipefail
 sql() { PGPASSWORD="$PASSWORD" psql -h "$HOST" -p "$PORT" -U "$USER" -d odoo -tAqX -v ON_ERROR_STOP=1 "$@"; }
 shell() { /entrypoint.sh odoo shell -d odoo --no-http < "/opt/odoo-scripts/$1"; }
