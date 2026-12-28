@@ -323,6 +323,10 @@ data:
         - name: "big-oil.ts.2143.me"
           type: "A"
           value: "192.168.6.6"
+        # pbx.ts.2143.me (FreePBX admin UI, lan-only)
+        - name: "pbx.ts.2143.me"
+          type: "A"
+          value: "192.168.6.6"
     unix_socket: /var/run/headscale/headscale.sock
     unix_socket_permission: "0770"
 

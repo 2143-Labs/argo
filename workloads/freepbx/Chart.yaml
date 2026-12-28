@@ -1,0 +1,6 @@
+apiVersion: v2
+name: freepbx
+description: FreePBX 17 on Asterisk 22 for the business phone line - the PBX, its own MariaDB, a softphone VIP and a LAN-only admin route
+type: application
+version: 0.1.0
+appVersion: "17"

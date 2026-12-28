@@ -1,0 +1,106 @@
+# FreePBX supports only MySQL/MariaDB. The Service must be named "db": the image's
+# /etc/odbc.ini hardcodes that host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: db
+  namespace: freepbx
+spec:
+  ports:
+    - port: 3306
+      name: mysql
+  clusterIP: None
+  selector:
+    app: db
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: db-config
+  namespace: freepbx
+data:
+  freepbx.cnf: |
+    [mysqld]
+    sql_mode=NO_ENGINE_SUBSTITUTION
+  # Runs once, on an empty data volume.
+  init.sql: |
+    CREATE DATABASE asterisk;
+    GRANT ALL PRIVILEGES ON `asterisk`.* TO 'freepbxuser'@'%';
+    CREATE DATABASE asteriskcdrdb;
+    GRANT ALL PRIVILEGES ON `asteriskcdrdb`.* TO 'freepbxuser'@'%';
+    FLUSH PRIVILEGES;
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: db
+  namespace: freepbx
+spec:
+  serviceName: db
+  replicas: 1
+  selector:
+    matchLabels:
+      app: db
+  template:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+      labels:
+        app: db
+    spec:
+      enableServiceLinks: false
+      containers:
+      - name: mariadb
+        image: {{ .Values.dbImage }}
+        env:
+        - name: MYSQL_ROOT_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: freepbx-db
+              key: MYSQL_ROOT_PASSWORD
+        - name: MYSQL_USER
+          value: "freepbxuser"
+        - name: MYSQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: freepbx-db
+              key: MYSQL_PASSWORD
+        ports:
+        - containerPort: 3306
+          name: mysql
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/mysql
+        - name: config
+          mountPath: /etc/mysql/conf.d/freepbx.cnf
+          subPath: freepbx.cnf
+          readOnly: true
+        - name: config
+          mountPath: /docker-entrypoint-initdb.d/init.sql
+          subPath: init.sql
+          readOnly: true
+        resources:
+          requests:
+            cpu: 500m
+            memory: 1Gi
+          limits:
+            cpu: 500m
+            memory: 1Gi
+      volumes:
+      - name: config
+        configMap:
+          name: db-config
+  volumeClaimTemplates:
+  - metadata:
+      name: data
+      # Nightly Longhorn backup (workloads/storage/templates/longhorn-backup-job.yaml).
+      labels:
+        recurring-job-group.longhorn.io/default: enabled
+      annotations:
+        offsite.backup/enabled: "true"
+    spec:
+      accessModes: [ "ReadWriteOnce" ]
+      storageClassName: longhorn-3
+      resources:
+        requests:
+          storage: 5Gi
