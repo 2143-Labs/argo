@@ -43,9 +43,11 @@ spec:
             - { name: host, value: 'photo-stream-{{.number}}.john2143.com' }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
             - { name: server.enabled, value: "true" }
-            # Public Pocket ID client with this custom client ID, made by hand in au.2143.me. Google and
-            # Apple stay off until server.googleClientId and server.appleClientId are set here too.
+            # Public client IDs, registered by hand: a Pocket ID client in au.2143.me and an Apple Services
+            # ID. Apple needs each preview's address added there. Google stays off until
+            # server.googleClientId is set here too.
             - { name: server.pocketIdClientId, value: photo-streams }
+            - { name: server.appleClientId, value: cloud.john2143.photostreams.signin }
       destination:
         server: https://kubernetes.default.svc
         namespace: 'photo-stream-pr-{{.number}}'
