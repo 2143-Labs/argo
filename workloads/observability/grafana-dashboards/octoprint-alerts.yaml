@@ -1,0 +1,177 @@
+# OctoPrint on term. Dashboard: uid octoprint. A printer that is Offline does not
+# alert on purpose: it is often switched off.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: octoprint-alerts
+  namespace: observability
+  labels:
+    grafana_alert: "1"
+data:
+  octoprint-alerts.yaml: |
+    apiVersion: 1
+    groups:
+      - orgId: 1
+        name: octoprint
+        folder: Alerts
+        interval: 1m
+        rules:
+          - uid: octoprint-down
+            title: OctoPrint on term is down
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: 1 - octoprint_up{instance="term.local:9100"}
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+              area: term
+            annotations:
+              summary: OctoPrint on term is unreachable
+              description: >-
+                The octoprint_up metric from term is 0 for 5m. Check ssh to term,
+                octoprint.service, and the node_exporter textfile sampler.
+
+          - uid: octoprint-connecting-stuck
+            title: OctoPrint stuck connecting to printer
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: octoprint_connection_state{instance="term.local:9100",state="Connecting"} == 1
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 15m
+            labels:
+              severity: warning
+              area: term
+            annotations:
+              summary: OctoPrint on term has been stuck in Connecting for 15m
+              description: >-
+                Printer handshake is not completing; check the printer (e.g. "thermal
+                not calibrated") and restart it. This rule intentionally does not
+                cover the Offline state.
+
+          - uid: octoprint-metrics-stale
+            title: OctoPrint metrics sampler is stale
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 900
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: time() - max(node_textfile_mtime_seconds{instance="term.local:9100", file="/var/lib/node_exporter/textfile/octoprint.prom"})
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 180
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+              area: term
+            annotations:
+              summary: OctoPrint metrics in Mimir are older than 180s
+              description: >-
+                The node_exporter textfile on term is not being refreshed; check
+                octoprint-metrics.timer/.service.
