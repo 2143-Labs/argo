@@ -9,7 +9,7 @@ One Odoo Community 18.0 + OCA instance per company: `https://o.aross.studio` (ar
 - Chart `workloads/odoo`, one Application per company: `apps/odoo-aross.yaml`, `apps/odoo-labs.yaml`. Per-company values are the `helm.parameters` there; shared ones (image, module list, DB size) are in `workloads/odoo/values.yaml`.
 - Image `registry.ts.2143.me/2143-labs/odoo:sha-<commit>` (zot; pods pull it with Secret `registry-pull`), built on the Forgejo runners by `.github/workflows/odoo-image.yml` from `workloads/odoo/image/` (the `Dockerfile` pins the Odoo base image by digest; `oca-repos.txt` pins every OCA repo by commit).
 - OpenBao, mount `consumers`: `john2143-com/<namespace>/odoo-admin` (first-init admin password), `john2143-com/<namespace>/oidc` (Pocket ID client), `john2143-com/<namespace>/caldav` (iCloud app-specific passwords, optional), `shared/mail/scaleway-tem-smtp` (outgoing mail, shared).
-- Pocket ID (`https://au.2143.me`): one OIDC client per company, allowed groups `aross` and `labs`.
+- Pocket ID (`https://au.2143.me`): one OIDC client per Odoo, allowed groups `aross`, `labs` and `odoo-labs-test`.
 - Mail goes out through Scaleway TEM as `aross_odoo@m.2143.me` / `labs_odoo@m.2143.me` (`m.2143.me` is the only TEM-verified domain).
 
 ## How start-up works
@@ -149,11 +149,23 @@ With `turn` set for the instance, each call gets 6-hour TURN credentials for the
 
 Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop,/payment_btcpay --stop-after-init`.
 
+## Test copy
+
+<https://odoo-test.john2143.com> (`apps/odoo-labs-test.yaml`, namespace `odoo-labs-test`) is a second Odoo with the setup of `odoo-labs`, for trying changes first. It opens from the home LAN and John's tailnet only; Stripe's webhook path is the one public path. It has its own Pocket ID client, Stripe sandbox and shop API key. A banner on every page marks it as a test copy.
+
+- **It started empty, and production's data is never copied in.** Its setup comes from git: the chart, the image and the modules.
+- **What makes it safe.** `nonprod: "true"` adds two initContainers around `odoo-init` (`files/nonprod.sh`). On a new database they run `odoo neutralize` and `files/nonprod-scrub.sql`, which switch off every payment provider except Stripe. If a production database is ever restored here, they also replace its customers' email addresses and remove its credentials. If that fails, Odoo does not start.
+- **Email is real.** It goes out as `labs_odoo_test@m.2143.me` to whatever address is typed into test.
+- **Off here:** Monero (its coins are real even in test mode), PayPal, the iCloud bridge, SMS, postal mail, and jobs that call paid or outside services.
+- **Try an image change:** pin the new image in `apps/odoo-labs-test.yaml` only.
+- **Secrets:** `scripts/odoo-test-secrets.sh` stores them in OpenBao `john2143-com/odoo-labs-test/{oidc,stripe,odoo-admin,shop-api}`. `--replace oidc` or `--replace stripe` changes one.
+- **Not backed up offsite.** The nightly Longhorn backup to the NAS does include it.
+
 ## Staff
 
 Two gates decide access:
 
-1. **The Pocket ID group** (`aross` or `labs`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
+1. **The Pocket ID group** (`aross`, `labs` or `odoo-labs-test`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
 2. **The Odoo user** decides what they can do: user type (Internal User, or Portal for customers) and app groups.
 
 Sign-up is invitation-only (`auth_signup.invitation_scope = b2b`, set in `files/setup.py`; the Website app would otherwise default it to free sign-up, which turns every Pocket ID user into a portal account on first sign-in). A Pocket ID user with no Odoo account and no invitation is refused.
