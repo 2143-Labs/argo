@@ -44,7 +44,7 @@ spec:
           initContainers:
             # Signs the App's 9-minute JWT. This image has openssl, the main one does not.
             - name: jwt
-              image: quay.io/argoproj/argocd:v3.5.2
+              image: quay.io/argoproj/argocd:v3.5.13
               command:
                 - bash
                 - -euo

@@ -1,0 +1,60 @@
+# https://odoo-test.john2143.com - a second Odoo set up like odoo-labs, for trying changes before
+# production. LAN and tailnet only; only Stripe's webhook path is public.
+# It started empty and holds no customer data. No offsite backup: nothing here is worth
+# keeping. OpenBao (mount consumers): john2143-com/odoo-labs-test/{odoo-admin,oidc,stripe,
+# shop-api}, written by scripts/odoo-test-secrets.sh. docs/odoo.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: odoo-labs-test
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/odoo
+    helm:
+      parameters:
+        - { name: namespace, value: odoo-labs-test }
+        - { name: id, value: "labs-test", forceString: true }
+        - { name: host, value: odoo-test.john2143.com }
+        - { name: sectionName, value: john2143-wildcard-https }
+        - { name: mailFrom, value: labs_odoo_test@m.2143.me }
+        - { name: companyName, value: "2143 Labs LLC" }
+        - { name: companyState, value: MD }
+        - { name: filestoreSize, value: 5Gi }
+        - { name: oidc, value: "true" }
+        - { name: shop, value: "true" }
+        - { name: nonprod, value: "true" }
+        - { name: shopNamespace, value: sunspot-shop-test }
+        - { name: db.instances, value: "1" }
+        - { name: db.size, value: 5Gi }
+        - { name: db.walSize, value: 2Gi }
+        # Production's image, or the next one while it is being tried here.
+        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-93416f62f91e1a9bdb7bb57e15fd5096190a3489 }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: odoo-labs-test
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/enforce-version: latest
