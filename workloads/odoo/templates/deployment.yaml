@@ -54,6 +54,10 @@ spec:
           volumeMounts:
             - name: filestore
               mountPath: /var/lib/odoo
+        {{- if .Values.nonprod }}
+        # Scrubs a fresh copy of production before anything else opens it.
+        {{- include "odoo.nonprodInit" (dict "root" . "step" "pre") | nindent 8 }}
+        {{- end }}
         # Installs and updates modules when INIT_HASH changed (files/init.sh).
         - name: odoo-init
           image: {{ .Values.image }}
@@ -112,6 +116,10 @@ spec:
               subPath: odoo.conf
             - name: scripts
               mountPath: /opt/odoo-scripts
+        {{- if .Values.nonprod }}
+        # Scrubs a database odoo-init has just created, then sets the Stripe sandbox keys.
+        {{- include "odoo.nonprodInit" (dict "root" . "step" "post") | nindent 8 }}
+        {{- end }}
       containers:
         - name: odoo
           image: {{ .Values.image }}
@@ -164,6 +172,11 @@ spec:
                   name: odoo-shop-api
                   key: SUNSPOT_SHOP_API_KEY
                   optional: true
+            {{- end }}
+            {{- if .Values.nonprod }}
+            # Where payment and sign-up links lead (sunspot_shop controllers/main.py).
+            - name: SUNSPOT_SITE_URL
+              value: https://shop-sunspot.john2143.com
             {{- end }}
             {{- if .Values.btcpay }}
             # Monero payments (payment_btcpay models/payment_provider.py). Optional:

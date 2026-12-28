@@ -66,6 +66,16 @@ spec:
       ports:
         - port: 8069
           protocol: TCP
+    {{- if and .Values.nonprod .Values.shopNamespace }}
+    # The test shops' backends -> Odoo, without going through the gateway.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .Values.shopNamespace }}
+      ports:
+        - port: 8069
+          protocol: TCP
+    {{- end }}
     # CNPG operator -> instance status endpoints.
     - from:
         - namespaceSelector:
