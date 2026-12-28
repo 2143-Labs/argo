@@ -1,0 +1,2 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_sunspot_updates_request_system,model_sunspot_updates_request.system,model_sunspot_updates_request,base.group_system,1,0,0,0
