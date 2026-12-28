@@ -1,0 +1,61 @@
+# One test copy of the store per open pull request in 2143-Labs/sunspot carrying the label
+# preview, at https://shop-sunspot-{N}.john2143.com. Every copy uses test Odoo and the shared
+# parts of apps/sunspot-shop-test.yaml. The images are site-pr-<N>-<head sha> and
+# server-pr-<N>-<head sha> on registry.ts.2143.me/2143-labs/sunspot, pushed by sunspot's
+# preview-site.yml and preview.yml, so a copy starts once both have run for the PR's head.
+# Removing the label or closing the pull request removes the copy.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: sunspot-shop-preview
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
+          owner: 2143-Labs
+          repo: sunspot
+          # Only labelled pull requests get a test shop. Removing the label prunes it.
+          labels: [preview]
+          tokenRef: { secretName: forgejo-token, key: token }
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: 'sunspot-shop-pr-{{.number}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://git.2143.me/2143-Labs/argo.git
+        targetRevision: HEAD
+        path: workloads/sunspot-shop-test
+        helm:
+          parameters:
+            - { name: name, value: 'pr-{{.number}}' }
+            - { name: host, value: 'shop-sunspot-{{.number}}.john2143.com' }
+            - { name: site.tag, value: 'site-pr-{{.number}}-{{.head_sha}}' }
+            - { name: api.tag, value: 'server-pr-{{.number}}-{{.head_sha}}' }
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: sunspot-shop-test
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Gateway API defaulting (see status-design.yaml).
+          jqPathExpressions:
+            - .spec.parentRefs[].group
+            - .spec.parentRefs[].kind
+            - .spec.rules[].backendRefs[].group
+            - .spec.rules[].backendRefs[].kind
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
