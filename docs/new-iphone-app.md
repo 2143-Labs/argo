@@ -17,7 +17,7 @@ fj actions dispatch testflight.yml main -r 2143-Labs/sunspot
 ## How it works
 
 1. Someone dispatches `testflight.yml` on the default branch. It never runs on a push or a pull request.
-2. The MacBook runner `forgejo-mac` takes the job (labels `self-hosted`, `macos`; dotfiles `docs/darwin-hosts.md`). With the lid closed the job waits.
+2. The MacBook runner `forgejo-mac` takes the job (labels `self-hosted`, `macos`; set up in dotfiles, guide "darwin-hosts"). With the lid closed the job waits.
 3. `scripts/ios-signing.sh` from this repository reads `consumers/john2143-com/default/appstore` with the job's own OIDC token (role `ios-release`, `scripts/bao-forgejo-ci.sh`). No secret is stored in Forgejo.
 4. It finds or makes the store profile `CI <bundle-id>`, runs the app's own build command, and polls App Store Connect until the build is `VALID`.
 
