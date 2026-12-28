@@ -94,7 +94,9 @@
         "ghcr.io/john2143/**",
         "ghcr.io/amandistry/**",
         "ghcr.io/sooperu/**",
-        "git.2143.me/2143-labs/**"
+        "git.2143.me/2143-labs/**",
+        "registry.ts.2143.me/2143-labs/**",
+        "registry.ts.2143.me/john2143/**"
       ],
       "enabled": false
     },
