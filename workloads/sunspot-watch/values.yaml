@@ -8,7 +8,6 @@ schedule: "*/5 * * * *"
 up:
   healthz:
     - https://device.sunspot.pet/healthz
-    - https://services.sunspot.pet/healthz
   me_url: https://app.sunspot.pet/api/me
   me_status: 401
   site_url: https://sunspot.pet/
