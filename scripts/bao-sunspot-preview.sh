@@ -54,10 +54,13 @@ ensure_entry() { # path json: create only if absent (-cas=0), print created/exis
   echo "$path: created"
 }
 
-server_secret=$(jq -n \
-  --arg data_key "$(openssl rand -hex 32)" \
-  --arg session_token "$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')" \
-  '{data_key: $data_key, session_token: $session_token}')
+# Generated secrets reach jq through its environment, never its argv: an argv
+# is visible in the process list to every user of the machine.
+data_key=$(openssl rand -hex 32)
+session_token=$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=\n')
+server_secret=$(DATA_KEY="$data_key" SESSION_TOKEN="$session_token" \
+  jq -n '{data_key: env.DATA_KEY, session_token: env.SESSION_TOKEN}')
+unset data_key session_token
 ensure_entry "$SERVER_PATH" "$server_secret"
 unset server_secret
 
@@ -79,8 +82,10 @@ fi
 device_keys='{}'
 for i in {0..15}; do
   id=$(printf '2143000000000f%02x' "$i")
-  device_keys=$(jq -c --arg id "$id" --arg key "$(openssl rand -hex 16)" \
-    '. + {($id): $key}' <<<"$device_keys")
+  device_key=$(openssl rand -hex 16)
+  device_keys=$(DEVICE_KEY="$device_key" jq -c --arg id "$id" \
+    '. + {($id): env.DEVICE_KEY}' <<<"$device_keys")
+  unset device_key
 done
 ensure_entry "$KEYS_PATH" "$device_keys"
 unset device_keys

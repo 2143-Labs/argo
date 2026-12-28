@@ -68,6 +68,8 @@ spec:
             - {name: RUST_LOG, value: info}
             - {name: SUNSPOT_APP_LISTEN, value: "0.0.0.0:8081"}
             - {name: SUNSPOT_APP_URL, value: "https://{{ $host }}"}
+            # Where collars are told to send their messages at setup.
+            - {name: SUNSPOT_DEVICE_SERVER, value: "192.168.6.33:{{ $udpPort }}"}
             - {name: SUNSPOT_SERVICES_URL, value: ""}
             - {name: SUNSPOT_FIRMWARE_URL, value: ""}
             - {name: SUNSPOT_SIGNUP, value: invited}
