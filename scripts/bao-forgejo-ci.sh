@@ -68,7 +68,7 @@ moss-and-wool 2143-Labs/Moss-And-Wool
 balabusta     2143-Labs/balabusta
 big-oil       2143-Labs/big_oil
 listen-brick  John2143/listen-brick
-photo-streams John2143/photo-streams
+photo-streams 2143-Labs/photo-streams
 sunspot       2143-Labs/sunspot
 '
 while read -r name _; do
@@ -123,7 +123,7 @@ role ci-edge-drift "$(on 2143-Labs/edge-tofu main '["schedule", "workflow_dispat
 # docs/new-iphone-app.md). By hand and from the default branch only: the key and the certificate
 # can publish any of our apps.
 role ios-release '{
-  "repository": ["2143-Labs/Slapp", "2143-Labs/sunspot", "John2143/photo-streams"],
+  "repository": ["2143-Labs/Slapp", "2143-Labs/sunspot", "2143-Labs/photo-streams"],
   "ref": ["refs/heads/main", "refs/heads/master"],
   "event_name": "workflow_dispatch"
 }' '["appstore-read"]'

@@ -1,11 +1,11 @@
-# One Application per open pull request in John2143/photo-streams (private, on git.2143.me),
+# One Application per open pull request in 2143-Labs/photo-streams (private, on git.2143.me),
 # served at https://photo-stream-{N}.john2143.com.
 #
 # The image is that repo's CI tag sha-<pull request head>, pushed only after its checks pass. Until
 # then a new preview waits in ImagePullBackOff, and an existing one keeps serving the previous
 # commit. Each preview also has a throwaway CNPG database and a 2Gi disk for encrypted photo blobs,
 # both on longhorn (Delete), so closing the pull request prunes the namespace, routes, database
-# and disk. The release (apps/photo-stream.yaml) sets no server values and stays browser-only.
+# and disk. The release (apps/photo-stream.yaml) has its own database and disk.
 # Pattern copied from rots-web-preview and how-poe-sale-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -22,7 +22,7 @@ spec:
         gitea:
           # The generator's Gitea client appends /api/v1 itself.
           api: https://git.2143.me/
-          owner: John2143
+          owner: 2143-Labs
           repo: photo-streams
           tokenRef: { secretName: forgejo-token, key: token }
         requeueAfterSeconds: 120
