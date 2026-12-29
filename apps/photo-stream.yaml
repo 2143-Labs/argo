@@ -1,4 +1,4 @@
-# Photo Streams (John2143/photo-streams) at https://photo-stream.john2143.com, a test version with
+# Photo Streams (2143-Labs/photo-streams) at https://photo-stream.john2143.com, a test version with
 # accounts. Its database and photos have no backup and are deleted with this Application.
 # Release: set image.tag to sha-<commit on that repo's main>. Roll back by restoring the old tag, but
 # keep server.enabled: turning it off deletes the database and every photo in it.
