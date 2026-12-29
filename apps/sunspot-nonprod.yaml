@@ -1,0 +1,43 @@
+# Sunspot's main test server at https://sunspot.john2143.com, namespace sunspot-nonprod.
+# Built from sunspot main by .github/workflows/preview.yml, which bumps image.tag to
+# server-main-<sha7> (keep that parameter on one line in the "- { name: …, value: … }"
+# form). The pull request test servers are separate (apps/sunspot-preview.yaml).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sunspot-nonprod
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/sunspot
+    helm:
+      parameters:
+        - { name: namespace, value: sunspot-nonprod }
+        - { name: host, value: sunspot.john2143.com }
+        - { name: image.tag, value: server-main-0000000 }
+        - { name: udpPort, value: '39000' }
+        - { name: db.storageClass, value: longhorn-cnpg }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sunspot-nonprod
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
