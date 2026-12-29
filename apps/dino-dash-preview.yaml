@@ -52,6 +52,7 @@ spec:
             - { name: namespace, value: 'dino-pr-{{.number}}' }
             - { name: host, value: 'dino-{{.number}}.dsstar.us' }
             - { name: routeName, value: 'dino-pr-{{.number}}' }
+            - { name: image.repository, value: registry.ts.2143.me/2143-labs/dino-dash }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
             - { name: gameserver.replicas, value: '1' }
             - { name: gameserver.debug, value: 'true' }

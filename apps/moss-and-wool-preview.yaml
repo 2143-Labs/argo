@@ -42,6 +42,7 @@ spec:
             - { name: namespace, value: 'moss-pr-{{.number}}' }
             - { name: host, value: 'moss-{{.number}}.dsstar.us' }
             - { name: routeName, value: 'moss-pr-{{.number}}' }
+            - { name: image.repository, value: registry.ts.2143.me/2143-labs/moss-and-wool }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
       destination:
         server: https://kubernetes.default.svc
