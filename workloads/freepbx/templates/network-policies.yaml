@@ -7,6 +7,13 @@
 #                                                      on the pod's own node the policy sees the
 #                                                      real client (home LAN or tailnet)
 #   freepbx              -> db:3306
+#   freepbx              -> ava:8090/tcp               caller audio to and from the AI
+#   ava                  -> freepbx:8088/tcp           Asterisk REST interface (ARI)
+#   kube-system/traefik  -> ava:3003                   AVA admin UI (lan-only route)
+#   ava                  -> default/litellm:4000/tcp   the only AI endpoint AVA may reach, so the
+#                                                      budget on its LiteLLM key cannot be bypassed
+#   ava                  -> internet:587/tcp           Scaleway TEM (call summaries). No 443, on
+#                                                      purpose
 #   freepbx              -> internet:80,443/tcp        FreePBX module mirror
 #   freepbx              -> internet:587/tcp           Scaleway TEM (voicemail email)
 #   freepbx              -> internet:5061/tcp          VoIP.ms SIP over TLS
@@ -78,6 +85,13 @@ spec:
         - port: {{ .Values.rtpStart }}
           endPort: {{ .Values.rtpEnd }}
           protocol: UDP
+    - from:
+        - podSelector:
+            matchLabels:
+              app: ava
+      ports:
+        - port: 8088
+          protocol: TCP
   egress:
     - to:
         - podSelector:
@@ -85,6 +99,13 @@ spec:
               app: db
       ports:
         - port: 3306
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app: ava
+      ports:
+        - port: 8090
           protocol: TCP
     - to:
         - ipBlock:
@@ -126,4 +147,62 @@ spec:
               app: freepbx
       ports:
         - port: 3306
+          protocol: TCP
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ava
+  namespace: freepbx
+spec:
+  podSelector:
+    matchLabels:
+      app: ava
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app: freepbx
+      ports:
+        - port: 8090
+          protocol: TCP
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 3003
+          protocol: TCP
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app: freepbx
+      ports:
+        - port: 8088
+          protocol: TCP
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: default
+          podSelector:
+            matchLabels:
+              app: litellm
+      ports:
+        - port: 4000
+          protocol: TCP
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8
+              - 172.16.0.0/12
+              - 100.64.0.0/10
+              - 192.168.0.0/16
+      ports:
+        - port: 587
           protocol: TCP

@@ -327,6 +327,10 @@ data:
         - name: "pbx.ts.2143.me"
           type: "A"
           value: "192.168.6.6"
+        # ava.ts.2143.me (phone AI agent admin UI, lan-only)
+        - name: "ava.ts.2143.me"
+          type: "A"
+          value: "192.168.6.6"
     unix_socket: /var/run/headscale/headscale.sock
     unix_socket_permission: "0770"
 
