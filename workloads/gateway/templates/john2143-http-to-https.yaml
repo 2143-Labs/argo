@@ -29,6 +29,7 @@ spec:
     - llm.2143.me
     - terminals.john2143.com
     - tasks.2143.me
+    - cv.john2143.com
   rules:
     - matches:
         - path:
