@@ -82,9 +82,22 @@ spec:
                 'smtp_sasl_password_maps = texthash:/run/secrets/postfix_sasl_passwd' \
                 'sender_canonical_maps = static:pbx@m.2143.me' \
                 'inet_interfaces = loopback-only'
+              # The AI agent's dialplan, its ARI login and the recording clean-up are kept
+              # in git and rewritten at every start. asterisk is 999:1000 in this image.
+              install -o 999 -g 1000 -m 0664 /dialplan/extensions_custom.conf /seed/etc/asterisk/extensions_custom.conf
+              printf '[general]\nenabled = yes\n\n[ava]\ntype = user\nread_only = no\npassword_format = plain\npassword = %s\n' "${ARI_PASSWORD:-$(head -c 24 /dev/urandom | base64)}" > /seed/etc/asterisk/ari.conf
+              chown 999:1000 /seed/etc/asterisk/ari.conf
+              chmod 0640 /seed/etc/asterisk/ari.conf
+              printf '%s\n' '17 4 * * * root find /var/spool/asterisk/monitor -type f -mtime +{{ .Values.recordingRetentionDays }} -delete' > /seed/etc/cron.d/recording-retention
+              chmod 0644 /seed/etc/cron.d/recording-retention
+          env:
+            - name: ARI_PASSWORD
+              # Optional: a missing AI secret must not keep the phone line from starting.
+              valueFrom: { secretKeyRef: { name: freepbx-ava, key: ARI_PASSWORD, optional: true } }
           volumeMounts:
             - { name: etc, mountPath: /seed/etc }
             - { name: var, mountPath: /seed/var }
+            - { name: dialplan, mountPath: /dialplan, readOnly: true }
       containers:
         - name: freepbx
           image: {{ .Values.image }}
@@ -120,3 +133,39 @@ spec:
         - { name: var, persistentVolumeClaim: { claimName: freepbx-var } }
         - { name: sasl, secret: { secretName: postfix-sasl } }
         - { name: setup, secret: { secretName: freepbx-setup, defaultMode: 256 } }   # 0400
+        - { name: dialplan, configMap: { name: freepbx-dialplan } }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: freepbx-dialplan
+  namespace: freepbx
+data:
+  extensions_custom.conf: |
+    ; Managed in git (argo workloads/freepbx). Rewritten at every pod start.
+    [ava-agent]
+    exten => s,1,NoOp(AI agent)
+     same => n,Set(AI_AGENT=receptionist)
+     same => n,Stasis(asterisk-ai-voice-agent)
+     same => n,GotoIf($["${STASISSTATUS}"="FAILED"]?fallback,1)
+     same => n,Hangup()
+    ; Over the monthly limit, or the AI is down: voicemail only.
+    exten => fallback,1,NoOp(AI agent unavailable: voicemail)
+     same => n,Answer()
+     same => n,Playback(custom/ai-unavailable)
+     same => n,Goto(ext-local,vmu101,1)
+
+    ; Scripted test callers. Reached only by "channel originate", never by a real call.
+    [ai-selftest]
+    exten => talk,1,Answer()
+     same => n,Wait(8)
+     same => n,Playback(custom/ai-test-question)
+     same => n,Wait(25)
+     same => n,Hangup()
+    exten => menu1,1,Answer()
+     same => n,Wait(10)
+     same => n,SendDTMF(1)
+     same => n,Wait(8)
+     same => n,Playback(custom/ai-test-question)
+     same => n,Wait(25)
+     same => n,Hangup()

@@ -7,6 +7,7 @@ spec:
   selector: { app: freepbx }
   ports:
     - { name: http, port: 80, targetPort: http }
+    - { name: ari, port: 8088, targetPort: 8088 }   # AVA only, see network-policies.yaml
 ---
 # Softphones on the LAN and the tailnet. Calls through VoIP.ms do not use this VIP:
 # they come back on the PBX's own outbound registration.
