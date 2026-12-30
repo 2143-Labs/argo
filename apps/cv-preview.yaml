@@ -1,0 +1,59 @@
+# One Application per open PR in John2143/cv (git.2143.me), rendered from the PR's
+# own commit and served at https://cv-{N}.john2143.com. There are no cv1/cv2 hosts;
+# PR 1 is cv-1. Closing the PR prunes the namespace and the route.
+# Pattern copied from status-design-preview.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: cv-preview
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - pullRequest:
+        gitea:
+          # The generator's Gitea client appends /api/v1 itself.
+          api: https://git.2143.me/
+          owner: John2143
+          repo: cv
+          tokenRef: { secretName: forgejo-token, key: token }
+        requeueAfterSeconds: 120
+  template:
+    metadata:
+      name: 'cv-pr-{{.number}}'
+      finalizers:
+        - resources-finalizer.argocd.argoproj.io
+    spec:
+      project: default
+      source:
+        repoURL: https://git.2143.me/John2143/cv.git
+        targetRevision: '{{.head_sha}}'
+        path: .
+        helm:
+          parameters:
+            - { name: namespace, value: 'cv-pr-{{.number}}' }
+            - { name: host, value: 'cv-{{.number}}.john2143.com' }
+            - { name: routeName, value: 'cv-pr-{{.number}}' }
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: 'cv-pr-{{.number}}'
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          # Gateway API defaulting (see status-design.yaml).
+          jqPathExpressions:
+            - .spec.parentRefs[].group
+            - .spec.parentRefs[].kind
+            - .spec.rules[].backendRefs[].group
+            - .spec.rules[].backendRefs[].kind
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true
+          - ServerSideApply=true
