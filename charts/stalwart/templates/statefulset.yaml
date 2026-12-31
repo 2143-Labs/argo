@@ -24,6 +24,33 @@ spec:
     spec:
       securityContext:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # Stalwart fetches the OIDC discovery document once at startup and
+        # caches a failure for the life of the process (upstream: won't fix).
+        # Wait for it here so a simultaneous restart of Stalwart and Pocket ID
+        # — a node reboot starts both pods at the same second — cannot wedge
+        # the directory. Bounded by oidcDiscovery.waitSeconds so an OIDC outage
+        # never keeps mail itself from starting.
+        - name: wait-for-oidc
+          image: docker.io/curlimages/curl:8.23.0
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              deadline=$(( $(date +%s) + {{ .Values.oidcDiscovery.waitSeconds }} ))
+              until curl -fsS --max-time 5 -o /dev/null {{ .Values.oidcDiscovery.url }}; do
+                if [ "$(date +%s)" -ge "$deadline" ]; then
+                  echo "OIDC discovery still failing after {{ .Values.oidcDiscovery.waitSeconds }}s; starting anyway" >&2
+                  exit 0
+                fi
+                echo "waiting for OIDC discovery"
+                sleep 3
+              done
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
       containers:
         - name: stalwart
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"

@@ -17,6 +17,20 @@ image:
 # usernameDomain m.2143.me in RocksDB.
 hostname: stalwart.ts.2143.me
 
+# The OIDC directory is stored in RocksDB, not here, but the chart needs its
+# discovery URL to gate startup. Stalwart fetches the document once, at start,
+# and caches a failure for the life of the process — upstream calls this
+# "won't fix" (support.stalw.art/t/stalwart-unable-to-recover-from-transient-oidc-errors-during-startup/80).
+# On a node reboot the Stalwart and Pocket ID pods come back in the same second,
+# Stalwart's fetch hits Pocket ID before it is ready and the directory never
+# initialises (2026-12-28, node big). The init container below waits for the
+# document so that ordering cannot happen again.
+oidcDiscovery:
+  url: https://au.2143.me/.well-known/openid-configuration
+  # Bounded on purpose: if Pocket ID is genuinely down, start Stalwart anyway
+  # rather than hold inbound SMTP and IMAP down with it.
+  waitSeconds: 180
+
 # Recovery admin — bootstrap credential for first sign-in.
 # Set via external secret (stalwart-env) in the stalwart namespace.
 # Remove recoveryAdmin from the secret after permanent account is created.
