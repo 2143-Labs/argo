@@ -12,6 +12,7 @@ spec:
           - name: ee-mullvad
             country: Estonia
             city: tallinn
+            serverCities: Tallinn
             hostname: ee-mullvad
             pvcName: ee-mullvad-state
             replicas: 1
@@ -19,8 +20,25 @@ spec:
           - name: jp-mullvad
             country: Japan
             city: tokyo
+            serverCities: Tokyo
             hostname: jp-mullvad
             pvcName: jp-mullvad-state
+            replicas: 1
+            mullvadRotationNonce: 1
+          - name: us-mullvad
+            country: USA
+            city: washington
+            serverCities: Washington DC
+            hostname: us-mullvad
+            pvcName: us-mullvad-state
+            replicas: 1
+            mullvadRotationNonce: 1
+          - name: us-mullvad-2
+            country: USA
+            city: los-angeles
+            serverCities: Los Angeles CA
+            hostname: us-mullvad-2
+            pvcName: us-mullvad-2-state
             replicas: 1
             mullvadRotationNonce: 1
   template:
@@ -43,6 +61,7 @@ spec:
             - { name: name, value: "{{.name}}" }
             - { name: country, value: "{{.country}}" }
             - { name: city, value: "{{.city}}" }
+            - { name: serverCities, value: "{{.serverCities}}" }
             - { name: hostname, value: "{{.hostname}}" }
             - { name: pvcName, value: "{{.pvcName}}" }
             - { name: replicas, value: "{{.replicas}}" }
