@@ -1,0 +1,10 @@
+# Set by apps/sunspot-shop-test.yaml (main) and apps/sunspot-shop-preview.yaml (pull requests).
+# Every copy lives in namespace sunspot-shop-test, so one set of secrets serves them all.
+name: ""      # main | pr-<N>
+host: ""      # public hostname under *.john2143.com
+site:
+  tag: ""     # site-main-<sha7> | site-pr-<N>-<head sha>
+api:
+  tag: ""     # server-main-<sha7> | server-pr-<N>-<head sha>
+base: false   # true only for main: also renders what all copies share
+image: registry.ts.2143.me/2143-labs/sunspot
