@@ -9,6 +9,7 @@ on:
       - scripts/validate-headscale-dns.sh
       - .github/workflows/validate-headscale-dns.yml
   push:
+    branches: [main]
     paths:
       - apps/**
       - workloads/**

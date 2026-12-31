@@ -9,6 +9,7 @@ on:
       - scripts/validate-gateway-certs.sh
       - .github/workflows/validate-gateway-certs.yml
   push:
+    branches: [main]
     paths:
       - apps/**
       - workloads/**

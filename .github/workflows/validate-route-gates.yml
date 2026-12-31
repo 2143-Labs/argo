@@ -12,6 +12,7 @@ on:
       - scripts/route-gate-exemptions.txt
       - .github/workflows/validate-route-gates.yml
   push:
+    branches: [main]
     paths:
       - apps/**
       - workloads/**
