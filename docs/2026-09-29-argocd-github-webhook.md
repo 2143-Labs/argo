@@ -1,25 +1,27 @@
 # Argo CD: GitHub push webhook, signed with a secret from OpenBao
 
 **Date:** 2026-09-29
+**Updated:** 2026-12-31. Forgejo is now the primary remote, so argo's pushes come from Forgejo hook `1` on `2143-Labs/argo`. GitHub hook `662488712` is deleted. Sections that describe the GitHub hook's history are kept as written.
 **Status:** implemented and **verified**. A push to `main` now reaches Argo CD within about a second. Deliveries are HMAC-signed. Both argocd-server and argocd-applicationset-controller reject unsigned or forged requests.
 **Scope:**
-- GitHub hook `662488712` on `2143-Labs/argo`.
+- Forgejo hook `1` on `2143-Labs/argo` (replaced GitHub hook `662488712`).
 - GitHub hook `663721590` on `2143-Labs/steam-lobby`.
 - OpenBao entry `consumers/data/john2143-com/argocd/webhook-github`.
 - `workloads/secrets/argocd-webhook-github.yaml`.
-- `Secret/argocd/argocd-secret`, which gains the key `webhook.github.secret`.
+- `Secret/argocd/argocd-secret`, which gains the keys `webhook.github.secret` and `webhook.gogs.secret` (same value).
 
 ## What it does
 
-1. On a push to `2143-Labs/argo`, GitHub POSTs to `https://argo-webhook.john2143.com/api/webhook`.
+1. On a push to `main` of `2143-Labs/argo`, Forgejo POSTs to `https://argo-webhook.john2143.com/api/webhook`.
+   - The name resolves to a LAN address for Forgejo, so `[webhook] ALLOWED_HOST_LIST` in `workloads/forgejo/configmap.yaml` must list it.
    - The route is HTTPRoute `argocd-webhook` in `workloads/argocd/ingress.yaml`, pointing at `argocd-server:80`.
-   - The route has **no filters, on purpose**: a CrowdSec ban or rate limit must never block GitHub's IPs.
-2. argocd-server checks the `X-Hub-Signature-256` HMAC against `webhook.github.secret` in `argocd-secret`. It then refreshes every Application whose source is `https://github.com/2143-Labs/argo.git` at `HEAD`, since a push to the default branch `main` counts as `touchedHead: true`.
-   - That is 68 Applications today.
+   - The route has **no filters, on purpose**: a CrowdSec ban or rate limit must never block a delivery.
+2. argocd-server checks the `X-Gogs-Signature` HMAC (Forgejo sends `X-Gogs-*` headers) against `webhook.gogs.secret` in `argocd-secret`. It then refreshes every Application whose source is `https://git.2143.me/2143-Labs/argo` at `HEAD`, since a push to the default branch `main` counts as `touchedHead: true`.
+   - That was 115 Applications on 2026-12-31.
    - None of them sets `argocd.argoproj.io/manifest-generate-paths`, so every push refreshes all of them. That is the same load the poll already caused.
 3. Auto-sync applies the change. Polling (`timeout.reconciliation`, default 180 s) is unchanged and stays as the fallback when a delivery is lost.
 
-Measured on the push of `9c09579`:
+Measured on the push of `9c09579`, through the GitHub hook:
 - Pushed at 18:17:08Z.
 - GitHub delivery `push 200` at 18:17:09Z.
 - The `secrets` app was `Synced` at `9c09579` by 18:17:10Z.
@@ -41,15 +43,16 @@ The fix switched the hook to `content_type: json` and added a secret on both sid
 |---|---|
 | OpenBao | `consumers/data/john2143-com/argocd/webhook-github`, key `secret` (64 hex chars) |
 | ExternalSecret | `argocd/webhook-github` (`workloads/secrets/argocd-webhook-github.yaml`, owned by the `secrets` Application) |
-| Kubernetes | `Secret/argocd/argocd-secret`, key `webhook.github.secret` |
-| GitHub | `config.secret` on hooks `662488712` (argo) and `663721590` (steam-lobby); write-only, GitHub shows it masked |
+| Kubernetes | `Secret/argocd/argocd-secret`, keys `webhook.github.secret` and `webhook.gogs.secret` |
+| Forgejo | Secret of hook `1` on `2143-Labs/argo` |
+| GitHub | `config.secret` on hook `663721590` (steam-lobby); write-only, GitHub shows it masked |
 
-The vault key is `secret`. The ExternalSecret maps it onto the dotted Argo key name explicitly through `data[].remoteRef.property`. It does not use `dataFrom.extract`, so anything added to the vault entry later can never land in `argocd-secret`.
+The vault key is `secret`. The ExternalSecret maps it onto the two dotted Argo key names explicitly through `data[].remoteRef.property`. It does not use `dataFrom.extract`, so anything added to the vault entry later can never land in `argocd-secret`.
 
 The ExternalSecret is **`creationPolicy: Merge`**, unlike every other file in `workloads/secrets/`, which use `Owner`:
 - argocd-core (`bootstrap/argocd/install.yaml`) creates `argocd-secret`, and it holds Argo CD's own keys: `admin.password`, `admin.passwordMtime`, `server.secretkey`, `tls.crt`/`tls.key` and `oidc.au.clientSecret`.
 - `Owner` would replace the whole Secret and destroy those keys.
-- `Merge` adds the one key and never creates the Secret. If `argocd-secret` is missing, the ExternalSecret reports `SecretMissing` and does nothing.
+- `Merge` adds the two keys and never creates the Secret. If `argocd-secret` is missing, the ExternalSecret reports `SecretMissing` and does nothing.
 
 `target.template` (`engineVersion: v2`, `mergePolicy: Merge`, no templates) is **required**:
 - When `target.template` is nil, ESO copies the ExternalSecret's own labels and annotations onto the target Secret. You can see this on any Owner-rendered Secret here: it carries the ExternalSecret's `argocd.argoproj.io/tracking-id`.
@@ -67,8 +70,8 @@ Verified after the merge:
 
 | Component | Hook | Picks up a new value |
 |---|---|---|
-| argocd-server | `662488712` on `2143-Labs/argo` (`push`) → `argo-webhook.john2143.com/api/webhook` | Within seconds. `watchSettings` notices the change and logs `github secret modified. restarting` (an in-process restart, not a pod restart) |
-| argocd-applicationset-controller | `663721590` on `2143-Labs/steam-lobby` (`pull_request`) → `applicationset-webhook.john2143.com/api/webhook` | **Only at startup.** It reads the settings once in `NewWebhookHandler` |
+| argocd-server | Forgejo hook `1` on `2143-Labs/argo` (`push`) → `argo-webhook.john2143.com/api/webhook` | Within seconds. `watchSettings` notices the change and logs `github secret modified. restarting` (an in-process restart, not a pod restart) |
+| argocd-applicationset-controller | GitHub hook `663721590` on `2143-Labs/steam-lobby` (`pull_request`) → `applicationset-webhook.john2143.com/api/webhook` | **Only at startup.** It reads the settings once in `NewWebhookHandler` |
 
 The applicationset-controller was restarted at 2026-09-29 18:33Z (`kubectl -n argocd rollout restart deploy/argocd-applicationset-controller`) so that it loaded the new key. Until then it had been running since 2026-09-17, before the key existed, and accepted unsigned events. Results after the restart:
 - A ping from GitHub on `663721590` returned `200`.
@@ -80,7 +83,7 @@ The ping sent before the restart also returned `200`. That was expected, since G
 
 ## Rotation
 
-The order matters. Setting the secret on GitHub before Argo means a mismatch only costs webhook-driven refreshes, and polling covers those. Commands are fish, run from the repo root. `bao` and `openssl` are not on PATH.
+The order matters. Setting the secret on the hooks before Argo means a mismatch only costs webhook-driven refreshes, and polling covers those. Commands are fish, run from the repo root. `bao` and `openssl` are not on PATH.
 
 ```fish
 umask 077
@@ -92,8 +95,10 @@ jq -n --rawfile s /dev/shm/argo-webhook-secret '{content_type: "json", secret: $
 # 1. OpenBao. Use -mount=consumers with NO data/ prefix.
 BAO_ADDR=https://openbao.ts.2143.me nix run nixpkgs#openbao -- kv put -mount=consumers john2143-com/argocd/webhook-github @/dev/shm/argo-webhook-bao.json
 
-# 2. Both GitHub hooks.
-gh api -X PATCH repos/2143-Labs/argo/hooks/662488712/config --input /dev/shm/argo-webhook-gh.json --jq '{content_type, url}'
+# 2. The Forgejo hook: copy the value, then paste it into Secret at
+#    https://git.2143.me/2143-Labs/argo/settings/hooks/1 and save.
+wl-copy < /dev/shm/argo-webhook-secret   # after saving: wl-copy --clear
+#    The GitHub hook (steam-lobby).
 gh api -X PATCH repos/2143-Labs/steam-lobby/hooks/663721590/config --input /dev/shm/argo-webhook-gh.json --jq '{content_type, url}'
 
 # 3. Render now instead of waiting up to refreshInterval (10m). This is an operator action.
@@ -107,25 +112,22 @@ shred -u /dev/shm/argo-webhook-secret /dev/shm/argo-webhook-bao.json /dev/shm/ar
 
 Between step 2 and step 3, argo deliveries return 400 with `HMAC verification failed`, and Argo falls back to polling. This is harmless.
 
-Never read the value back from OpenBao, GitHub or Kubernetes to "check" it. List key names only.
+Never read the value back from OpenBao, Forgejo, GitHub or Kubernetes to "check" it. List key names only.
 
 ## Verify
 
 ```fish
-# Recent deliveries: expect push 200.
-gh api "repos/2143-Labs/argo/hooks/662488712/deliveries?per_page=5" --jq '.[] | [.delivered_at, .event, .status_code] | @tsv'
-
-# Send a real push event of the latest commit on demand.
-gh api -X POST repos/2143-Labs/argo/hooks/662488712/tests
+# Recent deliveries (expect 200) and the "Test delivery" button, which sends a push event of the latest commit:
+# https://git.2143.me/2143-Labs/argo/settings/hooks/1
 
 # argocd-server: expect "Received push event … touchedHead: true" plus N x "refreshing app from webhook".
 # Always filter these logs: unfiltered argocd-server output includes OIDC login lines.
 kubectl -n argocd logs deploy/argocd-server --since=5m | jq -Rr 'fromjson? | select(.msg | test("Received push event|refreshing app from webhook|Webhook processing failed|HMAC")) | .msg' | string replace -r 'refreshing app from webhook.*' 'refreshing app from webhook' | sort | uniq -c
 
-# Enforcement: a forged signature must be rejected with 400, logged as "GitHub webhook HMAC verification failed".
+# Enforcement: a forged signature must be rejected with 400.
 curl -sS -o /dev/null -w '%{http_code}\n' -X POST https://argo-webhook.john2143.com/api/webhook \
-  -H 'Content-Type: application/json' -H 'X-GitHub-Event: push' \
-  -H 'X-Hub-Signature-256: sha256=0000000000000000000000000000000000000000000000000000000000000000' \
+  -H 'Content-Type: application/json' -H 'X-Gogs-Event: push' \
+  -H 'X-Gogs-Signature: 0000000000000000000000000000000000000000000000000000000000000000' \
   --data '{}'
 
 # applicationset-controller (steam-lobby PR hook): expect ping 200, then a forged ping rejected with 400,
@@ -154,5 +156,5 @@ Results on 2026-09-29:
 
 - **The content type must be `json`.** A `form` hook fails every delivery with 400. Argo does not accept form-encoded bodies.
 - **Never switch the ExternalSecret to `Owner`**, and never drop `target.template`. See above.
-- **Once argocd-server has a secret, unsigned deliveries are rejected.** Any new GitHub hook pointing at either webhook host must be given the same secret.
+- **Once argocd-server has a secret, unsigned deliveries are rejected.** Any new hook pointing at either webhook host must be given the same secret.
 - **Leftover key:** `argocd-secret` still holds `applicationset.webhook.github.secret`, written earlier by a `kubectl patch`. Argo CD v3.5.2 never reads that key; the applicationset controller uses `webhook.github.secret` as well. It is harmless. Removing it takes an imperative patch, which is left to the owner.
