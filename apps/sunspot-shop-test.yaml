@@ -1,0 +1,44 @@
+# https://shop-sunspot.john2143.com - the sunspot.pet store as it is on sunspot's main, using
+# test Odoo (apps/odoo-labs-test.yaml) and a Stripe sandbox. Public, hidden from search engines.
+# The namespace, secrets and network policies here also serve the pull request copies
+# (apps/sunspot-shop-preview.yaml). sunspot's preview-site.yml and preview.yml keep the two
+# tags on main.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: sunspot-shop-test
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/sunspot-shop-test
+    helm:
+      parameters:
+        # The two tags stay apart: two workflows bump them at the same time, and changes to
+        # neighbouring lines would conflict when the second one rebases.
+        - { name: name, value: main }
+        - { name: site.tag, value: site-main-0000000 }
+        - { name: host, value: shop-sunspot.john2143.com }
+        - { name: base, value: "true" }
+        - { name: api.tag, value: server-main-1c87b23 }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: sunspot-shop-test
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
