@@ -18,11 +18,13 @@ spec:
     path: workloads/sunspot-shop-test
     helm:
       parameters:
+        # The two tags stay apart: two workflows bump them at the same time, and changes to
+        # neighbouring lines would conflict when the second one rebases.
         - { name: name, value: main }
+        - { name: site.tag, value: site-main-0000000 }
         - { name: host, value: shop-sunspot.john2143.com }
         - { name: base, value: "true" }
-        - { name: site.tag, value: site-main-0000000 }
-        - { name: api.tag, value: server-main-0000000 }
+        - { name: api.tag, value: server-main-1c87b23 }
   destination:
     server: https://kubernetes.default.svc
     namespace: sunspot-shop-test
