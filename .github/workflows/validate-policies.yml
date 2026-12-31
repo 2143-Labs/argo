@@ -11,6 +11,7 @@ on:
       - scripts/validate-policies.sh
       - .github/workflows/validate-policies.yml
   push:
+    branches: [main]
     paths:
       - apps/**
       - workloads/**

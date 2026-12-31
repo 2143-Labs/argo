@@ -9,6 +9,7 @@ on:
       - scripts/validate-lan-dns-zones.sh
       - .github/workflows/validate-lan-dns-zones.yml
   push:
+    branches: [main]
     paths:
       - apps/**
       - workloads/**
