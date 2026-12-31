@@ -21,6 +21,7 @@
 #   policy <name>-ci-registry    read zot-<name>-ci, one per app repo (APPS below); the
 #                                users come from scripts/zot-ci-users.sh
 #   policy appstore-read         read appstore (App Store Connect key, distribution certificate)
+#   policy rots4-ci-steam-login  read rots4-ci-steam-login (cached SteamPipe login, rots4 steam/README.md)
 #   roles  see the table below
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
@@ -58,6 +59,7 @@ read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
 read_policy appstore-read appstore
+read_policy rots4-ci-steam-login rots4-ci-steam-login
 
 # <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
 # Dino-Dash and Moss-And-Wool live on GitHub and are built by 2143-Labs/game-builds.
@@ -76,13 +78,13 @@ while read -r name _; do
   [ -z "$name" ] || read_policy "$name-ci-registry" "zot-$name-ci"
 done <<<"$APPS"
 
-role() { # name bound_claims-json token_policies-json
+role() { # name bound_claims-json token_policies-json [bound_claims_type: string (default) or glob]
   bao write "auth/jwt-forgejo/role/$1" - >/dev/null <<ROLE
 {
   "role_type": "jwt",
   "bound_audiences": ["https://openbao.ts.2143.me"],
   "user_claim": "repository",
-  "bound_claims_type": "string",
+  "bound_claims_type": "${4:-string}",
   "bound_claims": $2,
   "token_policies": $3,
   "token_type": "batch",
@@ -95,11 +97,14 @@ ROLE
 
 ROTS4='"repository": "2143-Labs/rots4", "repository_owner": "2143-Labs"'
 ROTS4_MAIN="$ROTS4"', "ref": "refs/heads/main", "event_name": "push"'
+ROTS4_TAG="$ROTS4"', "ref": "refs/tags/v*", "event_name": "push"'
 DOTFILES='"repository": "John2143/dotfiles", "repository_owner": "John2143", "ref": "refs/heads/master"'
 ARGO='"repository": "2143-Labs/argo", "repository_owner": "2143-Labs", "ref": "refs/heads/main"'
 
 role rots4-ci-registry "{ $ROTS4 }" '["rots4-ci-registry"]'
 role rots4-ci-releases "{ $ROTS4_MAIN }" '["rots4-ci-releases"]'
+# Pushing a v* tag releases to Steam (rots4 .github/workflows/steam-release.yml).
+role rots4-ci-steam "{ $ROTS4_TAG }" '["rots4-ci-releases", "rots4-ci-steam-login"]' glob
 role ci-fleet-deploy "{ $DOTFILES, \"event_name\": [\"push\", \"schedule\", \"workflow_dispatch\"] }" \
   '["fleet-deploy-read", "github-nix-read"]'
 role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \

@@ -27,11 +27,13 @@ rc=0 names=
 lookup() { # name -> audience|issuer scope all_repos repos rules
   sql "select ai.audience, ai.issuer||' '||ai.scope||' '||ai.resource_all_repos||' '||coalesce((select string_agg(r.owner_name||'/'||r.name, ',' order by r.id) from authorized_integ_resource_repo rr join repository r on r.id=rr.repo_id where rr.integ_id=ai.id),'-')||' '||(select string_agg((c->>'claim')||':'||(c->>'compare')||'='||coalesce((select string_agg(v, ',' order by v collate \"C\") from json_array_elements_text(c->'values') v), c->>'value'), ' ' order by c->>'claim' collate \"C\") from json_array_elements(ai.claim_rules->'rules') c) from authorized_integration ai join \"user\" u on u.id=ai.user_id where u.lower_name='$BOT' and ai.name='$1'"
 }
-canon() { # claim=value... in lookup's order; a comma makes it an "in" rule
+canon() { # claim=value... in lookup's order; a * makes it a "glob" rule, a comma an "in" rule
   local a c v
   for a in "$@"; do
     c=${a%%=*} v=${a#*=}
-    if [[ $v == *,* ]]; then echo "$c:in=$(tr , '\n' <<<"$v" | LC_ALL=C sort | paste -sd,)"; else echo "$c:eq=$v"; fi
+    if [[ $v == *\** ]]; then echo "$c:glob=$v"
+    elif [[ $v == *,* ]]; then echo "$c:in=$(tr , '\n' <<<"$v" | LC_ALL=C sort | paste -sd,)"
+    else echo "$c:eq=$v"; fi
   done | LC_ALL=C sort | paste -sd' '
 }
 integration() { # name issuer claim=value...
@@ -41,7 +43,11 @@ integration() { # name issuer claim=value...
   if [ "$REPO" = all ]; then want="$issuer $SCOPE true - $(canon "$@")"; else want="$issuer $SCOPE false $REPO $(canon "$@")"; fi
   row=$(lookup "$name")
   if [ -z "$row" ]; then
-    for a in "$@"; do if [[ ${a#*=} == *,* ]]; then flags+=(--claim-in "$a"); else flags+=(--claim-eq "$a"); fi; done
+    for a in "$@"; do
+      if [[ ${a#*=} == *\** ]]; then flags+=(--claim-glob "$a")
+      elif [[ ${a#*=} == *,* ]]; then flags+=(--claim-in "$a")
+      else flags+=(--claim-eq "$a"); fi
+    done
     kubectl -n default exec deploy/forgejo -c forgejo -- forgejo --config /run/forgejo/app.ini \
       admin user create-authorized-integration --username "$BOT" --name "$name" --issuer "$issuer" \
       --description "argo scripts/forgejo-ci-integrations.sh" --scope "$SCOPE" --repo "$REPO" "${flags[@]}" </dev/null >/dev/null
@@ -64,6 +70,7 @@ gh Moss-And-Wool 2143-Labs/Moss-And-Wool   1433622061 ref=refs/heads/master,refs
 gh aross.studio  Amandistry/aross.studio   1306023633 ref=refs/heads/main event_name=push,schedule
 gh 1stanniversary Sooperu/1stanniversary   1331472506 ref=refs/heads/main event_name=push,schedule
 fj rots4         2143-Labs/rots4           38         ref=refs/heads/main event_name=push
+fj rots4-release 2143-Labs/rots4           38         'ref=refs/tags/v*' event_name=push
 fj dotfiles      John2143/dotfiles         3          ref=refs/heads/master event_name=push
 fj how.poe.sale-fj 2143-Labs/how.poe.sale  138        ref=refs/heads/main event_name=push
 fj balabusta-fj  2143-Labs/balabusta       139        ref=refs/heads/main event_name=push,schedule

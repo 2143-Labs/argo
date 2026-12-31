@@ -1,0 +1,74 @@
+# ROTS QA at https://rots-qa.john2143.com, namespace rots-qa: the backend of Steam builds on the
+# password-protected `qa` beta branch (the client picks it from the branch name). Its accounts,
+# characters and game servers are its own; it shares only the cluster and the Temporal namespace
+# `rots` with prod, on its own task queue.
+# Off here, unlike prod: the item server (its chart always renders an offsite backup), account
+# settings sync, and replays. The database is disposable (db.protect false).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: rots-qa
+  labels:
+    2143.me/tracker: game
+    edge.2143.me/class: game
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/rots-web
+    helm:
+      parameters:
+        - { name: namespace, value: rots-qa }
+        - { name: host, value: rots-qa.john2143.com }
+        - { name: routeName, value: rots-qa }
+        - { name: publicUrl, value: 'https://rots-qa.john2143.com' }
+        # rots4's release workflow (steam-release.yml, scripts/ci-argo-bump-qa.sh) rewrites
+        # image.tag, authserver.image and gameserver.tag to the released commit; keep each on one
+        # line in this "- { name: …, value: … }" form.
+        - { name: image.tag, value: webserver-wasm-31106e6 }
+        - { name: authserver.secretKey, value: john2143-com/rots-qa/rots-authserver-secret }
+        - { name: authserver.image, value: 'registry.ts.2143.me/2143-labs/rots4:authserver-31106e6' }
+        # Quoted, or YAML ends the value at the comma; escaped, or `helm --set` does.
+        - { name: authserver.disabledProviders, value: 'discord\,au2143' }
+        - { name: db.instances, value: '1' }
+        - { name: db.size, value: 2Gi }
+        - { name: db.walSize, value: 1Gi }
+        - { name: db.protect, value: 'false' }
+        - { name: gameserver.tag, value: gameserver-31106e6 }
+        - { name: gameserver.provisioner, value: kubernetes }
+        - { name: gameserver.slots, value: '16' }
+        - { name: gameserver.warmInstances, value: '0' }
+        - { name: gameserver.shards, value: '1' }
+        - { name: gameserver.udpPortBase, value: '39000' }
+        # UDP 39000-39015: the MikroTik and the Verizon router forward the same range here.
+        - { name: gameserver.lbIP, value: 192.168.6.38 }
+        - { name: gameserver.lbIPv6, value: 'fd00:6::38' }
+        - { name: gameserver.bindIP, value: 0.0.0.0 }
+        - { name: gameserver.shareKey, value: rots-qa }
+        - { name: gameserver.quota.cpu, value: 2000m }
+        - { name: gameserver.quota.memory, value: 4Gi }
+        - { name: temporal.namespace, value: rots }
+        - { name: temporal.taskQueue, value: rots-qa }
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: rots-qa
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
