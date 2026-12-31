@@ -1,5 +1,6 @@
 # Mirrors every Forgejo repository with the topic `github-mirror` to GitHub
-# (mirror.sh, docs/forgejo.md). Errors exit 1 and post to ntfy at most once an hour.
+# (mirror.sh, docs/forgejo.md), and copies PULL_REPOS from GitHub to Forgejo.
+# Errors exit 1 and post to ntfy at most once an hour.
 # The GitHub identity is the App `2143-forgejo-mirror` (id 6375066), Secret
 # github-mirror-app (workloads/secrets/argocd-github-mirror-app.yaml).
 apiVersion: batch/v1
@@ -80,6 +81,11 @@ spec:
                 # "1" lists what would be pushed and pushes nothing.
                 - name: DRY_RUN
                   value: "0"
+                # Games whose authors work on GitHub (docs/forgejo.md, "Games that stay on GitHub").
+                - name: PULL_REPOS
+                  value: "2143-Labs/Dino-Dash 2143-Labs/Moss-And-Wool"
+                - name: PULL_BUILDER
+                  value: 2143-Labs/game-builds
                 # Bash writes long here-strings to a temporary file; / is read-only.
                 - name: TMPDIR
                   value: /work
@@ -98,6 +104,9 @@ spec:
                   readOnly: true
                 - name: ntfy
                   mountPath: /secrets/ntfy
+                  readOnly: true
+                - name: bot
+                  mountPath: /secrets/bot
                   readOnly: true
           volumes:
             - name: work
@@ -120,3 +129,8 @@ spec:
                 secretName: github-mirror-app
                 items:
                   - {key: ntfy_url, path: ntfy_url}
+            - name: bot
+              secret:
+                secretName: forgejo-mirror-bot
+                # Without it the job only skips PULL_REPOS.
+                optional: true

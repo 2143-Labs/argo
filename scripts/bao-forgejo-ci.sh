@@ -60,11 +60,12 @@ read_policy fleet-deploy-read fleet-deploy
 read_policy appstore-read appstore
 
 # <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
+# Dino-Dash and Moss-And-Wool live on GitHub and are built by 2143-Labs/game-builds.
 APPS='
 how-poe-sale  2143-Labs/how.poe.sale
 steam-lobby   2143-Labs/steam-lobby
-dino-dash     2143-Labs/Dino-Dash
-moss-and-wool 2143-Labs/Moss-And-Wool
+dino-dash     2143-Labs/game-builds
+moss-and-wool 2143-Labs/game-builds
 balabusta     2143-Labs/balabusta
 big-oil       2143-Labs/big_oil
 listen-brick  John2143/listen-brick

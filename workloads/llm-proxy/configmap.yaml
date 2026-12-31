@@ -544,7 +544,7 @@ data:
       # write comment). Request/latency metrics carry client_ip and user_agent
       # and are deliberately excluded; add them only with include_labels first.
       #
-      # Three groups because include_labels is validated per metric at startup:
+      # Four groups because include_labels is validated per metric at startup:
       # the provider-cache counters have no `requested_model` label and the
       # zero-cost diagnostic counter has no `api_key_alias` label.
       #
@@ -568,6 +568,13 @@ data:
       # No include_labels on its group: its label set is requested_model/model/
       # model_id/api_provider/reason, so every default label is worth keeping and
       # an include_labels list here would be rejected at startup.
+      #
+      # `key_budget` shows how much of a virtual key's budget is left (the phone AI
+      # panels and alerts, key `phone-ai`). Its gauges carry only hashed_api_key and
+      # api_key_alias, so no include_labels. initialize_budget_metrics re-reads every
+      # key from Postgres each 5 minutes: without it a gauge is missing after a
+      # restart, and stale after a monthly reset, until that key's next request.
+      prometheus_initialize_budget_metrics: true
       prometheus_metrics_config:
         - group: "tokens"
           metrics:
@@ -587,6 +594,10 @@ data:
             - litellm_cache_misses_metric
             - litellm_cached_tokens_metric
           include_labels: ["api_provider", "model_id"]
+        - group: "key_budget"
+          metrics:
+            - litellm_remaining_api_key_budget_metric
+            - litellm_api_key_max_budget_metric
       cache: true
       s3_callback_params:
         s3_region_name: us-east-1

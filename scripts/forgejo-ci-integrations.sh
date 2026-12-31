@@ -75,6 +75,10 @@ pkg john2143.com-pkg John2143/john2143.com    145        ref=refs/heads/producti
 pkg 2143-k8s-pkg 2143-Labs/2143-k8s         146        ref=refs/heads/main event_name=push,schedule,workflow_dispatch
 REPO=2143-Labs/2143-k8s fj site-fj 2143-Labs/site 147   ref=refs/heads/main event_name=push
 pkg site-pkg     2143-Labs/site             147        ref=refs/heads/main event_name=push,workflow_dispatch
+# game-builds builds two games that live on GitHub: it reads their private copies and bumps argo.
+fj game-builds   2143-Labs/game-builds       148        ref=refs/heads/main event_name=workflow_dispatch
+SCOPE=read:repository REPO=2143-Labs/Dino-Dash fj game-builds-dino 2143-Labs/game-builds 148 ref=refs/heads/main event_name=workflow_dispatch
+SCOPE=read:repository REPO=2143-Labs/Moss-And-Wool fj game-builds-moss 2143-Labs/game-builds 148 ref=refs/heads/main event_name=workflow_dispatch
 pkg slapp-pkg    2143-Labs/Slapp            133        ref=refs/heads/master event_name=push,workflow_dispatch
 
 extra=$(sql "select ai.name from authorized_integration ai join \"user\" u on u.id=ai.user_id where u.lower_name='$BOT' and ai.name not in ($names)")
