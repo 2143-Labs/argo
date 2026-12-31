@@ -2,9 +2,9 @@
 # https://moss-{N}.dsstar.us (namespace moss-pr-{N}).
 #
 # The chart lives here (workloads/moss-and-wool), not in the game repo: the
-# AppProject does not allow that repo as a source. The image is the game repo's
-# deploy.yml PR build (sha-<PR head>, same-repo PRs only), so a PR has no image
-# until its CI finishes. Closing the PR prunes the namespace and the routes.
+# AppProject does not allow that repo as a source. The image is built by
+# 2143-Labs/game-builds on Forgejo (sha-<PR head>, same-repo PRs only), so a PR has
+# no image until that build finishes. Closing the PR prunes the namespace and the routes.
 # Pattern copied from rots-web-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet

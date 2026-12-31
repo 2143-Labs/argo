@@ -3,7 +3,7 @@
 # a Vite client served by darkhttpd and scaled to zero via KEDA HTTP, plus one
 # always-on world server on /ws). dev is dino-dash-dev.yaml; previews are
 # label-gated in dino-dash-preview.yaml.
-# The game repo's .github/workflows/deploy.yml rewrites the image.tag line below on
+# 2143-Labs/game-builds on Forgejo rewrites the image.tag line below on
 # every master build; that line's exact format is load-bearing.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
