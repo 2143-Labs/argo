@@ -12,7 +12,7 @@ fj actions dispatch testflight.yml main -r 2143-Labs/sunspot
 |---|---|---|
 | Sunspot Pets | `2143-Labs/sunspot` | `pet.sunspot.app` |
 | Slapp ("Slapp Chat" at Apple) | `2143-Labs/Slapp` | `dev.slapp.client` |
-| photo-streams (no iPhone project yet) | `2143-Labs/photo-streams` | `cloud.john2143.photostreams` |
+| Photo Streams | `2143-Labs/photo-streams` | `cloud.john2143.photostreams` |
 
 ## How it works
 
