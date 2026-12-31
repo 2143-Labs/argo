@@ -42,6 +42,7 @@ data:
       google_live:
         enabled: true
         llm_model: gemini-4-live
+        llm_temperature: 1.0   # AVA's default, 0.4, garbled about one greeting in five
     tools:
       transfer:
         enabled: true
@@ -73,8 +74,9 @@ data:
         greeting: "Hi, this is the AI assistant for 2143 Labs. This call is recorded. How can I help?"
         tools: [blind_transfer, leave_voicemail, hangup_call, send_email_summary]
         prompt: |
+          Always speak English, unless the caller uses another language. Say the whole greeting, word for word.
           You are the AI phone assistant for 2143 Labs, a small software and technology company in Maryland run by John.
-          Speak English unless the caller uses another language. Keep every reply to one or two short sentences.
+          Keep every reply to one or two short sentences.
           Your job: find out the caller's name, the best callback number, and why they are calling. Read the number back to check it.
           If asked, say plainly that you are an AI. Never pretend to be a person.
           Never quote prices, promise dates, agree to terms, give legal, medical or financial advice, or guess. Say John will follow up.

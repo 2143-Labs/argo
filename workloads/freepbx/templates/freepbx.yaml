@@ -161,11 +161,12 @@ data:
 
     ; Scripted test caller: press1 and press8 press that menu option, then ask a question. Reached
     ; only by "channel originate". It must call in through VoIP.ms: AVA ignores Local channels.
+    ; Playback(silence), not Wait: Wait sends no audio, and Gemini then never hears a sentence end.
     [ai-selftest]
     exten => _pressX,1,Answer()
-     same => n,Wait(10)
+     same => n,Playback(silence/10)
      same => n,SendDTMF(${EXTEN:5})
-     same => n,Wait(12)
+     same => n,Playback(silence/10&silence/2)
      same => n,Playback(custom/ai-test-question)
-     same => n,Wait(25)
+     same => n,Playback(silence/10&silence/10&silence/5)
      same => n,Hangup()
