@@ -149,23 +149,23 @@ data:
      same => n,Stasis(asterisk-ai-voice-agent)
      same => n,GotoIf($["${STASISSTATUS}"="FAILED"]?fallback,1)
      same => n,Hangup()
-    ; Over the monthly limit, or the AI is down: voicemail only.
+    ; Over the monthly limit, dropped by Google, or the AI is down: voicemail only.
     exten => fallback,1,NoOp(AI agent unavailable: voicemail)
      same => n,Answer()
      same => n,Playback(custom/ai-unavailable)
      same => n,Goto(ext-local,vmu101,1)
 
-    ; Scripted test callers. Reached only by "channel originate", never by a real call.
+    ; Unannounced menu option 8: the AI, even while option 1 is not pointed at it. For tests.
+    [ivr-1-custom]
+    exten => 8,1,Goto(ava-agent,s,1)
+
+    ; Scripted test caller: press1 and press8 press that menu option, then ask a question. Reached
+    ; only by "channel originate". It must call in through VoIP.ms: AVA ignores Local channels.
     [ai-selftest]
-    exten => talk,1,Answer()
-     same => n,Wait(8)
-     same => n,Playback(custom/ai-test-question)
-     same => n,Wait(25)
-     same => n,Hangup()
-    exten => menu1,1,Answer()
+    exten => _pressX,1,Answer()
      same => n,Wait(10)
-     same => n,SendDTMF(1)
-     same => n,Wait(8)
+     same => n,SendDTMF(${EXTEN:5})
+     same => n,Wait(12)
      same => n,Playback(custom/ai-test-question)
      same => n,Wait(25)
      same => n,Hangup()

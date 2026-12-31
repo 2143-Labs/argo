@@ -1,6 +1,7 @@
 # AVA, the AI agent behind menu option 1 (https://github.com/hkjarral/AVA-AI-Voice-Agent-for-Asterisk).
 # Asterisk hands it a call through ARI and exchanges audio with it on 8090 (AudioSocket). It talks
-# to OpenAI only through LiteLLM. If it is down, the dialplan in freepbx.yaml takes voicemail.
+# straight to Google (Gemini Live); the monthly limit is the spend cap on the Google project. If AVA
+# is down, or Google refuses or drops a call, the dialplan in freepbx.yaml takes voicemail.
 #
 # Upstream supports docker compose only. The mounts below reproduce its layout on one volume,
 # without the Docker socket and without host networking.
@@ -30,7 +31,7 @@ metadata:
   namespace: freepbx
 data:
   ai-agent.local.yaml: |
-    default_provider: openai_realtime
+    default_provider: google_live
     audiosocket:
       host: 0.0.0.0
       port: 8090
@@ -38,10 +39,9 @@ data:
     provider_failure_redirect_context: ava-agent
     provider_failure_redirect_extension: fallback
     providers:
-      openai_realtime:
+      google_live:
         enabled: true
-        base_url: ws://litellm.default.svc.cluster.local:4000/v1/realtime
-        model: openai/gpt-realtime-2.1-mini
+        llm_model: gemini-4-live
     tools:
       transfer:
         enabled: true
@@ -68,8 +68,8 @@ data:
         aviation_atis: null
     contexts:   # imported into agents.db once, on first start; edit on the Agents page afterwards
       receptionist:
-        provider: openai_realtime
-        profile: openai_realtime_24k
+        provider: google_live
+        profile: telephony_ulaw_8k
         greeting: "Hi, this is the AI assistant for 2143 Labs. This call is recorded. How can I help?"
         tools: [blind_transfer, leave_voicemail, hangup_call, send_email_summary]
         prompt: |
@@ -135,7 +135,7 @@ spec:
           args:
             - |
               cd /pvc
-              mkdir -p project/config data/operator admin-state engine-private engine-trust phone-trust
+              mkdir -p project/config data/operator admin-state engine-private engine-trust phone-trust patched
               # Base config and source follow the image; the operator's own files are never overwritten.
               # The admin image imports src.core but does not contain it.
               rm -rf project/src
@@ -143,6 +143,20 @@ spec:
               cp -a /app/config/. project/config/
               [ -e project/config/ai-agent.local.yaml ] || cp /seed/ai-agent.local.yaml project/config/ai-agent.local.yaml
               touch project/.env
+              # AVA 8.0.4 hangs up on the caller when Google closes the connection, which is also how
+              # Google refuses a call over the spend cap. Use AVA's own provider-failure action
+              # (on_provider_failure above) instead. If an update moves the line, this stops the pod
+              # and callers get voicemail.
+              python3 - <<'EOF'
+              s = open("/app/src/engine.py").read()
+              start = s.index('if etype == "ProviderDisconnected":')
+              end = s.index('if etype == "AgentAudio":', start)
+              old = "await self.ari_client.hangup_channel(session.caller_channel_id)"
+              assert s.count(old, start, end) == 1, "AVA changed: review the hang-up patch"
+              s = s[:start] + s[start:end].replace(old, "await self._handle_provider_start_failure(session)") + s[end:]
+              open("patched/engine.py", "w").write(s)
+              EOF
+              chmod 0644 patched/engine.py
               chown -R 1000:1000 project data admin-state engine-private engine-trust phone-trust
               chmod 0700 admin-state engine-private
               chmod 0755 engine-trust phone-trust
@@ -160,9 +174,8 @@ spec:
             - { name: PYTHONPATH, value: /app }
             - { name: PYTHONUNBUFFERED, value: "1" }
             {{- include "ava.asteriskEnv" . | nindent 12 }}
-            # AVA reads the key under this name; the value is a LiteLLM virtual key.
-            - name: OPENAI_API_KEY
-              valueFrom: { secretKeyRef: { name: freepbx-ava, key: LITELLM_KEY } }
+            - name: GOOGLE_API_KEY
+              valueFrom: { secretKeyRef: { name: freepbx-ava, key: GOOGLE_API_KEY } }
             - { name: AUDIOSOCKET_ADVERTISE_HOST, value: ava.freepbx.svc.cluster.local }
             - { name: HEALTH_BIND_HOST, value: 0.0.0.0 }
             - { name: SMTP_HOST, value: smtp.tem.scaleway.com }
@@ -183,6 +196,7 @@ spec:
             capabilities: { drop: [ALL] }
           volumeMounts:
             - { name: data, mountPath: /app/config, subPath: project/config }
+            - { name: data, mountPath: /app/src/engine.py, subPath: patched/engine.py, readOnly: true }
             - { name: data, mountPath: /app/data, subPath: data }
             - { name: data, mountPath: /var/lib/ava-engine-private, subPath: engine-private }
             - { name: data, mountPath: /var/lib/ava-phone-trust, subPath: phone-trust }
@@ -200,7 +214,7 @@ spec:
             - { name: ADMIN_UI_CORS_ORIGINS, value: "https://ava.ts.2143.me" }
             - name: JWT_SECRET
               valueFrom: { secretKeyRef: { name: freepbx-ava, key: JWT_SECRET } }
-            # No AI key here: its provider test would send the LiteLLM key to OpenAI.
+            # No Google key here: only the engine needs it.
             {{- include "ava.asteriskEnv" . | nindent 12 }}
           ports:
             - { name: admin, containerPort: 3003 }

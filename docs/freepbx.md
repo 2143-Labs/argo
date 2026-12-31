@@ -69,14 +69,27 @@ To replace a computer voice, upload your own file under the same name in Admin �
 | To change | Go to |
 |---|---|
 | What the AI says and may do | AVA → Agents → receptionist → Prompt → Save. It applies to the next call |
-| The monthly limit ($10), the model, the OpenAI key | https://llm.2143.me/ui, virtual key `phone-ai` |
-| How much is spent | Grafana dashboard "LiteLLM proxy"; ntfy alerts below $2 left and at the limit; AVA → Call History for each call |
+| The monthly limit ($10) | https://aistudio.google.com/spend, the phone project → Monthly spend cap |
+| How much is spent | The same page. It can lag by up to a day. AVA does not record cost |
+| What was said on a call | AVA → Call History (transcript, transfers, errors). The audio is in FreePBX → CDR Reports |
+| The model or voice | AVA → Providers → google_live, then restart `ava` |
 | Whether callers reach the AI | FreePBX → Applications → IVR → `main`, option 1 |
 
-LiteLLM checks the limit when a call connects, so a call in progress can finish slightly over it.
-AVA's network policy allows no AI service except LiteLLM.
+AVA talks straight to Google (Gemini 4 Live) with a key from an AI Studio project used for nothing
+else. Google applies the spend cap about 10 minutes late, so spend can pass it slightly. Keep
+auto-reload off if the account is prepaid.
 
-**Raise the limit:** https://llm.2143.me/ui → Virtual Keys → `phone-ai` → Edit → Max Budget.
+If Google refuses or drops a call, the caller goes to voicemail. AVA 8.0.4 would hang up instead;
+initContainer `prepare` in `workloads/freepbx/templates/ava.yaml` patches that one line.
+
+**Replace the Google key:** this keeps the other two values. Both pods restart by themselves
+within about 10 minutes.
+
+```fish
+read -x -s -P 'Google key: ' GOOGLE_API_KEY
+jq -n '{GOOGLE_API_KEY:env.GOOGLE_API_KEY}' | bao kv patch -mount=consumers john2143-com/freepbx/ava -
+set -e GOOGLE_API_KEY
+```
 
 **Turn the AI off:** FreePBX → Applications → IVR → `main`: option 1 → Extension 101, Announcement →
 `menu-basic`, Submit, Apply Config. To turn it back on: option 1 → Custom Destinations → `AI agent`,
@@ -91,14 +104,15 @@ kubectl -n freepbx exec deploy/freepbx -c freepbx -- asterisk -rx 'ari show apps
 kubectl -n freepbx rollout restart deploy/ava
 ```
 
-`ari show apps` must list `asterisk-ai-voice-agent`. If it does and the pod is Ready, check the
-key's budget in LiteLLM.
+`ari show apps` must list `asterisk-ai-voice-agent`. If it does and the pod is Ready, look for
+`Google Live WebSocket closed` in the log: its `reason` is Google's own message (over the cap, bad
+key, unknown model). If the pod is stuck in `Init`, read `kubectl -n freepbx logs deploy/ava -c prepare`.
 
-**Test it without a phone:** this plays a scripted caller to the AI for 45 seconds. Then look at
-AVA → Call History.
+**Test it without a phone:** the PBX calls its own number, presses 8 (an unannounced option that
+always reaches the AI) and asks a question. It takes about a minute. Then look at AVA → Call History.
 
 ```bash
-kubectl -n freepbx exec deploy/freepbx -c freepbx -- asterisk -rx 'channel originate Local/s@ava-agent/n extension talk@ai-selftest'
+kubectl -n freepbx exec deploy/freepbx -c freepbx -- bash -c 'asterisk -rx "channel originate Local/$(cat /run/setup/DID)@from-internal extension press8@ai-selftest"'
 ```
 
 **Lost the admin password:** `kubectl -n freepbx logs deploy/ava -c admin | grep Password:` shows the
@@ -107,8 +121,6 @@ first one, if it was never changed.
 **Update:** read the release notes, change both `ava*Image` tags and digests in
 `workloads/freepbx/values.yaml` in a PR, then run the test above. Settings are on volume `ava-data`;
 `ava-seed` in git is used on first start only.
-
-If OpenAI or LiteLLM drops out in the middle of a call, AVA hangs up and the caller has to ring back.
 
 ## Health
 
@@ -127,7 +139,7 @@ After FreePBX restarts, calls out fail with "all circuits busy" for about a minu
   Exceptions: `extensions_custom.conf`, `ari.conf` and the recording clean-up job are written from
   `workloads/freepbx/templates/freepbx.yaml` at every pod start.
 - Secrets are in OpenBao, mount `consumers`: `john2143-com/freepbx/freepbx-db`,
-  `john2143-com/freepbx/setup` and `john2143-com/freepbx/ava` (LiteLLM key, ARI password, AVA
+  `john2143-com/freepbx/setup` and `john2143-com/freepbx/ava` (Google key, ARI password, AVA
   session secret). Editing `setup` does not change FreePBX; change the value in the GUI as well.
   After changing `ARI_PASSWORD`, both pods restart by themselves.
 - Texts never reach the PBX. They are at https://sms.voip.ms and in email.

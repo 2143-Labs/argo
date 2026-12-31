@@ -4,13 +4,10 @@
 # pod-scoped, ingress-only policy on the litellm pods. Every other pod in
 # default, and all egress, stays default-allow.
 #
-# Who may reach what (audited 2026-12-30 against HTTPRoutes and the Alloy config):
+# Who may reach what (audited 2026-11-13 against HTTPRoutes and the Alloy config):
 #   4000  the OpenAI-compatible API and /metrics (bearer token required).
 #         Traefik: llm.2143.me via shared-gateway
-#         (workloads/llm-proxy/httproute.yaml).
-#         AVA: the AI on the phone menu, key `phone-ai`, straight to the Service
-#         (workloads/freepbx/templates/ava.yaml). Its own egress policy allows no
-#         other AI endpoint, so the key's budget cannot be bypassed.
+#         (workloads/llm-proxy/httproute.yaml) - the only in-cluster client.
 #         Alloy: the `litellm` scrape job, per pod IP
 #         (workloads/alloy/values-prod.yaml, discovery.kubernetes role=pod).
 #   other ports: nothing. The UI is served by the same listener.
@@ -22,7 +19,7 @@
 # Redis (litellm -> litellm-redis:6379) and Postgres are EGRESS from these pods
 # and are unaffected by an ingress policy.
 #
-# A new consumer outside kube-system/observability/freepbx fails closed: add its
+# A new consumer outside kube-system/observability fails closed: add its
 # namespace here.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -50,12 +47,6 @@ spec:
           podSelector:
             matchLabels:
               app.kubernetes.io/name: alloy
-        - namespaceSelector:
-            matchLabels:
-              kubernetes.io/metadata.name: freepbx
-          podSelector:
-            matchLabels:
-              app: ava
       ports:
         - port: 4000
           protocol: TCP
