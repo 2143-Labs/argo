@@ -1,0 +1,143 @@
+{{- if .Values.base }}
+# What every copy shares. Only the main copy (apps/sunspot-shop-test.yaml) renders it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sunspot-shop-test
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+---
+# The ServiceAccounts the ClusterSecretStores log in as: this namespace's own OpenBao
+# paths, and the registry pull credential. docs/adding-a-workload.md.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-reader
+  namespace: sunspot-shop-test
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eso-shared-registry
+  namespace: sunspot-shop-test
+automountServiceAccountToken: false
+---
+# Pull credential for zot: OpenBao holds {username, token} of its read-only user cluster-pull.
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-pull
+  namespace: sunspot-shop-test
+spec:
+  refreshInterval: 1h
+  secretStoreRef:
+    name: openbao-shared-registry
+    kind: ClusterSecretStore
+  target:
+    name: registry-pull
+    creationPolicy: Owner
+    template:
+      type: kubernetes.io/dockerconfigjson
+      data:
+        .dockerconfigjson: '{"auths":{"registry.ts.2143.me":{"auth":"{{ `{{ printf "%s:%s" .username .token | b64enc }}` }}"}}}'
+  data:
+    - secretKey: username
+      remoteRef:
+        key: shared/registry/zot-cluster-pull
+        property: username
+    - secretKey: token
+      remoteRef:
+        key: shared/registry/zot-cluster-pull
+        property: token
+---
+# The key test Odoo checks (john2143-com/odoo-labs-test/shop-api holds the same value;
+# scripts/odoo-test-secrets.sh writes both).
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: shop-api
+  namespace: sunspot-shop-test
+spec:
+  refreshInterval: 10m
+  secretStoreRef:
+    name: openbao
+    kind: ClusterSecretStore
+  target:
+    name: shop-api
+    creationPolicy: Owner
+  dataFrom:
+    - extract:
+        key: john2143-com/sunspot-shop-test/shop-api
+---
+# Default-deny ingress; only Traefik reaches the pods (workloads/network-policies/00-pattern.yaml).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: sunspot-shop-test
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-ingress
+  namespace: sunspot-shop-test
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    # Cluster SNAT sources: per node, flannel.1 (10.42.<n>.0/32, cross-node) and
+    # cni0 (10.42.<n>.1/32, same-node) - 0=closet 1=office 2=pite 3=nas
+    # 4=big 6=arch. Anything that reaches a pod through kube-proxy - a
+    # LoadBalancer IP, a NodePort, or a control-plane process dialing a Service
+    # - is masqueraded to one of these, never to a 192.168.5.x address. Probes
+    # and same-node traffic are handled by kube-router's own
+    # "src-type LOCAL" accept and need no rule here.
+    # Regenerate with: kubectl get nodes -o json | jq -r
+    #   '.items[].spec.podCIDR' and replace .0/24 with .0/32 and .1/32.
+    - from:
+        - ipBlock: {cidr: 10.42.0.0/32}
+        - ipBlock: {cidr: 10.42.0.1/32}
+        - ipBlock: {cidr: 10.42.1.0/32}
+        - ipBlock: {cidr: 10.42.1.1/32}
+        - ipBlock: {cidr: 10.42.2.0/32}
+        - ipBlock: {cidr: 10.42.2.1/32}
+        - ipBlock: {cidr: 10.42.3.0/32}
+        - ipBlock: {cidr: 10.42.3.1/32}
+        - ipBlock: {cidr: 10.42.4.0/32}
+        - ipBlock: {cidr: 10.42.4.1/32}
+        - ipBlock: {cidr: 10.42.5.0/32}
+        - ipBlock: {cidr: 10.42.5.1/32}
+    # Traefik -> the sites and their backends.
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8080
+          protocol: TCP
+---
+# Lets the HTTPRoutes in default reach this namespace's Services.
+apiVersion: gateway.networking.k8s.io/v1
+kind: ReferenceGrant
+metadata:
+  name: allow-default-httproutes
+  namespace: sunspot-shop-test
+spec:
+  from:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
+  to:
+    - group: ""
+      kind: Service
+{{- end }}

@@ -1,0 +1,64 @@
+{{- $name := required "name is required" .Values.name }}
+# /shop-api, as in 2143-Labs/tenant-sunspot deploy/shop, but in front of test Odoo
+# (apps/odoo-labs-test.yaml). It keeps no data.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api-{{ $name }}
+  namespace: sunspot-shop-test
+  labels: {app: shop-api-{{ $name }}}
+  annotations:
+    reloader.stakater.com/auto: "true"
+spec:
+  replicas: 1
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: shop-api-{{ $name }}}
+  template:
+    metadata:
+      labels: {app: shop-api-{{ $name }}}
+    spec:
+      imagePullSecrets: [{name: registry-pull}]
+      automountServiceAccountToken: false
+      nodeSelector:
+        kubernetes.io/arch: amd64
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: shop
+          image: {{ .Values.image }}:{{ required "api.tag is required" .Values.api.tag }}
+          command: [/sunspot-shop]
+          env:
+            - {name: SUNSPOT_SHOP_LISTEN, value: "0.0.0.0:8080"}
+            - {name: SUNSPOT_ODOO_URL, value: "http://odoo.odoo-labs-test.svc"}
+            - {name: SUNSPOT_SHOP_ORIGINS, value: "https://{{ required "host is required" .Values.host }}"}
+            - name: SUNSPOT_SHOP_API_KEY
+              valueFrom: {secretKeyRef: {name: shop-api, key: SUNSPOT_SHOP_API_KEY}}
+            - {name: RUST_LOG, value: info}
+          ports:
+            - {name: http, containerPort: 8080}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 100m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /shop-api/health, port: http}
+          livenessProbe:
+            httpGet: {path: /shop-api/health, port: http}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: shop-api-{{ $name }}
+  namespace: sunspot-shop-test
+spec:
+  selector: {app: shop-api-{{ $name }}}
+  ports:
+    - {name: http, port: 80, targetPort: http}
