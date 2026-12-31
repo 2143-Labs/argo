@@ -135,6 +135,8 @@ spec:
               value: wireguard
             - name: SERVER_COUNTRIES
               value: {{ .Values.country | quote }}
+            - name: SERVER_CITIES
+              value: {{ .Values.serverCities | quote }}
             - name: WIREGUARD_PRIVATE_KEY_SECRETFILE
               value: /run/secrets/wireguard_private_key
             - name: WIREGUARD_ADDRESSES_SECRETFILE
