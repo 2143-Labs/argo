@@ -1,8 +1,9 @@
 # https://pbx.ts.2143.me (admin UI, LAN and tailnet only) - the 2143 Labs business
 # phone line. workloads/freepbx: FreePBX 17 on Asterisk 22, one pod, its own MariaDB
 # and two config volumes. The carrier is VoIP.ms: the PBX registers outward over TLS,
-# so there is no public port. OpenBao (mount consumers): john2143-com/freepbx/freepbx-db
-# and john2143-com/freepbx/setup. docs/freepbx.md.
+# so there is no public port. OpenBao (mount consumers): john2143-com/freepbx/freepbx-db,
+# john2143-com/freepbx/setup and john2143-com/freepbx/ava. The AI agent on the phone
+# menu is a second pod here (templates/ava.yaml). docs/freepbx.md.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

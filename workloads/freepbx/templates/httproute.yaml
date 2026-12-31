@@ -28,7 +28,36 @@ spec:
           namespace: freepbx
           port: 80
 ---
-# Lets that route reach this namespace's freepbx Service, and nothing else here.
+# https://ava.ts.2143.me: the AI agent's admin UI. Same exposure as pbx.ts.2143.me.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: ava
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      namespace: default
+      sectionName: ts-2143-me-wildcard-https
+  hostnames:
+    - ava.ts.2143.me
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: ExtensionRef
+          extensionRef:
+            group: traefik.io
+            kind: Middleware
+            name: lan-only
+      backendRefs:
+        - name: ava
+          namespace: freepbx
+          port: 3003
+---
+# Lets those routes reach these two Services, and nothing else here.
 apiVersion: gateway.networking.k8s.io/v1
 kind: ReferenceGrant
 metadata:
@@ -43,3 +72,6 @@ spec:
     - group: ""
       kind: Service
       name: freepbx
+    - group: ""
+      kind: Service
+      name: ava
