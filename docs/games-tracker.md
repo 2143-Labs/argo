@@ -89,14 +89,14 @@ curl -sG http://192.168.6.23:8080/prometheus/api/v1/query \
 
 ## 2. The `2143.me/tracker: game` label
 
-Carried by the seven game Applications and by the five preview ApplicationSets'
+Carried by the eight game Applications and by the five preview ApplicationSets'
 `.spec.template.metadata.labels` (so each generated preview Application inherits
 it):
 
 | kind | files in `apps/` |
 |---|---|
 | prod | `dino-dash.yaml`, `moss-and-wool.yaml`, `how-poe-sale.yaml`, `rots-web.yaml`, `steam-lobby.yaml` |
-| dev | `dino-dash-dev.yaml`, `moss-and-wool-dev.yaml` |
+| dev | `dino-dash-dev.yaml`, `moss-and-wool-dev.yaml`, `rots-qa.yaml` |
 | preview ApplicationSets | `dino-dash-preview.yaml`, `moss-and-wool-preview.yaml`, `how-poe-sale-preview.yaml`, `rots-web-preview.yaml`, `steam-lobby-preview.yaml` |
 
 ```fish
