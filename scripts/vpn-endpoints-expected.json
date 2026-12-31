@@ -25,14 +25,5 @@
     "pvcName": "jp-mullvad-state",
     "replicas": 1,
     "mullvadRotationNonce": 1
-  },
-  {
-    "name": "za-mullvad",
-    "country": "South Africa",
-    "city": "johannesburg",
-    "hostname": "za-mullvad",
-    "pvcName": "za-mullvad-state",
-    "replicas": 1,
-    "mullvadRotationNonce": 1
   }
 ]
