@@ -9,13 +9,6 @@ spec:
   generators:
     - list:
         elements:
-          - name: de-mullvad
-            country: Germany
-            city: dusseldorf
-            hostname: de-mullvad
-            pvcName: de-mullvad-state
-            replicas: 1
-            mullvadRotationNonce: 1
           - name: ee-mullvad
             country: Estonia
             city: tallinn
