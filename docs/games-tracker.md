@@ -117,7 +117,9 @@ repo's `games_snapshot.py`.
 ## 3. Tokens for the PR column
 
 Each `GAMES` entry reads its PRs from GitHub, or from Forgejo (`git.2143.me`)
-when it says `"source": "forgejo"` (sunspot today). Each source has its own token:
+when it says `"source": "forgejo"`. Dino-Dash and Moss-And-Wool stay on GitHub
+(John, 2026-12-31), so the feed needs both; every other game repo is on Forgejo.
+Each source has its own token:
 
 | source | parameter in `apps/status-design.yaml` | OpenBao key (`consumers`) | ExternalSecret and Secret |
 |---|---|---|---|
@@ -131,8 +133,9 @@ Fine-grained PAT, created at `github.com/settings/personal-access-tokens/new`:
 - Resource owner **2143-Labs**; if the org requires approval, approve it under
   Org settings → Personal access tokens → Pending requests. Until then the API
   answers 403 and the page reports PRs as unavailable.
-- Repository access: only `Dino-Dash`, `Moss-And-Wool`, `rots4`, `how.poe.sale`,
-  `steam-lobby`.
+- Repository access: only `Dino-Dash` and `Moss-And-Wool`. (The token created in
+  November 2026 also covers `rots4`, `how.poe.sale` and `steam-lobby`, which the
+  feed no longer reads from GitHub; leave them out at the next rotation.)
 - Permissions: **Metadata: read**, **Pull requests: read**. One-year expiry.
 
 Store it, typing the value at the prompt (never on argv):
