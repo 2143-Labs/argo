@@ -6,6 +6,7 @@ kind: PersistentVolumeClaim
 metadata:
   name: odoo-filestore
   namespace: {{ required "namespace is required" .Values.namespace }}
+  {{- if not .Values.nonprod }}
   labels:
     # Nightly Longhorn backup (workloads/storage/templates/longhorn-backup-job.yaml).
     recurring-job-group.longhorn.io/default: enabled
@@ -13,9 +14,10 @@ metadata:
     argocd.argoproj.io/sync-options: Prune=false,Delete=false
     # Mirrored weekly to B2 by offsite-volumes on the NAS (docs/offsite-data.md).
     offsite.backup/enabled: "true"
+  {{- end }}
 spec:
   accessModes: ["ReadWriteOnce"]
-  storageClassName: longhorn-3
+  storageClassName: {{ .Values.nonprod | ternary "longhorn-1" "longhorn-3" }}
   resources:
     requests:
       storage: {{ required "filestoreSize is required" .Values.filestoreSize }}

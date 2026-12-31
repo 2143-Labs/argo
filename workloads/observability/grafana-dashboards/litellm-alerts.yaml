@@ -1,4 +1,5 @@
-# LiteLLM proxy alerts: DeepSeek balance, the balance poller, and the scrape.
+# LiteLLM proxy alerts: DeepSeek balance, the balance poller, the phone AI's
+# monthly budget, and the scrape.
 # Notifies ntfy via the contact point in
 # workloads/secrets/observability-grafana-alert-contactpoint.yaml; the default
 # policy in workloads/secrets/observability-grafana-alert-rules.yaml routes every
@@ -228,6 +229,110 @@ data:
               summary: 'OpenRouter balance has ${{ printf "%.2f" $values.A.Value }} left'
               description: >-
                 Top up now at openrouter.ai/settings/credits.
+          # min(), not sum(): both replicas export the same gauge, and the lower one is
+          # the fresher. No data is OK: the key may not exist yet.
+          - uid: phone-ai-budget-low
+            title: Phone AI budget low
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: min(litellm_remaining_api_key_budget_metric{api_key_alias="phone-ai"})
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 2
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Phone AI has ${{ printf "%.2f" $values.A.Value }} left this month'
+              description: >-
+                At zero, menu option 1 on the business line stops reaching the AI and goes to
+                voicemail. To allow more, raise the phone-ai key budget at llm.2143.me/ui.
+          - uid: phone-ai-budget-spent
+            title: Phone AI limit reached
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: min(litellm_remaining_api_key_budget_metric{api_key_alias="phone-ai"})
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 0.01
+                        type: lt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: critical
+            annotations:
+              summary: 'Phone AI limit reached: option 1 now goes to voicemail'
+              description: >-
+                Raise the phone-ai key's budget at llm.2143.me/ui, or wait for the monthly reset.
+                Options 2 and 3 are unaffected.
           # The poller rides success events, so a quiet proxy is a quiet gauge. Only
           # alert when traffic exists but the gauge has not refreshed: that is a
           # broken poller, not an idle night. `and on() (...)` rather than comparing

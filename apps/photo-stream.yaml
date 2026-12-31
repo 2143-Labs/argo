@@ -1,5 +1,7 @@
-# Photo Streams browser-only preview (John2143/photo-streams) at https://photo-stream.john2143.com.
-# Release: set image.tag to sha-<commit on that repo's main>. Roll back by restoring the old tag.
+# Photo Streams (2143-Labs/photo-streams) at https://photo-stream.john2143.com, a test version with
+# accounts. Its database and photos have no backup and are deleted with this Application.
+# Release: set image.tag to sha-<commit on that repo's main>. Roll back by restoring the old tag, but
+# keep server.enabled: turning it off deletes the database and every photo in it.
 # Pull request previews are separate (photo-stream-preview.yaml).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -18,7 +20,11 @@ spec:
       parameters:
         - { name: namespace, value: photo-stream }
         - { name: host, value: photo-stream.john2143.com }
-        - { name: image.tag, value: sha-8a5c85b20725fc91610f6ad87d3b9e9760a7b01e }
+        - { name: image.tag, value: sha-fdc3fd76d666406821754c07440da4aa2fdea94e }
+        - { name: server.enabled, value: "true" }
+        # Public client IDs, as in photo-stream-preview.yaml.
+        - { name: server.pocketIdClientId, value: photo-streams }
+        - { name: server.appleClientId, value: cloud.john2143.photostreams.signin }
   destination:
     server: https://kubernetes.default.svc
     namespace: photo-stream

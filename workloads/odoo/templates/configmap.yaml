@@ -45,3 +45,11 @@ data:
 {{ .Files.Get "files/chart.py" | indent 4 }}
   setup.py: |
 {{ .Files.Get "files/setup.py" | indent 4 }}
+{{- if .Values.nonprod }}
+  nonprod.sh: |
+{{ .Files.Get "files/nonprod.sh" | indent 4 }}
+  nonprod-scrub.sql: |
+{{ .Files.Get "files/nonprod-scrub.sql" | indent 4 }}
+  nonprod.py: |
+{{ .Files.Get "files/nonprod.py" | indent 4 }}
+{{- end }}

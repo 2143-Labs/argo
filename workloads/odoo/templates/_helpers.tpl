@@ -146,6 +146,107 @@ rules:
         port: 80
 {{- end }}
 
+{{/*
+The rules of a test copy's host. It holds real names and orders, so only the home
+LAN and John's tailnet may open it. Stripe signs its webhook and must reach it.
+*/}}
+{{- define "odoo.nonprodRouteRules" -}}
+rules:
+  - matches:
+      - path: { type: Exact, value: /payment/stripe/webhook }
+    filters:
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: public-rate-limit
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: public-inflight-limit
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: crowdsec-bouncer-appsec-only
+    backendRefs:
+      - name: odoo
+        namespace: {{ .Values.namespace }}
+        port: 80
+  - matches:
+      - path: { type: PathPrefix, value: / }
+    filters:
+      - type: ExtensionRef
+        extensionRef:
+          group: traefik.io
+          kind: Middleware
+          name: lan-only
+    backendRefs:
+      - name: odoo
+        namespace: {{ .Values.namespace }}
+        port: 80
+{{- end }}
+
+{{/*
+A test copy's two extra initContainers (files/nonprod.sh), around odoo-init.
+Argument: dict "root" (the chart context) and "step" ("pre" or "post").
+*/}}
+{{- define "odoo.nonprodInit" -}}
+- name: nonprod-{{ .step }}
+  image: {{ .root.Values.image }}
+  command: ["/bin/bash", "/opt/odoo-scripts/nonprod.sh", {{ .step | quote }}]
+  env:
+    {{- include "odoo.dbEnv" .root | nindent 4 }}
+    {{- if eq .step "post" }}
+    # setup.py runs again after a scrub, with the variables odoo-init gives it.
+    - name: ODOO_HOST
+      value: {{ .root.Values.host | quote }}
+    {{- if .root.Values.oidc }}
+    - name: OIDC_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: odoo-oidc
+          key: OIDC_CLIENT_ID
+    - name: OIDC_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: odoo-oidc
+          key: OIDC_CLIENT_SECRET
+    {{- end }}
+    # Optional: without them Stripe is switched off and Odoo still starts.
+    {{- range list "STRIPE_PUBLISHABLE_KEY" "STRIPE_SECRET_KEY" "STRIPE_WEBHOOK_SECRET" }}
+    - name: {{ . }}
+      valueFrom:
+        secretKeyRef:
+          name: odoo-stripe
+          key: {{ . }}
+          optional: true
+    {{- end }}
+    {{- end }}
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: "4"
+      memory: 4Gi
+  securityContext:
+    allowPrivilegeEscalation: false
+    seccompProfile:
+      type: RuntimeDefault
+    capabilities:
+      drop: [ALL]
+  volumeMounts:
+    - name: filestore
+      mountPath: /var/lib/odoo
+    - name: config
+      mountPath: /etc/odoo/odoo.conf
+      subPath: odoo.conf
+    - name: scripts
+      mountPath: /opt/odoo-scripts
+{{- end }}
+
 {{/* The comma-separated modules odoo-init installs. */}}
 {{- define "odoo.modules" -}}
 {{- $modules := .Values.modules -}}

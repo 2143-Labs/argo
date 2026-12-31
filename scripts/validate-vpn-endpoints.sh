@@ -27,17 +27,19 @@ render() {
   local name="$1"
   local country="$2"
   local city="$3"
-  local hostname="$4"
-  local pvc_name="$5"
-  local replicas="$6"
-  local rotation_nonce="$7"
-  local output="$8"
+  local server_cities="$4"
+  local hostname="$5"
+  local pvc_name="$6"
+  local replicas="$7"
+  local rotation_nonce="$8"
+  local output="$9"
 
   helm template "${name}" "${CHART_DIR}" \
     --namespace vpn-endpoints \
     --set-string "name=${name}" \
     --set-string "country=${country}" \
     --set-string "city=${city}" \
+    --set-string "serverCities=${server_cities}" \
     --set-string "hostname=${hostname}" \
     --set-string "pvcName=${pvc_name}" \
     --set "replicas=${replicas}" \
@@ -100,8 +102,9 @@ validate_application_set() {
     ($generators[0].list.elements | map(.name) | length) == ($generators[0].list.elements | map(.name) | unique | length) and
     ($generators[0].list.elements | map(.pvcName) | length) == ($generators[0].list.elements | map(.pvcName) | unique | length) and
     all($generators[0].list.elements[];
-      (keys | sort) == (["city","country","hostname","mullvadRotationNonce","name","pvcName","replicas"] | sort) and
+      (keys | sort) == (["city","country","hostname","mullvadRotationNonce","name","pvcName","replicas","serverCities"] | sort) and
       (.city | type == "string" and test("^[a-z0-9]([-a-z0-9]*[a-z0-9])?$")) and
+      (.serverCities | type == "string" and length > 0) and
       (.name | type == "string" and test("^[a-z]{2}-mullvad(-[2-9][0-9]*)?$")) and
       (.country | type == "string" and length > 0) and
       .hostname == .name and
@@ -137,12 +140,13 @@ validate_application_set() {
       {"name":"name","value":"{{.name}}"},
       {"name":"country","value":"{{.country}}"},
       {"name":"city","value":"{{.city}}"},
+      {"name":"serverCities","value":"{{.serverCities}}"},
       {"name":"hostname","value":"{{.hostname}}"},
       {"name":"pvcName","value":"{{.pvcName}}"},
       {"name":"replicas","value":"{{.replicas}}"},
       {"name":"mullvadRotationNonce","value":"{{.mullvadRotationNonce}}"}
     ]
-  ' 'Helm parameters must be exactly the seven approved endpoint values in canonical order'
+  ' 'Helm parameters must be exactly the eight approved endpoint values in canonical order'
 }
 
 validate_scripts() {
@@ -201,10 +205,11 @@ validate_manifest() {
   local name="$2"
   local country="$3"
   local city="$4"
-  local hostname="$5"
-  local pvc_name="$6"
-  local replicas="$7"
-  local rotation_nonce="$8"
+  local server_cities="$5"
+  local hostname="$6"
+  local pvc_name="$7"
+  local replicas="$8"
+  local rotation_nonce="$9"
   local country_slug
   country_slug="$(printf '%s' "${country}" | tr '[:upper:] ' '[:lower:]-')"
 
@@ -313,13 +318,14 @@ validate_manifest() {
       "VPN_SERVICE_PROVIDER":"mullvad",
       "VPN_TYPE":"wireguard",
       "SERVER_COUNTRIES":$country,
+      "SERVER_CITIES":$server_cities,
       "WIREGUARD_PRIVATE_KEY_SECRETFILE":"/run/secrets/wireguard_private_key",
       "WIREGUARD_ADDRESSES_SECRETFILE":"/run/secrets/wireguard_addresses"
     } and
     init($d; "gluetun").startupProbe.exec.command == ["/gluetun-entrypoint","healthcheck"] and
     init($d; "gluetun").readinessProbe.exec.command == ["/gluetun-entrypoint","healthcheck"]
-  ' 'Gluetun provider, country, runtime secret paths, or health probes are incorrect' \
-    --arg name "${name}" --arg country "${country}"
+  ' 'Gluetun provider, country, city, runtime secret paths, or health probes are incorrect' \
+    --arg name "${name}" --arg country "${country}" --arg server_cities "${server_cities}"
 
   assert_jq "${json}" '
     deployment($name) as $d |
@@ -495,6 +501,7 @@ validate_application_set
 readonly NAME='de-mullvad'
 readonly COUNTRY='Germany'
 readonly CITY='dusseldorf'
+readonly SERVER_CITIES='Dusseldorf'
 readonly HOSTNAME='de-mullvad'
 readonly PVC_NAME='de-mullvad-state'
 readonly ROTATION_NONCE='7'
@@ -504,11 +511,11 @@ for replicas in 0 1; do
   second_render="${work_dir}/replicas-${replicas}-second.yaml"
   json="${work_dir}/replicas-${replicas}.json"
 
-  render "${NAME}" "${COUNTRY}" "${CITY}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}" "${first_render}"
-  render "${NAME}" "${COUNTRY}" "${CITY}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}" "${second_render}"
+  render "${NAME}" "${COUNTRY}" "${CITY}" "${SERVER_CITIES}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}" "${first_render}"
+  render "${NAME}" "${COUNTRY}" "${CITY}" "${SERVER_CITIES}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}" "${second_render}"
   cmp -s "${first_render}" "${second_render}" || fail "render is nondeterministic for replicas=${replicas}"
   yq eval-all -o=json -I=0 '[.]' "${first_render}" >"${json}"
-  validate_manifest "${json}" "${NAME}" "${COUNTRY}" "${CITY}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}"
+  validate_manifest "${json}" "${NAME}" "${COUNTRY}" "${CITY}" "${SERVER_CITIES}" "${HOSTNAME}" "${PVC_NAME}" "${replicas}" "${ROTATION_NONCE}"
 done
 
 printf 'vpn-endpoints validation passed (two replica states, two byte-identical renders each)\n'

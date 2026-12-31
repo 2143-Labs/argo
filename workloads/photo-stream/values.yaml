@@ -5,9 +5,9 @@ host: ""        # photo-stream.john2143.com or photo-stream-<N>.john2143.com
 image:
   repository: registry.ts.2143.me/john2143/photo-streams
   tag: ""       # sha-<commit>: a commit on main (release) or the pull request head (preview)
-# The release (apps/photo-stream.yaml) leaves all of these off and is a static browser-only site.
-# Pull request previews set server.enabled=true and at least one client ID. Client IDs are public,
-# and none of the three providers needs a secret.
+# The release and the pull request previews set server.enabled=true and at least one client ID.
+# Without it this is a static browser-only site. Client IDs are public, and none of the three
+# providers needs a secret.
 server:
   enabled: false           # true adds the CNPG database, blob PVC, server env and the /api/ route
   pocketIdClientId: ""     # Pocket ID (au.2143.me) OIDC client; empty switches the provider off

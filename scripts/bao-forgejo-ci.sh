@@ -20,6 +20,7 @@
 #   policy fleet-deploy-read     read fleet-deploy (deploy key, rots4 read key, ntfy file)
 #   policy <name>-ci-registry    read zot-<name>-ci, one per app repo (APPS below); the
 #                                users come from scripts/zot-ci-users.sh
+#   policy appstore-read         read appstore (App Store Connect key, distribution certificate)
 #   roles  see the table below
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
@@ -56,17 +57,19 @@ read_policy dotfiles-ci-registry zot-dotfiles-ci
 read_policy argo-ci-registry zot-argo-ci
 read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
+read_policy appstore-read appstore
 
 # <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
+# Dino-Dash and Moss-And-Wool live on GitHub and are built by 2143-Labs/game-builds.
 APPS='
 how-poe-sale  2143-Labs/how.poe.sale
 steam-lobby   2143-Labs/steam-lobby
-dino-dash     2143-Labs/Dino-Dash
-moss-and-wool 2143-Labs/Moss-And-Wool
+dino-dash     2143-Labs/game-builds
+moss-and-wool 2143-Labs/game-builds
 balabusta     2143-Labs/balabusta
 big-oil       2143-Labs/big_oil
 listen-brick  John2143/listen-brick
-photo-streams John2143/photo-streams
+photo-streams 2143-Labs/photo-streams
 sunspot       2143-Labs/sunspot
 '
 while read -r name _; do
@@ -116,3 +119,12 @@ on() { # owner/repo ref events-json -> bound_claims
 role status-production "$(on 2143-Labs/status main '["push", "workflow_dispatch"]')" '["ci-status-production"]'
 role ci-edge-drift "$(on 2143-Labs/edge-tofu main '["schedule", "workflow_dispatch"]')" \
   '["ci-edge-drift", "github-nix-read"]'
+
+# iPhone apps that upload to TestFlight from the MacBook runner (scripts/ios-signing.sh,
+# docs/new-iphone-app.md). By hand and from the default branch only: the key and the certificate
+# can publish any of our apps.
+role ios-release '{
+  "repository": ["2143-Labs/Slapp", "2143-Labs/sunspot", "2143-Labs/photo-streams"],
+  "ref": ["refs/heads/main", "refs/heads/master"],
+  "event_name": "workflow_dispatch"
+}' '["appstore-read"]'

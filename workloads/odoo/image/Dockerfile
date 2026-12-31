@@ -2,7 +2,7 @@
 # Built by .github/workflows/odoo-image.yml into registry.ts.2143.me/2143-labs/odoo:sha-<commit>.
 # OCA addons live under /opt/oca, not /mnt/extra-addons: the base image declares that path a
 # VOLUME, and build steps that write into a declared volume can be discarded.
-FROM docker.io/library/odoo:18.0-20261102@sha256:f61d3e36eb699e63557bbcdf4d7bd659e51418c326009e6574565d87e1d9026d
+FROM docker.io/library/odoo:18.0-20261223@sha256:ab5b3f619bb465b4474277ceb0f66e24a4b2c367e9c23e63a738eac49a76e8f4
 SHELL ["/bin/bash", "-euo", "pipefail", "-c"]
 USER root
 # external_dependencies of auth_oidc (python-jose), resource_booking (cssselect),

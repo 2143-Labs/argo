@@ -1,5 +1,5 @@
 {{- if .Values.server.enabled }}
-# Encrypted photo blobs for pull request previews, mounted at /data/blobs in the server.
+# Encrypted photo blobs, mounted at /data/blobs in the server.
 # Use the longhorn class (reclaimPolicy Delete), not longhorn-cnpg or longhorn-1..-3: those
 # classes Retain the volume after its claim is deleted, so test photos would outlive the pull request.
 apiVersion: v1

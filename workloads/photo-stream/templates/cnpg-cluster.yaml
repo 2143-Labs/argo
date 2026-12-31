@@ -1,6 +1,6 @@
 {{- if .Values.server.enabled }}
-# Throwaway database for pull request previews. No backups: previews are throwaway and the
-# Cluster is deleted with its namespace when the pull request closes.
+# Throwaway database, for the test release and for pull request previews. No backups: the Cluster is
+# deleted with its Application, for a preview when the pull request closes.
 #
 # Use the longhorn class (reclaimPolicy Delete), not longhorn-cnpg or longhorn-1..-3: those
 # classes Retain the volume after its claim is deleted, so test photos would outlive the pull request.

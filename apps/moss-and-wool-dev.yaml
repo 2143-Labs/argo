@@ -1,7 +1,7 @@
 # Moss & Wool dev at https://moss-dev.dsstar.us, namespace moss-dev, from the game repo's `dev` branch
 # (2143-Labs/Moss-And-Wool, a static browser game served by darkhttpd, scale-to-zero
 # via KEDA HTTP). Previews are separate (see moss-and-wool-preview.yaml).
-# The game repo's .github/workflows/deploy.yml rewrites the image.tag line below on
+# 2143-Labs/game-builds on Forgejo rewrites the image.tag line below on
 # every dev build; that line's exact format is load-bearing.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -25,7 +25,7 @@ spec:
         - { name: host, value: moss-dev.dsstar.us }
         - { name: routeName, value: moss-dev }
         # Placeholder until the first build: the pod stays at 0 replicas until then.
-        - { name: image.repository, value: ghcr.io/2143-labs/moss-and-wool }
+        - { name: image.repository, value: registry.ts.2143.me/2143-labs/moss-and-wool }
         - { name: image.tag, value: sha-b68f4c74f825498160e60c24013eed7a51088c9a }
   destination:
     server: https://kubernetes.default.svc
