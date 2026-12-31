@@ -24,7 +24,7 @@ spec:
         - { name: site.tag, value: site-main-0000000 }
         - { name: host, value: shop-sunspot.john2143.com }
         - { name: base, value: "true" }
-        - { name: api.tag, value: server-main-1c87b23 }
+        - { name: api.tag, value: server-main-d331ab1 }
   destination:
     server: https://kubernetes.default.svc
     namespace: sunspot-shop-test

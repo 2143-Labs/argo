@@ -19,7 +19,7 @@ spec:
       parameters:
         - { name: namespace, value: sunspot-nonprod }
         - { name: host, value: sunspot.john2143.com }
-        - { name: image.tag, value: server-main-1c87b23 }
+        - { name: image.tag, value: server-main-d331ab1 }
         - { name: udpPort, value: '39000' }
         - { name: db.storageClass, value: longhorn-cnpg }
   destination:
