@@ -115,8 +115,9 @@ always reaches the AI) and asks a question. It takes about a minute. Then look a
 kubectl -n freepbx exec deploy/freepbx -c freepbx -- bash -c 'asterisk -rx "channel originate Local/$(cat /run/setup/DID)@from-internal extension press8@ai-selftest"'
 ```
 
-**Lost the admin password:** `kubectl -n freepbx logs deploy/ava -c admin | grep Password:` shows the
-first one, if it was never changed.
+**First admin password:** it is printed once, on the very first start. In Grafana -> Explore -> Loki,
+run `{namespace="freepbx", container="admin"} |= "Password:"` over the day of the install
+(2026-12-31). Change it after the first login: logs are kept centrally.
 
 **Update:** read the release notes, change both `ava*Image` tags and digests in
 `workloads/freepbx/values.yaml` in a PR, then run the test above. Settings are on volume `ava-data`;
