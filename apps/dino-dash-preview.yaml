@@ -7,9 +7,10 @@
 # costs a namespace, a route and this Application and nothing else. Closing the PR
 # prunes the whole environment on the next requeue.
 # The chart lives here (workloads/dino-dash), not in the game repo: the AppProject
-# does not allow that repo as a source. The image is the game repo's deploy.yml PR
-# build (web-sha-<PR head> / server-sha-<PR head>), so a PR has no working
-# environment until its CI finishes, and each new push rolls once its build lands.
+# does not allow that repo as a source. The image is built by
+# 2143-Labs/game-builds on Forgejo (web-sha-<PR head> / server-sha-<PR head>), so a
+# PR has no working environment until that build finishes, and each new push rolls
+# once its build lands.
 # Pattern copied from rots-web-preview and moss-and-wool-preview.
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
@@ -52,6 +53,7 @@ spec:
             - { name: namespace, value: 'dino-pr-{{.number}}' }
             - { name: host, value: 'dino-{{.number}}.dsstar.us' }
             - { name: routeName, value: 'dino-pr-{{.number}}' }
+            - { name: image.repository, value: registry.ts.2143.me/2143-labs/dino-dash }
             - { name: image.tag, value: 'sha-{{.head_sha}}' }
             - { name: gameserver.replicas, value: '1' }
             - { name: gameserver.debug, value: 'true' }

@@ -7,6 +7,9 @@
 {{- if or (not (kindIs "string" .Values.city)) (gt (len .Values.city) 63) (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?$" .Values.city)) }}
 {{- fail "city must be a DNS label" }}
 {{- end }}
+{{- if or (not (kindIs "string" .Values.serverCities)) (eq .Values.serverCities "") }}
+{{- fail "serverCities must be a non-empty Gluetun city name (SERVER_CITIES)" }}
+{{- end }}
 {{- $replicasKind := kindOf .Values.replicas }}
 {{- if or (not (has $replicasKind (list "int" "int64" "float64"))) (not (regexMatch "^(0|1)$" (printf "%v" .Values.replicas))) }}
 {{- fail "replicas must be the number 0 or 1" }}

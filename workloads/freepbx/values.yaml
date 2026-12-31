@@ -1,0 +1,9 @@
+# Community image: Sangoma publishes no official container. Releases carry a signed
+# GitHub provenance attestation. Bump tag and digest together.
+image: ghcr.io/escomputers/freepbx:17-nofail2ban-r4@sha256:48971bb0091e37e4520b38fab581cca03acfe3a427f1093f86e1419d07247ed6
+# Stay on 10.11 LTS, the version the FreePBX image is tested with: refuse Renovate minor/major bumps.
+dbImage: docker.io/library/mariadb:10.11.20@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+vip: 192.168.6.37     # softphones, LAN and tailnet only
+sipPort: 5160         # not 5060: the MikroTik SIP helper rewrites 5060/5061
+rtpStart: 10000       # must equal FreePBX Settings > Asterisk SIP Settings > RTP Port Ranges
+rtpEnd: 10039

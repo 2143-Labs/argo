@@ -1,6 +1,6 @@
 # Dino-Dash dev at https://dino-dev.dsstar.us, namespace dino-dev, from the game
 # repo's `dev` branch (2143-Labs/Dino-Dash; same chart as prod, see dino-dash.yaml).
-# The game repo's .github/workflows/deploy.yml rewrites the image.tag line below on
+# 2143-Labs/game-builds on Forgejo rewrites the image.tag line below on
 # every dev build; that line's exact format is load-bearing.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -24,7 +24,7 @@ spec:
         - { name: host, value: dino-dev.dsstar.us }
         - { name: routeName, value: dino-dev }
         # Starts at the image prod serves; dev's next build bumps it to sha-<commit>.
-        - { name: image.repository, value: ghcr.io/2143-labs/dino-dash }
+        - { name: image.repository, value: registry.ts.2143.me/2143-labs/dino-dash }
         - { name: image.tag, value: sha-9e3340262065c72ab2fc09fc61c35491bafeedfd }
         - { name: gameserver.replicas, value: '1' }
         - { name: gameserver.debug, value: 'true' }

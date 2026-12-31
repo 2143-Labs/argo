@@ -5,8 +5,8 @@ namespace: ""   # dino-prod, dino-dev or dino-pr-<N>
 host: ""        # dino.dsstar.us, dino-dev.dsstar.us or dino-<N>.dsstar.us
 routeName: ""   # unique in `default`: dino-dash, dino-dev or dino-pr-<N>
 image:
-  repository: ghcr.io/2143-labs/dino-dash
-  # sha-<full commit sha>: the game repo's deploy.yml pushes web-<tag> and
+  repository: registry.ts.2143.me/2143-labs/dino-dash
+  # sha-<full commit sha>: 2143-Labs/game-builds pushes web-<tag> and
   # server-<tag> once per build and never overwrites them.
   tag: ""
 # Pull credential for images on zot (templates/registry-pull.yaml). key: OpenBao key

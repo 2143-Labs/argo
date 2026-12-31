@@ -12,6 +12,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [Odoo: o.aross.studio and o.2143.me](odoo.md)
 - [Penpot: penpot.john2143.com (SSO, S3 assets, MCP)](penpot.md)
 - [Forgejo: git.2143.me (Pocket ID SSO, CNPG, SSH VIP)](forgejo.md)
+- [FreePBX: the business phone line (VoIP.ms)](freepbx.md)
 - [LAN and cluster DNS (lan-dns)](lan-dns.md)
 - [Internet edge: Verizon → MikroTik → MetalLB (port forwards, router recovery)](network-edge.md)
 - [Network inventory: every subnet and host, with diagrams](network-inventory.html)
@@ -26,6 +27,7 @@ Current instructions. They must always be correct: fix them in the same commit a
 - [Matter server: fabric, restore and the start-up guard](matter-server.md)
 - [Music Assistant: deployment, hostNetwork and dedicated-Pi migration](music-assistant.md)
 - [k3s store paths: why GC must not break a node](k3s-store-paths.md)
+- [iPhone apps: from a new app to TestFlight](new-iphone-app.md)
 - [Games tracker: ArgoCD status scrape, tracker label, PR token](games-tracker.md)
 - [Terraria (tModLoader) server: mods, version bumps, console, backups](terraria.md)
 

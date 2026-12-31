@@ -1,0 +1,122 @@
+# Functional Longhorn group label: enrolls the claims in the nightly backup
+# RecurringJob. Prune=false/Delete=false keeps Argo from removing a live volume.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: freepbx-etc
+  namespace: freepbx
+  labels:
+    recurring-job-group.longhorn.io/default: enabled
+  annotations:
+    offsite.backup/enabled: "true"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-3
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: freepbx-var
+  namespace: freepbx
+  labels:
+    recurring-job-group.longhorn.io/default: enabled
+  annotations:
+    offsite.backup/enabled: "true"
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  # Web root, modules, voicemail and recordings.
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-3
+  resources:
+    requests:
+      storage: 10Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: freepbx
+  namespace: freepbx
+spec:
+  replicas: 1
+  revisionHistoryLimit: 3
+  strategy: { type: Recreate }   # single writer on both volumes
+  selector: { matchLabels: { app: freepbx } }
+  template:
+    metadata:
+      labels: { app: freepbx }
+      annotations: { reloader.stakater.com/auto: "true" }
+    spec:
+      hostname: pbx
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      nodeSelector: { kubernetes.io/arch: amd64 }   # the image is amd64-only
+      affinity:                                     # always-on hosts, closet first
+        nodeAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            nodeSelectorTerms:
+              - matchExpressions: [{ key: host-role, operator: In, values: [system] }]
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions: [{ key: kubernetes.io/hostname, operator: In, values: [closet] }]
+      initContainers:
+        # Kubernetes, unlike Docker, does not copy image content into an empty volume.
+        - name: seed
+          image: {{ .Values.image }}
+          command: ["/bin/bash", "-ec"]
+          args:
+            - |
+              if [ ! -e /seed/var/.seeded ]; then
+                cp -a --remove-destination /etc/. /seed/etc/
+                cp -a --remove-destination /var/. /seed/var/
+                touch /seed/var/.seeded
+              fi
+              # m.2143.me is the only sender domain the mail relay accepts.
+              postconf -c /seed/etc/postfix -e \
+                'relayhost = [smtp.tem.scaleway.com]:587' \
+                'smtp_sasl_password_maps = texthash:/run/secrets/postfix_sasl_passwd' \
+                'sender_canonical_maps = static:pbx@m.2143.me' \
+                'inet_interfaces = loopback-only'
+          volumeMounts:
+            - { name: etc, mountPath: /seed/etc }
+            - { name: var, mountPath: /seed/var }
+      containers:
+        - name: freepbx
+          image: {{ .Values.image }}
+          env:
+            - name: FREEPBX_DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: freepbx-db, key: MYSQL_PASSWORD } }
+          ports:
+            - { name: http, containerPort: 80 }
+            - { name: sip, containerPort: {{ .Values.sipPort }}, protocol: UDP }
+          volumeMounts:
+            - { name: etc, mountPath: /etc }
+            - { name: var, mountPath: /var }
+            - { name: sasl, mountPath: /run/secrets/postfix_sasl_passwd, subPath: postfix_sasl_passwd, readOnly: true }
+            - { name: setup, mountPath: /run/setup, readOnly: true }
+          startupProbe:
+            exec: { command: ["/bin/bash", "-c", "timeout 5 asterisk -rx 'core show uptime' | grep -q uptime"] }
+            periodSeconds: 10
+            timeoutSeconds: 8
+            failureThreshold: 60
+          readinessProbe: { tcpSocket: { port: http }, periodSeconds: 10 }
+          # Loose on purpose: module upgrades restart Asterisk.
+          livenessProbe:
+            exec: { command: ["/bin/bash", "-c", "timeout 5 asterisk -rx 'core show uptime' | grep -q uptime"] }
+            periodSeconds: 30
+            timeoutSeconds: 8
+            failureThreshold: 10
+          resources:
+            requests: { cpu: 250m, memory: 768Mi }
+            limits: { memory: 2Gi }
+          # No allowPrivilegeEscalation: false - postfix's setgid postdrop needs it.
+      volumes:
+        - { name: etc, persistentVolumeClaim: { claimName: freepbx-etc } }
+        - { name: var, persistentVolumeClaim: { claimName: freepbx-var } }
+        - { name: sasl, secret: { secretName: postfix-sasl } }
+        - { name: setup, secret: { secretName: freepbx-setup, defaultMode: 256 } }   # 0400

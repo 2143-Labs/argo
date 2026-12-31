@@ -114,8 +114,8 @@ data:
         },
         // vpin is purely an exit node. Its one remaining tailnet need is the attic
         // cache: nix.settings.substituters in dotfiles nixos/modules/attic.nix is
-        // http://nas:8280/2143nix and MagicDNS resolves "nas" to this tailnet
-        // address. Nothing else on vpin needs tailnet egress.
+        // http://nas.ts.2143.me:8280/2143nix and MagicDNS resolves that name to
+        // this tailnet address. Nothing else on vpin needs tailnet egress.
         {
           "action": "accept",
           "src": ["tag:vpin"],
@@ -321,6 +321,10 @@ data:
           value: "192.168.6.6"
         # big-oil.ts.2143.me (book uploads and undelayed books, lan-only)
         - name: "big-oil.ts.2143.me"
+          type: "A"
+          value: "192.168.6.6"
+        # pbx.ts.2143.me (FreePBX admin UI, lan-only)
+        - name: "pbx.ts.2143.me"
           type: "A"
           value: "192.168.6.6"
     unix_socket: /var/run/headscale/headscale.sock

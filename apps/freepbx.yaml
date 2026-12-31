@@ -1,0 +1,41 @@
+# https://pbx.ts.2143.me (admin UI, LAN and tailnet only) - the 2143 Labs business
+# phone line. workloads/freepbx: FreePBX 17 on Asterisk 22, one pod, its own MariaDB
+# and two config volumes. The carrier is VoIP.ms: the PBX registers outward over TLS,
+# so there is no public port. OpenBao (mount consumers): john2143-com/freepbx/freepbx-db
+# and john2143-com/freepbx/setup. docs/freepbx.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: freepbx
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://git.2143.me/2143-Labs/argo.git
+    targetRevision: HEAD
+    path: workloads/freepbx
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: freepbx
+  ignoreDifferences:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      # Gateway API defaulting (see status-design.yaml).
+      jqPathExpressions:
+        - .spec.parentRefs[].group
+        - .spec.parentRefs[].kind
+        - .spec.rules[].backendRefs[].group
+        - .spec.rules[].backendRefs[].kind
+        - .spec.rules[].backendRefs[].weight
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: baseline
+        pod-security.kubernetes.io/enforce-version: latest

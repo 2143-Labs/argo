@@ -66,4 +66,28 @@ spec:
           requestRedirect:
             scheme: https
             statusCode: 301
+---
+# Overflow for the first route above: Gateway API allows at most 16 hostnames per
+# HTTPRoute and that one is full. Add further redirect hosts here.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: john2143-http-to-https-2
+  namespace: default
+spec:
+  parentRefs:
+    - name: shared-gateway
+      sectionName: acme-http
+  hostnames:
+    - cv.john2143.com
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: 301
 {{- end }}

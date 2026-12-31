@@ -9,7 +9,7 @@ One Odoo Community 18.0 + OCA instance per company: `https://o.aross.studio` (ar
 - Chart `workloads/odoo`, one Application per company: `apps/odoo-aross.yaml`, `apps/odoo-labs.yaml`. Per-company values are the `helm.parameters` there; shared ones (image, module list, DB size) are in `workloads/odoo/values.yaml`.
 - Image `registry.ts.2143.me/2143-labs/odoo:sha-<commit>` (zot; pods pull it with Secret `registry-pull`), built on the Forgejo runners by `.github/workflows/odoo-image.yml` from `workloads/odoo/image/` (the `Dockerfile` pins the Odoo base image by digest; `oca-repos.txt` pins every OCA repo by commit).
 - OpenBao, mount `consumers`: `john2143-com/<namespace>/odoo-admin` (first-init admin password), `john2143-com/<namespace>/oidc` (Pocket ID client), `john2143-com/<namespace>/caldav` (iCloud app-specific passwords, optional), `shared/mail/scaleway-tem-smtp` (outgoing mail, shared).
-- Pocket ID (`https://au.2143.me`): one OIDC client per company, allowed groups `aross` and `labs`.
+- Pocket ID (`https://au.2143.me`): one OIDC client per Odoo, allowed groups `aross`, `labs` and `odoo-labs-test`.
 - Mail goes out through Scaleway TEM as `aross_odoo@m.2143.me` / `labs_odoo@m.2143.me` (`m.2143.me` is the only TEM-verified domain).
 
 ## How start-up works
@@ -129,31 +129,40 @@ With `turn` set for the instance, each call gets 6-hour TURN credentials for the
 `o.2143.me` runs the store behind <https://sunspot.pet>: products, prices, carts, orders and Stripe payments all live in Odoo. The pages and `/shop-api` come from the cloud cluster (`2143-Labs/tenant-sunspot`, code in `2143-Labs/sunspot`), which calls the in-repo addon `sunspot_shop` at `/sunspot-shop/api/v1`. `shop: "true"` in `apps/odoo-labs.yaml` turns it on; `odoo-aross` does not have it.
 
 - **Key.** Both sides send and check `SUNSPOT_SHOP_API_KEY`: here OpenBao `john2143-com/odoo-labs/shop-api`, in the cloud `t-sunspot` key `shop-api`. Rotate both together. Without it the API answers 401 and the store shows an error; the rest of Odoo is unaffected.
-- **Products.** The addon creates the five products once, at install. After that, edit price, name and Published in Odoo. The store sells every published product that has a `sunspot_shop_slug`, but only knows how to describe the slugs in the sunspot repo's `web/site/src/catalog.ts`.
+- **Products.** The addon creates the five products once, at install. After that, names, prices, order and publishing are declared in the sunspot repo, `manufacturing/odoo/products.toml` (`[[store]]`), and `just odoo-parts prod --apply` there writes them to Odoo. Without `--apply` it lists every difference, and a change made by hand in Odoo shows in the product's log with who made it. The store sells every published product that has a `sunspot_shop_slug`, but only knows how to describe the slugs in the sunspot repo's `web/site/src/catalog.ts`.
 - **Delivery.** Checkout uses the published delivery method named `Standard delivery`. Renaming or unpublishing it stops checkout.
 - **Payments.** Invoicing > Configuration > Payment Providers > Stripe. State `Test Mode` makes the store say that nothing is charged. An order has at most one payable PaymentIntent: changing the cart or address cancels it at Stripe too. Before switching to live keys, delete the draft orders made in test mode (their intents do not exist in live mode).
   - *Which methods.* "Card and other methods" shows whatever is switched on under Payment methods in Stripe's dashboard, at once and without a deploy; test mode and live mode have separate switches. Apple Pay also needs `sunspot.pet` under Payment method domains there (free; "Custom domains" is a different, paid feature). Odoo may label such a payment as "Card": Stripe's dashboard shows the real method.
-  - *Leave off until products ship from stock:* Affirm and Afterpay, which do not allow pre-orders, and live PayPal, whose policy bars taking money for goods the seller does not have yet.
-- **PayPal.** Payment Providers > PayPal, with the app's Client ID and Client Secret. The store offers it when the provider is published and in `Test Mode` (PayPal's sandbox) or `Enabled`, but never in `Test Mode` while Stripe is `Enabled`.
-  - *No webhook.* Do not generate one: the addon takes the payment and checks PayPal itself, and Odoo's webhook marks orders paid while PayPal still holds the money. The scheduled action `PayPal: check payments` finishes held payments every ten minutes.
-  - *Switching it off.* Unpublish the provider. Setting live PayPal to `Disabled` makes Odoo ask PayPal's sandbox instead, so payments in progress can no longer be checked and carts with an open PayPal payment cannot be changed.
-  - *Refunds* are made in PayPal, then booked by hand in Odoo.
-  - *Going from sandbox to live.* Odoo keeps PayPal's access token for up to nine hours, so for that long after the switch PayPal may refuse it and the store says that payment is unavailable.
+  - *Leave off until products ship from stock:* Affirm and Afterpay, which do not allow pre-orders.
+  - *Not offered, on purpose:* PayPal (John does not use it; the module stays installed because the module list is shared, so keep its provider Disabled), Authorize.Net (a monthly fee for the same cards) and ACH Direct Debit (takes days and can bounce). USDC waits for Stripe to approve the account; after that it is a switch in Stripe's dashboard.
 - **Monero.** `workloads/btcpay` (BTCPay Server at <https://btcpay.ts.2143.me>, LAN and tailnet only) makes the addresses and watches for payments, using `monerod` on `arch` (`nixos/modules/monerod.nix` in the dotfiles repo). No server holds a key that can spend: the wallet's 25 words exist only on paper.
   - *Switch.* Payment Providers > Monero (BTCPay). `Test Mode` offers it only to email addresses of internal users, and the coins are still real. `Enabled` offers it to everyone, `Disabled` to nobody, at once and without a deploy.
   - *Payment.* A price holds for 15 minutes and an order is paid after 10 confirmations, about 20 minutes. `arch` off: Monero is unavailable, cards go on, and payments already sent are found when it returns.
   - *"Check a Monero payment" activity.* Money arrived that does not match the order (too little, or too late). Look up the invoice in BTCPay, then either mark it Settled there, which completes the order within a minute unless that payment attempt was already cancelled, or send the coins back from your own wallet and cancel the order.
   - *Key.* `BTCPAY_API_KEY` and `BTCPAY_STORE_ID` in OpenBao `john2143-com/odoo-labs/btcpay`.
   - *Lost wallet volume.* Before making the wallet again in BTCPay, set the provider to Disabled. Afterwards call `create_address` with a `count` above the highest address index ever used, or two customers can get the same address. Then enable the provider.
+- **Launch updates.** The sign-up form on the site posts to `/sunspot-shop/api/v1/updates/subscribe` (through the store's `/shop-api/updates`), which queues one confirmation email from `labs@2143.me` with a link to `<SITE_URL>/updates/confirm#t=<token>`; `SITE_URL` is `SUNSPOT_SITE_URL` and defaults to `https://sunspot.pet`. The link lasts seven days and confirming adds the address to the Emails > Mailing Lists list `Sunspot launch updates` and removes it from `mail.blacklist`; only then is the address on the list. A repeat sign-up for someone already on the list sends nothing, one address gets at most one email per ten minutes, and the API allows 60 sign-ups an hour. Sign-up requests are kept for seven days.
 - **Bans.** `/sunspot-shop` and `/payment/stripe/webhook` never IP-ban: all customers arrive from one cloud address, and a blocked webhook leaves paid orders unpaid.
 
 Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop,/payment_btcpay --stop-after-init`.
+
+## Test copy
+
+<https://odoo-test.john2143.com> (`apps/odoo-labs-test.yaml`, namespace `odoo-labs-test`) is a second Odoo with the setup of `odoo-labs`, for trying changes first. It opens from the home LAN and John's tailnet only; Stripe's webhook path is the one public path. It has its own Pocket ID client, Stripe sandbox and shop API key. A banner on every page marks it as a test copy.
+
+- **It started empty, and production's data is never copied in.** Its setup comes from git: the chart, the image and the modules.
+- **What makes it safe.** `nonprod: "true"` adds two initContainers around `odoo-init` (`files/nonprod.sh`). On a new database they run `odoo neutralize` and `files/nonprod-scrub.sql`, which switch off every payment provider except Stripe. If a production database is ever restored here, they also replace its customers' email addresses and remove its credentials. If that fails, Odoo does not start.
+- **Email is real.** It goes out as `labs_odoo_test@m.2143.me` to whatever address is typed into test.
+- **Off here:** Monero (its coins are real even in test mode), PayPal, the iCloud bridge, SMS, postal mail, and jobs that call paid or outside services.
+- **Try an image change:** pin the new image in `apps/odoo-labs-test.yaml` only.
+- **Secrets:** `scripts/odoo-test-secrets.sh` stores them in OpenBao `john2143-com/odoo-labs-test/{oidc,stripe,odoo-admin,shop-api}`. `--replace oidc` or `--replace stripe` changes one.
+- **Not backed up offsite.** The nightly Longhorn backup to the NAS does include it.
 
 ## Staff
 
 Two gates decide access:
 
-1. **The Pocket ID group** (`aross` or `labs`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
+1. **The Pocket ID group** (`aross`, `labs` or `odoo-labs-test`) decides who may authenticate at all. Pocket ID shows its own refusal to anyone outside the group.
 2. **The Odoo user** decides what they can do: user type (Internal User, or Portal for customers) and app groups.
 
 Sign-up is invitation-only (`auth_signup.invitation_scope = b2b`, set in `files/setup.py`; the Website app would otherwise default it to free sign-up, which turns every Pocket ID user into a portal account on first sign-in). A Pocket ID user with no Odoo account and no invitation is refused.
