@@ -51,6 +51,10 @@ data:
     DEFAULT_PRIVATE = public
     DEFAULT_KEEP_EMAIL_PRIVATE = true
 
+    [webhook]
+    # argo-webhook.john2143.com is a LAN address in here; the default (external) refuses it.
+    ALLOWED_HOST_LIST = external, argo-webhook.john2143.com
+
     [oauth2]
     ENABLED = true
     JWT_SIGNING_ALGORITHM = HS256
