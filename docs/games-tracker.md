@@ -1,12 +1,12 @@
-# Games tracker: ArgoCD status scrape, tracker label, PR token
+# Games tracker: ArgoCD status scrape, tracker label, PR tokens
 
 The games page on `status.john2143.com` (`games.html`) shows one card per
 2143-Labs game with its environments, replicas, ROTS fleet size and every open
-PR with its preview environment. This repository supplies four of its inputs:
+PR with its preview environment. This repository supplies these inputs:
 ArgoCD sync/health metrics, the kube-state-metrics scrape behind the replica and
 namespace counts, the label that marks an Application as a game, and the
-read-only GitHub token the gallery's chart renders. The game list, the feed
-producer and the page all live in **2143-Labs/status**.
+read-only GitHub and Forgejo tokens the gallery's chart renders. The game list,
+the feed producer and the page all live in **2143-Labs/status**.
 
 ## 1. Metrics in Mimir: ArgoCD status and replica counts
 
@@ -114,7 +114,17 @@ Anubis challenge in front of it would break them. The tracker label is inert —
 nothing consumes it but operators; the feed's game list is `GAMES` in the status
 repo's `games_snapshot.py`.
 
-## 3. GitHub token for the PR column
+## 3. Tokens for the PR column
+
+Each `GAMES` entry reads its PRs from GitHub, or from Forgejo (`git.2143.me`)
+when it says `"source": "forgejo"` (sunspot today). Each source has its own token:
+
+| source | parameter in `apps/status-design.yaml` | OpenBao key (`consumers`) | ExternalSecret and Secret |
+|---|---|---|---|
+| GitHub | `games.githubKey` | `john2143-com/status-design/github-pr-reader` | `status-github` |
+| Forgejo | `games.forgejoKey` | `john2143-com/status-design/forgejo-pr-reader` | `status-forgejo` |
+
+### GitHub
 
 Fine-grained PAT, created at `github.com/settings/personal-access-tokens/new`:
 
@@ -134,30 +144,47 @@ bao kv put -mount=consumers john2143-com/status-design/github-pr-reader token=-
 The `-mount=` form matters: `bao kv put consumers/data/...` writes one level too
 deep and ESO never finds it (see `adding-a-secret.md` §2).
 
-The `games.githubKey` parameter in `apps/status-design.yaml` is the **only** place
-in this repository naming that vault key. The `ExternalSecret` itself ships with
-the gallery's own chart, `2143-Labs/status` `templates/github-token.yaml`, which
-renders Secret `status-github` in `status-design` only when the parameter is set —
-so no `status-pr-<N>` preview gets a token, and two Applications never fight over
-one object. The key must exist before the parameter merges; otherwise the
-ExternalSecret sits in `SecretSyncedError` and the page shows PRs unavailable.
+### Forgejo
 
-**Rotation** (GitHub emails the owner a week before expiry): repeat both steps
-above, then wait up to an hour for `refreshInterval: 1h`, or force it:
+An access token with scope `read:repository`, named `status-games`. This creates
+it and stores it without printing it:
+
+```fish
+ssh closet.local "kubectl -n default exec deploy/forgejo -c forgejo -- forgejo --config /run/forgejo/app.ini admin user generate-access-token --username john2143 --token-name status-games --scopes read:repository --raw" \
+  | tr -d '\r\n' | bao kv put -mount=consumers john2143-com/status-design/forgejo-pr-reader token=-
+```
+
+Forgejo refuses a second token with the same name: when rotating, delete the old
+`status-games` token first (user settings → Applications) or pick a new name.
+
+### How they reach the pod
+
+The two parameters in `apps/status-design.yaml` are what wire these vault keys to
+the gallery. The `ExternalSecret`s ship with the gallery's own chart,
+`2143-Labs/status` `templates/github-token.yaml` and `templates/forgejo-token.yaml`,
+each rendered in `status-design` only when its parameter is set — so no
+`status-pr-<N>` preview gets a token, and two Applications never fight over one
+object. A key must exist before its parameter merges; otherwise the ExternalSecret
+sits in `SecretSyncedError` and the page shows PRs unavailable.
+
+**Rotation** (GitHub emails the owner a week before expiry): repeat the steps for
+that source, then wait up to an hour for `refreshInterval: 1h`, or force it:
 
 ```fish
 kubectl -n status-design annotate externalsecret status-github force-sync=$(date +%s) --overwrite
+kubectl -n status-design annotate externalsecret status-forgejo force-sync=$(date +%s) --overwrite
 ```
 
-The `games` container re-reads the token file on every run, so no restart is
+The `games` container re-reads the token files on every run, so no restart is
 needed.
 
 ## 4. Troubleshooting
 
-- **No PRs, page says unavailable.** `github.ok` is false in
-  `curl -s https://status.john2143.com/games-live.json | jq .github` — it carries
-  the reason (`no token`, or `<repo>: 401/403/404`). A 403 across all repos is
-  almost always the pending org approval.
+- **No PRs, page says unavailable.** `prs.ok` is false in
+  `curl -s https://status.john2143.com/games-live.json | jq .prs` — it carries the
+  reason (`no token`, `github: no token`, `forgejo: no token`, or
+  `<repo>: 401/403/404`). One failing source hides the PR list on every card. A 403
+  across all GitHub repos is almost always the pending org approval.
 - **Replica counts frozen or blank.** The fast exporter is the only source for
   `kube_deployment_*`, `kube_statefulset_*` and `kube_namespace_*`, so a stopped
   pod reads as no data rather than as stale values. In order:
@@ -168,13 +195,15 @@ needed.
   keeps the last good file.
 - **Secret not rendering.**
   `kubectl -n status-design get externalsecret status-github -o jsonpath='{.status.conditions[?(@.type=="Ready")].reason}'`
-  should print `SecretSynced`. If ESO reports `permission denied`, move the key to
-  `john2143-com/default/status-github-pr-reader` and change the parameter to match.
+  should print `SecretSynced`; the same for `status-forgejo`. If ESO reports
+  `permission denied`, move the key under `john2143-com/default/` (for example
+  `john2143-com/default/status-github-pr-reader`) and change the parameter to match.
 
 ## 5. Adding a game
 
 Not here. Add an entry to `GAMES` in 2143-Labs/status's `games_snapshot.py` and
 the same id to `designs/games-sample.json`. Add its Application(s) to this
 repository with whatever edge gating it needs, tag it
-`2143.me/tracker: game` if it is a game, and add the repo to the PAT's repository
-list if it should show PRs.
+`2143.me/tracker: game` if it is a game. To show PRs, either add the repo to the
+GitHub PAT's repository list, or set `"source": "forgejo"` on its `GAMES` entry if
+its PRs live on Forgejo.
