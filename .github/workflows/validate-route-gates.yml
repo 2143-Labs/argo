@@ -33,7 +33,7 @@ concurrency:
 jobs:
   validate:
     name: Every HTTPRoute rule carries an edge gate
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository
@@ -44,7 +44,7 @@ jobs:
 
   game-edge:
     name: Every game app is tagged and uses the game-edge library
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 10
     steps:
       - name: Check out repository

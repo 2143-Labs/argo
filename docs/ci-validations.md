@@ -1,7 +1,8 @@
 # CI validations: what each check protects, and how to add one
 
-Seven Forgejo Actions workflows (`.github/workflows/validate-*.yml`, on the self-hosted
-`nixos` runners, where Nix is already installed) check this repo. Each one runs a script under
+Seven Forgejo Actions workflows (`.github/workflows/validate-*.yml`) check this repo. They use
+`runs-on: [validate]`: runners `forgejo-13` and `forgejo-14` take only these jobs, so app builds
+cannot hold them up. They run on every pull request and on pushes to `main`. Each one runs a script under
 `scripts/` in the flake shell (`nix develop --fallback -c ./scripts/<name>.sh`),
 and each job is its own workflow so a red check names the thing that is wrong.
 

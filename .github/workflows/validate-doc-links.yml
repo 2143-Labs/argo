@@ -16,7 +16,7 @@ concurrency:
 jobs:
   validate:
     name: Links, anchors and guide paths resolve
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository

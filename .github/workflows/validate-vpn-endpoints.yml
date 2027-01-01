@@ -39,7 +39,7 @@ concurrency:
 jobs:
   validate:
     name: Render and validate chart
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository
