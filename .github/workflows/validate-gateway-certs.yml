@@ -27,7 +27,7 @@ concurrency:
 jobs:
   validate:
     name: Listener secrets backed by Certificates
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository

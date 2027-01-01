@@ -27,7 +27,7 @@ concurrency:
 jobs:
   validate:
     name: Route hostnames inside lan-dns zones
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository

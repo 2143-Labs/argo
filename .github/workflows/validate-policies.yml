@@ -31,7 +31,7 @@ concurrency:
 jobs:
   validate:
     name: Declared edge policy holds
-    runs-on: [self-hosted, nixos]
+    runs-on: [validate]
     timeout-minutes: 15
     steps:
       - name: Check out repository
