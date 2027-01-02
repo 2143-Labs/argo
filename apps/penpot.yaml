@@ -99,6 +99,8 @@ spec:
             requests: {cpu: 10m, memory: 128Mi}
             limits: {memory: 512Mi}
         backend:
+          # Never two backend versions on one database: 2.20 migrates it one-way at start.
+          updateStrategy: {type: Recreate}
           podAnnotations:
             reloader.stakater.com/auto: "true"
           extraEnvs:
