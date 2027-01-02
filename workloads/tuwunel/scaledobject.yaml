@@ -32,3 +32,10 @@ spec:
       metadata:
         scalerAddress: keda-add-ons-http-external-scaler.keda:9090
         interceptorRoute: tuwunel
+    # Awake for the 03:00 nightly-backup RecurringJob, which skips detached volumes.
+    - type: cron
+      metadata:
+        timezone: America/New_York
+        start: 45 2 * * *
+        end: 45 3 * * *
+        desiredReplicas: "1"
