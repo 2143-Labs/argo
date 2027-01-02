@@ -1,7 +1,7 @@
 {
     "name": "Sunspot shop API",
     "summary": "JSON cart, checkout and payment API for the sunspot.pet storefront",
-    "version": "18.0.1.4.0",
+    "version": "18.0.1.5.0",
     "license": "AGPL-3",
     "author": "2143 Labs",
     "depends": ["website_sale", "payment_stripe", "payment_btcpay", "delivery", "mass_mailing"],
