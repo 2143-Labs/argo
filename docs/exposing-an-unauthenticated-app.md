@@ -131,16 +131,16 @@ UI: **Administration → OIDC Clients → Add**
   `some-temp-app-admins`. Without "Group restricted", Pocket ID ignores the list
   and lets every Pocket ID user log in.
 
-API: `POST /api/oidc/clients` with `"isGroupRestricted": true`, then
-`PUT /api/oidc/clients/{id}/allowed-user-groups` with `{"userGroupIds": ["<id>", …]}`.
-Create the secret with `POST /api/oidc/clients/{id}/secrets`. The response contains
+API: `POST /api/admin/clients` with `"isGroupRestricted": true`, then
+`PUT /api/admin/clients/{id}/allowed-user-groups` with `{"userGroupIds": ["<id>", …]}`.
+Create the secret with `POST /api/admin/clients/{id}/secrets`. The response contains
 the secret, so send it straight to OpenBao and never print it.
 
 ### 3b. User groups
 
 UI: **Administration → User Groups**. Create `some-temp-app-users` and
 `some-temp-app-admins`, and add members. The `name` field is what appears in tokens.
-API: `POST /api/user-groups` (`{friendlyName, name}`), then `PUT /api/user-groups/{id}/users`.
+API: `POST /api/admin/user-groups` (`{friendlyName, name}`), then `PUT /api/admin/user-groups/{id}/users`.
 
 ### 3c. API resource and permissions (the machine host's audience)
 
@@ -174,7 +174,7 @@ Create one confidential client per (trust domain, workload). Choose a readable I
 because the app sees it as the user: `sub = client-<client-id>`.
 
 ```json
-POST /api/oidc/clients
+POST /api/admin/clients
 {
   "id": "fed-remote-worker-domain-xyz-remote-worker",
   "name": "remote-worker @ remote-worker-domain.xyz",

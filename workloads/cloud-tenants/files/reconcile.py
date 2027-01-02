@@ -177,7 +177,7 @@ def pocket_id(tenants):
     groups = {}
     page = 1
     while True:
-        status, body = http("GET", f"{base}/api/user-groups?pagination[limit]=100&pagination[page]={page}", hdr)
+        status, body = http("GET", f"{base}/api/admin/user-groups?pagination[limit]=100&pagination[page]={page}", hdr)
         if not ok(status):
             error(f"pocket-id: list groups: HTTP {status} {short(body)}")
             return
@@ -193,7 +193,7 @@ def pocket_id(tenants):
     for name, friendly, tenant in wanted:
         if name in groups:
             continue
-        status, body = write("POST", f"{base}/api/user-groups", hdr,
+        status, body = write("POST", f"{base}/api/admin/user-groups", hdr,
                              {"name": name, "friendlyName": friendly}, f"group {name}")
         if DRY_RUN:
             groups[name] = f"<new:{name}>"
@@ -212,7 +212,7 @@ def pocket_id(tenants):
             return None
         if gid.startswith("<new:"):
             return []
-        status, body = http("GET", f"{base}/api/user-groups/{gid}", hdr)
+        status, body = http("GET", f"{base}/api/admin/user-groups/{gid}", hdr)
         if not ok(status):
             error(f"pocket-id: read group {name}: HTTP {status} {short(body)}")
             return None
@@ -231,7 +231,7 @@ def pocket_id(tenants):
     if complete and current is not None:
         union = member_union(group_members)
         if set(current) != set(union):
-            status, body = write("PUT", f"{base}/api/user-groups/{groups[members_group]}/users", hdr,
+            status, body = write("PUT", f"{base}/api/admin/user-groups/{groups[members_group]}/users", hdr,
                                  {"userIds": union}, f"{members_group} userIds ({len(union)} users)")
             if DRY_RUN or ok(status):
                 log(f"pocket-id: {members_group} = {len(union)} users (updated)")
@@ -246,7 +246,7 @@ def pocket_id(tenants):
     if members_id is None:
         return
     for cid in [c for c in os.environ["OIDC_CLIENT_IDS"].split(",") if c]:
-        status, body = http("GET", f"{base}/api/oidc/clients/{cid}", hdr)
+        status, body = http("GET", f"{base}/api/admin/clients/{cid}", hdr)
         if not ok(status):
             error(f"pocket-id: read client {cid}: HTTP {status} {short(body)}")
             continue
@@ -256,7 +256,7 @@ def pocket_id(tenants):
         allowed = [g["id"] for g in body.get("allowedUserGroups") or []]
         if members_id in allowed:
             continue
-        status, body = write("PUT", f"{base}/api/oidc/clients/{cid}/allowed-user-groups", hdr,
+        status, body = write("PUT", f"{base}/api/admin/clients/{cid}/allowed-user-groups", hdr,
                              {"userGroupIds": allowed + [members_id]}, f"add {members_group}")
         if DRY_RUN or ok(status):
             log(f"pocket-id: client {cid} now allows {members_group}")

@@ -22,6 +22,12 @@ spec:
         app.kubernetes.io/instance: pocket-id
     spec:
       serviceAccountName: pocket-id
+      # v3 runs as 65532 and no longer fixes ownership; fsGroup makes the volume writable for it.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
       affinity:
         nodeAffinity:
           preferredDuringSchedulingIgnoredDuringExecution:
@@ -34,7 +40,7 @@ spec:
                       - general
       containers:
         - name: pocket-id
-          image: "ghcr.io/pocket-id/pocket-id:v2.19.3"
+          image: "ghcr.io/pocket-id/pocket-id:v3.6.0"
           ports:
             - name: http
               containerPort: 1411
@@ -47,6 +53,15 @@ spec:
           volumeMounts:
             - name: pocket-id-data
               mountPath: /app/data
+            - name: cache
+              mountPath: /app/cache
+          # /healthz answers 503 while a new major version migrates the database.
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            failureThreshold: 60
+            periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /healthz
@@ -73,3 +88,5 @@ spec:
         - name: pocket-id-data
           persistentVolumeClaim:
             claimName: pocket-id-data-pocket-id-0
+        - name: cache
+          emptyDir: {}

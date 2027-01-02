@@ -41,7 +41,7 @@ kubectl -n default exec deploy/forgejo -- forgejo --config /run/forgejo/app.ini 
 kubectl -n default rollout restart deploy/forgejo
 ```
 
-Mint `$SECRET` in Pocket ID: **OIDC Clients → Forgejo → secrets**, or `POST /api/oidc/clients/forgejo/secrets` with an admin API key, which returns it once. To replace the source, use `admin auth list`, then `admin auth delete --id <ID>`, then add it again.
+Mint `$SECRET` in Pocket ID: **OIDC Clients → Forgejo → secrets**, or `POST /api/admin/clients/forgejo/secrets` with an admin API key, which returns it once. To replace the source, use `admin auth list`, then `admin auth delete --id <ID>`, then add it again.
 
 ### Break glass (Pocket ID down)
 
