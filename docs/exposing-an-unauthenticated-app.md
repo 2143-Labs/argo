@@ -410,9 +410,9 @@ spec:
 ```
 
 The LAN route skips both proxies, so anyone who passes `lan-only` (LAN clients and
-every tailnet member the headscale ACL lets reach `192.168.6.0/24`, including
-`group:home`) gets the whole app with no role check. Drop the LAN route if the
-admin paths must stay restricted on the LAN.
+the tailnet devices the headscale ACL lets reach `192.168.6.0/24` — currently only
+John's untagged devices and `tag:personal` workstations) gets the whole app with no
+role check. Drop the LAN route if the admin paths must stay restricted on the LAN.
 
 The edge middlewares are written as comments above to keep the example short.
 In the real file, put the full list on every public rule, before the ForwardAuth.
