@@ -25,7 +25,7 @@ spec:
       terminationGracePeriodSeconds: 120
       containers:
       - name: volume
-        image: chrislusf/seaweedfs:4.54
+        image: chrislusf/seaweedfs:4.60
         args:
         - "volume"
         - "-mserver=seaweedfs-master:9333"

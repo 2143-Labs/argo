@@ -25,7 +25,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: configure
-          image: chrislusf/seaweedfs:4.54
+          image: chrislusf/seaweedfs:4.60
           command:
             - /bin/sh
             - -c
