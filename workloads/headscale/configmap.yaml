@@ -46,134 +46,135 @@ data:
             derpport: 8443
   policy.hujson: |
     {
-      "groups": {
-        // People John knows in person. Starts with John only — read the warning on
-        // the group:home ACL rule before adding anyone.
-        "group:home": ["john@2143.me"],
-
-        // People who get unrestricted, all-port access to each other's tailnet
-        // devices in both directions. Headscale ACLs match on user/group/tag,
-        // never on hostname, so "direct friends" means *every* device the member
-        // owns — laptops and servers alike — not just their laptop.
-        //
-        // Amandistry.1 has no email recorded in headscale (OIDC login carried no
-        // email claim), so she is referenced by legacy username syntax: the
-        // trailing "@" is required, otherwise policy parsing rejects the group
-        // with "username must contain @".
-        "group:direct_friends": ["john@2143.me", "Amandistry.1@"]
+      "hosts": {
+        "nas": "100.64.0.14/32",
+        "secu": "100.64.0.25/32"
       },
       "tagOwners": {
         "tag:vpin": ["john@2143.me"],
         "tag:pite": ["john@2143.me"],
-        "tag:vpn-endpoint": ["john@2143.me"]
+        "tag:vpn-endpoint": ["john@2143.me"],
+        // John's infrastructure tags. Membership is applied in A3:
+        // tag:home-server = nas(14), big(26), closet(2), secu(27), github(28)
+        // tag:home-device = mirror(30), term(66), serverkvm-1(67), glkvm(6), atv-bedroom(56)
+        // tag:personal    = johns-macbook-pro(70), office(71), arch(72)
+        // tag:router      = closet(2), glkvm(6), nas(14), atv-bedroom(56)
+        "tag:home-server": ["john@2143.me"],
+        "tag:home-device": ["john@2143.me"],
+        "tag:personal": ["john@2143.me"],
+        "tag:router": ["john@2143.me"]
       },
       "autoApprovers": {
-        // Home subnet routers: the wired Apple TV atv-bedroom is primary; the
-        // k3s servers arch/closet/nas are HA standbys (dotfiles k3s-server.nix
-        // advertises both prefixes via tailscale set). Headscale only ever adds
-        // approvals, when a node's advertised routes change or on SIGHUP; it
-        // never removes one and never moves the primary.
+        // Only tagged subnet routers are auto-approved. Live routers advertise
+        // 192.168.5.0/24 from closet, glkvm, nas, atv-bedroom; 192.168.6.0/24
+        // from closet and nas.
         "routes": {
-          "192.168.5.0/24": ["john@2143.me"],
-          "192.168.6.0/24": ["john@2143.me"]
+          "192.168.5.0/24": ["tag:router"],
+          "192.168.6.0/24": ["tag:router"]
         },
-        "exitNode": ["john@2143.me", "tag:pite", "tag:vpn-endpoint"]
+        // Only the tagged VPN endpoints (4 Mullvad nodes and vpin) are
+        // auto-approved as exit nodes.
+        "exitNode": ["tag:vpn-endpoint"]
       },
+      "grants": [
+        // Members (all untagged devices) and John's tag:personal machines may
+        // use exit nodes, but only nodes tagged tag:vpn-endpoint are offered.
+        {
+          "src": ["autogroup:member", "tag:personal"],
+          "dst": ["autogroup:internet"],
+          "ip": ["*"],
+          "via": ["tag:vpn-endpoint"]
+        }
+      ],
       "acls": [
-        // Preserve John's management access when vpin becomes a tagged service.
+        // John's five remaining untagged devices (desktop-pjem2ib, desktop-invfan1,
+        // ipad-1, john-iphone, pop-os) reach all of John's tagged machines.
         {
           "action": "accept",
           "src": ["john@2143.me"],
-          "dst": ["tag:vpin:*"]
+          "dst": ["tag:personal:*", "tag:home-server:*", "tag:home-device:*"]
         },
-        // Preserve John's management access when pite becomes a tagged service.
+        // John's three tag:personal workstations reach John's untagged devices
+        // and every other tagged machine of John's.
         {
           "action": "accept",
-          "src": ["john@2143.me"],
-          "dst": ["tag:pite:*"]
+          "src": ["tag:personal"],
+          "dst": ["john@2143.me:*", "tag:personal:*", "tag:home-server:*", "tag:home-device:*"]
         },
-        // Permit John to manage the dedicated tagged VPN endpoints.
+        // Servers talk to each other (NAS SMB 445, restic SFTP 22, attic 8280)
+        // and to home devices (e.g. mirror); home devices talk to servers
+        // (e.g. atv-bedroom -> NAS) and to each other. Neither reaches personal
+        // workstations, untagged member devices, subnets, or Amanda.
         {
           "action": "accept",
-          "src": ["john@2143.me"],
-          "dst": ["tag:vpn-endpoint:*"]
+          "src": ["tag:home-server"],
+          "dst": ["tag:home-server:*", "tag:home-device:*"]
         },
-        // pite is the monitoring host: its Prometheus (job=home-nodes and
-        // job=smartctl) scrapes node_exporter :9100 and smartctl :9633 on secu and
-        // vpin, and it is an aarch64 remote builder that pulls from the attic
-        // cache. pite is tagged, so it has no implicit autogroup:self coverage —
-        // with no rule naming tag:pite as a src it cannot open any tailnet
-        // connection at all, which silently took 3 scrape targets down on
-        // 2026-09-17 and left alertmanager unable to notify. Broad reach is
-        // deliberate; pite is an internet-exposed k3s node, so the blast radius of
-        // a compromise there is the whole tailnet.
+        {
+          "action": "accept",
+          "src": ["tag:home-device"],
+          "dst": ["tag:home-server:*", "tag:home-device:*"]
+        },
+        // John's untagged devices and tag:personal machines keep management
+        // access to tagged infrastructure.
+        {
+          "action": "accept",
+          "src": ["john@2143.me", "tag:personal"],
+          "dst": ["tag:vpin:*", "tag:pite:*", "tag:vpn-endpoint:*"]
+        },
+        // pite is the monitoring host: Prometheus smartctl job uses
+        // secu.ts.2143.me:9633 and the blackbox-attic probe, attic
+        // substituters, and attic push hook use nas.ts.2143.me:8280. No other
+        // tailnet destination is needed; all other Prometheus targets are LAN,
+        // wg tunnels, or localhost.
         {
           "action": "accept",
           "src": ["tag:pite"],
-          "dst": ["*:*"]
+          "dst": ["secu:9633", "nas:8280"]
         },
-        // vpin is purely an exit node. Its one remaining tailnet need is the attic
-        // cache: nix.settings.substituters in dotfiles nixos/modules/attic.nix is
-        // http://nas.ts.2143.me:8280/2143nix and MagicDNS resolves that name to
-        // this tailnet address. Nothing else on vpin needs tailnet egress.
+        // vpin is an exit node; its one tailnet need is the attic cache on nas.
         {
           "action": "accept",
           "src": ["tag:vpin"],
-          "dst": ["100.64.0.14:8280"]
+          "dst": ["nas:8280"]
         },
-        // Users can only reach their own devices
+        // Users can only reach their own untagged devices.
         {
           "action": "accept",
           "src": ["autogroup:member"],
           "dst": ["autogroup:self:*"]
         },
-        // Orbsa's computer enix is reachable from every member of the tailnet.
-        // Headscale ACLs match on user, group and tag, never on hostname, so this
-        // names Orbsa's user: it covers every device Orbsa registers, not just
-        // enix. One-way by design — members reach enix, while Orbsa still gets
-        // nothing beyond autogroup:self and no subnet or tagged-infrastructure
-        // access.
+        // Amanda may reach and be reached by only John's three tag:personal
+        // workstations — johns-macbook-pro, office, arch — not any other John
+        // device, server, home device, or the home subnets.
         {
           "action": "accept",
-          "src": ["autogroup:member"],
+          "src": ["Amandistry.1@"],
+          "dst": ["tag:personal:*"]
+        },
+        {
+          "action": "accept",
+          "src": ["tag:personal"],
+          "dst": ["Amandistry.1@:*"]
+        },
+        // Orbsa's computer enix stays reachable from every member and every
+        // John-owned device (as before); Orbsa still reaches only his own
+        // device (autogroup:self), never anyone else's.
+        {
+          "action": "accept",
+          "src": ["autogroup:member", "tag:personal", "tag:home-server", "tag:home-device"],
           "dst": ["Orbsa@:*"]
         },
-        // Direct friends: full open communication between each other's devices —
-        // every port, both directions, no protocol restriction. This is device
-        // access only: it grants no tailnet subnet routes (192.168.5.0/24,
-        // 192.168.6.0/24) and no tagged infrastructure (pite, vpin, vpn-endpoint),
-        // which stay John-only. Amanda's MacBook therefore reaches John's NAS,
-        // KVM and k3s hosts; that broadening is deliberate, since headscale cannot
-        // express "laptops only" without tagging those nodes.
+        // Only John's untagged devices and tag:personal workstations can reach
+        // the home LAN subnets. 192.168.6.6:443 fronts all 21 extra_records
+        // *.ts.2143.me hostnames, including admin UIs (ArgoCD, OpenBao,
+        // Longhorn, UniFi); Traefik lan-only admits 100.64.0.0/10 and cannot
+        // distinguish callers, so never add another source to this rule without
+        // splitting the VIP or adding L7 identity auth.
         {
           "action": "accept",
-          "src": ["group:direct_friends"],
-          "dst": ["group:direct_friends:*"]
-        },
-        // Everyone can use exit nodes
-        {
-          "action": "accept",
-          "src": ["autogroup:member"],
-          "dst": ["autogroup:internet:*"]
-        },
-        // Only john (john@2143.me via Pocket ID SSO) can access the 192.168.5.x and 192.168.6.x subnets
-        {
-          "action": "accept",
-          "src": ["john@2143.me"],
+          "src": ["john@2143.me", "tag:personal"],
           "dst": ["192.168.5.0/24:*", "192.168.6.0/24:*"]
-        },
-        // Home users: friends and family John knows in person.
-        //
-        // WARNING: 192.168.6.6:443 fronts EVERY *.ts.2143.me host, including the
-        // admin UIs (ArgoCD, OpenBao, Longhorn, UniFi). Traefik's lan-only
-        // middleware admits the whole tailnet (100.64.0.0/10) and cannot tell John
-        // apart from another member, so ANY member added here reaches all 12 hosts.
-        // Do not add members until the admin hosts are split onto their own VIP or
-        // gated by identity auth.
-        {
-          "action": "accept",
-          "src": ["group:home"],
-          "dst": ["192.168.6.0/24:*"]
         }
       ]
     }
