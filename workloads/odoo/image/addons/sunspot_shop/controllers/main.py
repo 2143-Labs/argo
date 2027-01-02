@@ -227,6 +227,8 @@ def _cart(website, order):
 
 
 def _reprice(order):
+    # UK VAT depends on the goods' value, which a cart change or checkout alters.
+    order._sunspot_uk_fiscal_position()
     order._recompute_taxes()
     order._recompute_prices()
 

@@ -376,26 +376,33 @@ class TestSunspotShop(HttpCase):
         )
         self.assertFalse(self.env.cache.has_dirty_fields(tx))
 
-    def test_same_price_with_and_without_maryland_tax(self):
-        us, md = self.env.ref("base.us"), self.env.ref("base.state_us_33")
+    def tax_setup(self):
+        """The taxes and fiscal positions the shop's Odoo holds, Maryland and UK."""
+        us, gb = self.env.ref("base.us"), self.env.ref("base.uk")
+        md = self.env.ref("base.state_us_33")
         company = self.env.company
         group = self.env["account.tax.group"].create(
             {"name": "Sales tax", "company_id": company.id, "country_id": us.id}
         )
-        included, zero = self.env["account.tax"].create(
+        # A tax group must share the country of the taxes that use it.
+        gb_group = self.env["account.tax.group"].create(
+            {"name": "UK VAT", "company_id": company.id, "country_id": gb.id}
+        )
+        included, zero, uk_vat = self.env["account.tax"].create(
             [
                 {
                     "name": name,
                     "amount": amount,
                     "type_tax_use": "sale",
                     "company_id": company.id,
-                    "country_id": us.id,
-                    "tax_group_id": group.id,
+                    "country_id": country.id,
+                    "tax_group_id": (gb_group if country == gb else group).id,
                     "price_include_override": override,
                 }
-                for name, amount, override in (
-                    ("Maryland 6%", 6, "tax_included"),
-                    ("No tax", 0, "tax_excluded"),
+                for name, amount, override, country in (
+                    ("Maryland 6%", 6, "tax_included", us),
+                    ("No tax", 0, "tax_excluded", us),
+                    ("UK VAT 20%", 20, "tax_excluded", gb),
                 )
             ]
         )
@@ -413,28 +420,104 @@ class TestSunspotShop(HttpCase):
                 {
                     "name": "United Kingdom",
                     "auto_apply": True,
-                    "country_id": self.env.ref("base.uk").id,
+                    "country_id": gb.id,
+                    "tax_ids": [
+                        Command.create({"tax_src_id": included.id, "tax_dest_id": uk_vat.id})
+                    ],
+                },
+                {
+                    "name": "United Kingdom over GBP 135",
+                    "auto_apply": False,
+                    "country_id": gb.id,
                     "tax_ids": mapping,
                 },
             ]
         )
+        return included
+
+    def test_same_price_with_and_without_maryland_tax(self):
+        included = self.tax_setup()
         mesh = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-mesh")])
         mesh.write({"list_price": 139, "taxes_id": [Command.set(included.ids)]})
         token = self.add(qty=1)["token"]
         new_york = {"region": "NY", "city": "New York", "postal_code": "10001"}
-        for place, untaxed, tax in (
-            ({}, "131.13", "7.87"),
-            (new_york, "139.00", "0.00"),
-            ({"country": "GB", "region": "Kent"}, "139.00", "0.00"),
-            ({}, "131.13", "7.87"),
+        for place, untaxed, tax, total in (
+            ({}, "131.13", "7.87", "139.00"),
+            (new_york, "139.00", "0.00", "139.00"),
+            ({"country": "GB", "region": "Kent"}, "139.00", "27.80", "166.80"),
+            ({}, "131.13", "7.87", "139.00"),
         ):
             cart = self.call("/checkout", {"token": token, **ADDRESS, **place})
             line = cart["lines"][0]
             self.assertEqual(
                 (cart["amount_untaxed"], cart["amount_tax"], cart["amount_total"]),
-                (untaxed, tax, "139.00"),
+                (untaxed, tax, total),
             )
-            self.assertEqual((line["unit_price"], line["line_total"]), ("139.00", "139.00"))
+            self.assertEqual((line["unit_price"], line["line_total"]), ("139.00", total))
+
+    def test_uk_vat_only_on_consignments_up_to_gbp_135(self):
+        included = self.tax_setup()
+        mesh = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-mesh")])
+        globe = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-global")])
+        mesh.write({"list_price": 139, "taxes_id": [Command.set(included.ids)]})
+        globe.write({"list_price": 229, "taxes_id": [Command.set(included.ids)]})
+        uk = {"country": "GB", "region": "Kent"}
+
+        def totals(cart):
+            return (cart["amount_untaxed"], cart["amount_tax"], cart["amount_total"])
+
+        # One Spot Mesh ($139) is under the limit: 20% UK VAT is added on top.
+        token = self.add(qty=1)["token"]
+        self.assertEqual(
+            totals(self.call("/checkout", {"token": token, **ADDRESS, **uk})),
+            ("139.00", "27.80", "166.80"),
+        )
+        # Two of them ($278) pass the limit: no UK VAT at checkout.
+        self.assertEqual(totals(self.add(qty=2, token=token)), ("278.00", "0.00", "278.00"))
+        # And back under it, re-evaluated on each cart update.
+        self.assertEqual(totals(self.add(qty=1, token=token)), ("139.00", "27.80", "166.80"))
+        # One Spot Global ($229) is over the limit.
+        token = self.add("SUN-SPOT-GLOBAL-L")["token"]
+        self.assertEqual(
+            totals(self.call("/checkout", {"token": token, **ADDRESS, **uk})),
+            ("229.00", "0.00", "229.00"),
+        )
+        # Adding a Spot Mesh goes over it; removing the Global comes back under.
+        self.assertEqual(
+            totals(self.add("SUN-SPOT-MESH-L", token=token)), ("368.00", "0.00", "368.00")
+        )
+        self.assertEqual(
+            totals(self.add("SUN-SPOT-GLOBAL-L", qty=0, token=token)),
+            ("139.00", "27.80", "166.80"),
+        )
+        # A US order is unaffected: Maryland's 6% stays inside the listed price.
+        self.assertEqual(
+            totals(self.call("/checkout", {"token": token, **ADDRESS})),
+            ("131.13", "7.87", "139.00"),
+        )
+        # The dollar limit is overridable without a deploy.
+        self.env["ir.config_parameter"].sudo().set_param("sunspot_shop.uk_vat_limit_usd", "100")
+        self.assertEqual(
+            totals(self.call("/checkout", {"token": token, **ADDRESS, **uk})),
+            ("139.00", "0.00", "139.00"),
+        )
+
+    @mute_logger("odoo.addons.sunspot_shop.models.sale_order")
+    def test_missing_uk_over_limit_fiscal_position_keeps_uk_vat(self):
+        included = self.tax_setup()
+        globe = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-global")])
+        globe.write({"list_price": 229, "taxes_id": [Command.set(included.ids)]})
+        self.env["account.fiscal.position"].search(
+            [("name", "=", "United Kingdom over GBP 135")]
+        ).unlink()
+        token = self.add("SUN-SPOT-GLOBAL-L")["token"]
+        cart = self.call(
+            "/checkout", {"token": token, **ADDRESS, "country": "GB", "region": "Kent"}
+        )
+        self.assertEqual(
+            (cart["amount_untaxed"], cart["amount_tax"], cart["amount_total"]),
+            ("229.00", "45.80", "274.80"),
+        )
 
     def test_processing_and_declined(self):
         token = self.checked_out()

@@ -20,6 +20,13 @@ COMMITTED = ("pending", "authorized", "done")
 # Stripe statuses of the same (payment_stripe/const.py STATUS_MAPPING).
 INTENT_COMMITTED = ("processing", "requires_capture", "succeeded")
 
+# The GBP 135 consignment limit above which UK import VAT is due at the border
+# instead of UK VAT at checkout, in USD (1 GBP = 1.2722 USD, GOV.UK rate on
+# 2 Jan 2027). Override with the ir.config_parameter sunspot_shop.uk_vat_limit_usd.
+UK_VAT_LIMIT_USD = 171.75
+UK_VAT_LIMIT_PARAM = "sunspot_shop.uk_vat_limit_usd"
+UK_VAT_OVER_LIMIT_FP = "United Kingdom over GBP 135"
+
 
 class PaymentInProgress(Exception):
     """The order is being paid, or was: it must not change any more."""
@@ -88,6 +95,57 @@ class SaleOrder(models.Model):
         self.env.cr.execute(
             SQL("SELECT 1 FROM sale_order WHERE id = %s FOR NO KEY UPDATE NOWAIT", self.id)
         )
+
+    def _sunspot_uk_vat_limit(self):
+        """The GBP 135 limit in USD, as overridden in the system parameters."""
+        value = self.env["ir.config_parameter"].sudo().get_param(UK_VAT_LIMIT_PARAM)
+        if value:
+            try:
+                return float(value)
+            except ValueError:
+                _logger.warning(
+                    "sunspot_shop: %s is not a number (%r), using %s",
+                    UK_VAT_LIMIT_PARAM,
+                    value,
+                    UK_VAT_LIMIT_USD,
+                )
+        return UK_VAT_LIMIT_USD
+
+    def _sunspot_uk_fiscal_position(self):
+        """Pick the UK fiscal position from the goods' value.
+
+        A consignment worth GBP 135 or less pays 20% UK VAT at checkout, the
+        auto-applied "United Kingdom" position; above it UK import VAT is due
+        at the border and the over-limit position leaves the price alone.
+        """
+        if self.partner_shipping_id.country_id.code != "GB":
+            return
+        goods = sum(
+            line.price_unit * line.product_uom_qty
+            for line in self.order_line
+            if not line.display_type and not line.is_delivery
+        )
+        positions = self.env["account.fiscal.position"]
+        position = positions.browse()
+        if goods > self._sunspot_uk_vat_limit():
+            position = positions.search(
+                [
+                    ("name", "=", UK_VAT_OVER_LIMIT_FP),
+                    ("company_id", "=", self.company_id.id),
+                ],
+                limit=1,
+            )
+            if not position:
+                _logger.warning(
+                    "sunspot_shop: fiscal position %r missing, using the UK VAT one",
+                    UK_VAT_OVER_LIMIT_FP,
+                )
+        if not position:
+            position = positions.with_company(self.company_id)._get_fiscal_position(
+                self.partner_id, self.partner_shipping_id
+            )
+        if position != self.fiscal_position_id:
+            self.write({"fiscal_position_id": position.id or False})
 
     def _sunspot_stripe(self, tx, endpoint, **kwargs):
         """Stripe's answer, or None when it says the PaymentIntent is gone.
