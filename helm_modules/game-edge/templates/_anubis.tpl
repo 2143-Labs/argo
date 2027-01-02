@@ -211,7 +211,7 @@ spec:
             name: anubis-policy
       containers:
         - name: anubis
-          image: ghcr.io/techarohq/anubis:v1.28.2
+          image: ghcr.io/techarohq/anubis:v1.29.1
           imagePullPolicy: IfNotPresent
           env:
             - name: BIND
@@ -351,7 +351,7 @@ spec:
             name: anubis-policy
       containers:
         - name: anubis
-          image: ghcr.io/techarohq/anubis:v1.28.2
+          image: ghcr.io/techarohq/anubis:v1.29.1
           imagePullPolicy: IfNotPresent
           env:
             - name: BIND
