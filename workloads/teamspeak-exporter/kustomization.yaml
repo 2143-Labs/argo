@@ -3,8 +3,9 @@ kind: Kustomization
 namespace: default
 resources:
   - deployment.yaml
-generatorOptions:
-  disableNameSuffixHash: true
+# Default content-hash suffix: Kustomize rewrites the Deployment's volume
+# reference to the new ConfigMap name when exporter.py changes, so Argo rolls
+# the exporter automatically instead of leaving the old process running.
 configMapGenerator:
   - name: teamspeak-exporter
     files:
