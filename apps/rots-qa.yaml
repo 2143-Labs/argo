@@ -1,5 +1,5 @@
 # ROTS QA at https://rots-qa.john2143.com, namespace rots-qa: the backend of Steam builds on the
-# password-protected `qa` beta branch (the client picks it from the branch name). Its accounts,
+# password-protected `rots-qa` beta branch (the client picks it from the branch name). Its accounts,
 # characters and game servers are its own; it shares only the cluster and the Temporal namespace
 # `rots` with prod, on its own task queue.
 # Off here, unlike prod: the item server (its chart always renders an offsite backup), account
@@ -27,8 +27,9 @@ spec:
         - { name: routeName, value: rots-qa }
         - { name: publicUrl, value: 'https://rots-qa.john2143.com' }
         # rots4's release workflow (steam-release.yml, scripts/ci-argo-bump-qa.sh) rewrites
-        # image.tag, authserver.image and gameserver.tag to the released commit; keep each on one
-        # line in this "- { name: …, value: … }" form.
+        # image.tag, authserver.image and gameserver.tag to the released commit's
+        # <component>-release-<sha7> tags; keep each on one line in this
+        # "- { name: …, value: … }" form.
         - { name: image.tag, value: webserver-wasm-31106e6 }
         - { name: authserver.secretKey, value: john2143-com/rots-qa/rots-authserver-secret }
         - { name: authserver.image, value: 'registry.ts.2143.me/2143-labs/rots4:authserver-31106e6' }

@@ -69,7 +69,7 @@ gh Dino-Dash     2143-Labs/Dino-Dash       1435107099 ref=refs/heads/master,refs
 gh Moss-And-Wool 2143-Labs/Moss-And-Wool   1433622061 ref=refs/heads/master,refs/heads/dev event_name=push
 gh aross.studio  Amandistry/aross.studio   1306023633 ref=refs/heads/main event_name=push,schedule
 gh 1stanniversary Sooperu/1stanniversary   1331472506 ref=refs/heads/main event_name=push,schedule
-fj rots4         2143-Labs/rots4           38         ref=refs/heads/main event_name=push
+fj rots4-promote 2143-Labs/rots4           38         ref=refs/heads/main event_name=workflow_dispatch actor=John2143
 fj rots4-release 2143-Labs/rots4           38         'ref=refs/tags/v*' event_name=push
 fj dotfiles      John2143/dotfiles         3          ref=refs/heads/master event_name=push
 fj how.poe.sale-fj 2143-Labs/how.poe.sale  138        ref=refs/heads/main event_name=push

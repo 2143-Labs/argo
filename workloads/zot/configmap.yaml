@@ -19,17 +19,18 @@ data:
   #                 zot applies only the longest matching pattern, so a repo with its own entry
   #                 must list cluster-pull again; "**" covers only repos without one.
   # Retention for 2143-labs/rots4: per-commit PR tags <component>-pr-<N>-<head sha> until 14
-  # days after their last push or pull; the 20 newest <sha7> tags per component. Everything
-  # else in that repo goes at the next GC, so every component rots4 CI publishes (its IMAGES
-  # list in .github/workflows/build_nix.yml) needs a keepTags entry here, or prod loses its
-  # image the day after it is pushed. The frigate-genai, odoo, tmodloader and vpn-enroll
+  # days after their last push or pull; the 20 newest <sha7> tags per component; the 30 newest
+  # <component>-release-<sha7> tags per component, which a v* tag's release run adds
+  # (.github/workflows/steam-release.yml) and which prod and rots-qa run: prod can stay on one
+  # release while main pushes far more than 20 images. Everything else in that repo goes at the
+  # next GC, so a component that prod runs needs both kinds of entry here. The frigate-genai, odoo, tmodloader and vpn-enroll
   # repos keep every tag, as do all other repos (last policy). The sunspot repo keeps
   # per-commit PR tags server-pr-<N>-<head sha> for 14 days after their last push or
   # pull, and the 20 newest server-main-<sha7> tags; every other sunspot tag goes at
   # the next GC (sunspot .github/workflows/preview.yml pushes them). The same goes for the
   # store's site-pr-* and site-main-* tags (preview-site.yml there).
-  # `render` is the demo renderer image (component render in that IMAGES list): the 20 newest
-  # render-<sha7> tags, plus render-latest, a moving tag the render worker falls back to when
+  # `render` is the demo renderer image (component render in that IMAGES list): the 60 newest
+  # render-<sha7> tags (a recording needs its own build's image, and prod lags main), plus render-latest, a moving tag the render worker falls back to when
   # a recording's own build image is gone (its pattern keeps no count, so it never expires).
   config.json: |
     {
@@ -54,7 +55,12 @@ data:
                 {"patterns": ["^items-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^authserver-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
                 {"patterns": ["^replays-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
-                {"patterns": ["^render-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 20},
+                {"patterns": ["^render-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 60},
+                {"patterns": ["^webserver-wasm-release-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 30},
+                {"patterns": ["^gameserver-release-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 30},
+                {"patterns": ["^authserver-release-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 30},
+                {"patterns": ["^replays-release-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 30},
+                {"patterns": ["^items-release-[0-9a-f]{7}$"], "mostRecentlyPushedCount": 30},
                 {"patterns": ["^render-latest$"]}
               ]
             },

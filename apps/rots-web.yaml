@@ -38,9 +38,10 @@ spec:
         - { name: host, value: rots.john2143.com }
         - { name: routeName, value: rots-web }
         - { name: publicUrl, value: 'https://rots.john2143.com' }
-        # rots4 CI (build_nix.yml job deploy, scripts/ci-argo-bump.sh) rewrites image.tag,
+        # rots4's Promote workflow (promote.yml, scripts/ci-argo-bump.sh) rewrites image.tag,
         # authserver.image, gameserver.tag, replays.tag and the item server's tag to one
-        # commit's <sha7> tags after every green main build; keep each on one line in this
+        # release's <component>-release-<sha7> tags, together with the build on Steam's `default`
+        # branch: a server refuses a client from another commit. Keep each on one line in this
         # "- { name: …, value: … }" form.
         - { name: image.tag, value: webserver-wasm-115ce2e }
         # Serve the wasm bundle warm: one rots-web pod is always up (KEDA min 1)
@@ -65,7 +66,7 @@ spec:
         # shows one's header and timeline, downloads and verifies it. Published only behind
         # oauth2-proxy at https://rots-replays.ts.2143.me. The tag of the rots4 image in
         # image.repository, like gameserver.tag; `replays.tag` must stay exactly one line -
-        # rots4 CI's bump() fails the deploy otherwise.
+        # the Promote workflow's bump() fails otherwise.
         - { name: replays.enabled, value: 'true' }
         - { name: replays.tag, value: replays-115ce2e }
         - { name: settings.enabled, value: 'true' }
@@ -73,7 +74,7 @@ spec:
         - { name: settings.offsiteBackup, value: 'true' }
         # The item server (templates/items.yaml, items-db.yaml): the ledger behind every item -
         # serials, budgets, checkout leases, the custody log - and its own database cluster. The
-        # rots4 deploy rewrites the item server's tag here and fails unless exactly one such line
+        # Promote workflow rewrites the item server's tag here and fails unless exactly one such line
         # exists.
         # items.secretKey is the OpenBao path holding ITEMS_COORDINATOR_TOKEN, ITEMS_ADMIN_TOKEN and
         # ITEMS_VERIFIER_TOKEN; the authserver reads ITEMS_COORDINATOR_TOKEN from the same Secret.
