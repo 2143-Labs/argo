@@ -10,7 +10,7 @@ spec:
   source:
     repoURL: https://helm.penpot.app
     chart: penpot
-    targetRevision: 1.16.0
+    targetRevision: 1.18.0
     helm:
       releaseName: penpot
       values: |
