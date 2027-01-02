@@ -43,7 +43,7 @@ certificates:
   timeout_secs: 10
   # ISO date the current TestFlight build expires (90 days after upload), set in
   # A14, step 10. Empty skips the check.
-  testflight_expires_utc: "2027-03-31"
+  testflight_expires_utc: "2027-04-01"
 
 # sunspot-watch-test: fourth CronJob, off by default. Step 5 of A25 turns it on
 # to ask for /healthz, then points path at /nope to prove the alert fires, and
