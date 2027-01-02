@@ -65,7 +65,7 @@ spec:
                     values: [closet]
       containers:
         - name: music-assistant
-          image: ghcr.io/music-assistant/server:2.10.16
+          image: ghcr.io/music-assistant/server:2.11.3
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsNonRoot: true
