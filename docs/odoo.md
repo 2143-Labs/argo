@@ -79,6 +79,74 @@ If `odoo-init` crash-loops during `-u all`, revert the `image` bump. If the old 
 
 Odoo supports 18.0 until about late 2027. A major upgrade goes through OpenUpgrade, one version at a time, and is its own project. Checked on 2026-12-25 against the 54 OCA modules installed on `odoo-labs`: 10 are missing on 19.0 and 35 on 20.0 (including `auth_oidc`, the Pocket ID login), the US modules (`OCA/l10n-usa`) exist only on 18.0, and OpenUpgrade 20.0 has no migration scripts yet. An OCA branch existing says nothing about its modules: look inside it.
 
+## Test an addon change locally
+
+The in-repo addons (`workloads/odoo/image/addons`: `booking_public`, `payment_btcpay`, `sunspot_shop`) have Odoo tests that run against a throwaway database in two Docker containers on the workstation — no cluster, no test copy, no live payments. Most are `HttpCase` tests: they start Odoo's HTTP server, call the addon's endpoints against a fresh database, and stub the outside services (`FakeStripe` in `sunspot_shop/tests/test_shop_api.py`, `patch_btcpay` in `payment_btcpay/tests/common.py`).
+
+What it needs:
+
+- Docker.
+- An Odoo image built from `workloads/odoo/image/Dockerfile`. The plain `odoo:18.0-*` base tag from Docker Hub is not enough: the Dockerfile adds the pinned OCA addons under `/opt/oca/addons` and the in-repo addons under `/opt/aross/addons`. Use an image already on the machine (`docker images | grep odoo`), pull the tag in `apps/odoo-labs.yaml` from `registry.ts.2143.me` (needs a registry login), or build one (the build downloads the pinned OCA commits from GitHub and the pip packages):
+  `docker build --platform linux/amd64 -f workloads/odoo/image/Dockerfile -t odoo-dev workloads/odoo/image`
+- A throwaway PostgreSQL: the examples use `postgres:16-trixie`.
+
+The image runs as user `odoo`, which cannot read `~/repos` (the home directory is private). Copy the addon tree to a world-readable directory and mount that. Put the mount **first** in `--addons-path`: Odoo searches the addons paths in order, so the image's own `/opt/aross/addons` copy would shadow your edit if listed before it.
+
+```bash
+cd ~/repos/worktrees/<argo-worktree>           # or ~/repos/argo
+IMAGE=odoo-dev                                   # the image from above
+
+rm -rf /tmp/odoo-test-addons && mkdir -p /tmp/odoo-test-addons
+cp -r workloads/odoo/image/addons/. /tmp/odoo-test-addons/ && chmod -R a+rX /tmp/odoo-test-addons
+
+docker network create odoo-test 2>/dev/null || true
+docker run -d --name odoo-test-pg --network odoo-test \
+  -e POSTGRES_USER=odoo -e POSTGRES_PASSWORD=odoo -e POSTGRES_DB=postgres postgres:16-trixie
+until docker exec odoo-test-pg pg_isready -U odoo -q; do sleep 1; done
+
+docker run --rm --name odoo-test --network odoo-test \
+  -e HOST=odoo-test-pg -e USER=odoo -e PASSWORD=odoo \
+  -v /tmp/odoo-test-addons:/mnt/test-addons:ro \
+  "$IMAGE" odoo -d test -i sunspot_shop --without-demo=all \
+    --test-tags /sunspot_shop,/payment_btcpay --stop-after-init \
+    --addons-path=/mnt/test-addons,/opt/oca/addons,/opt/aross/addons \
+  > /tmp/odoo-test.log 2>&1; echo "exit $?"
+```
+
+- `-e HOST…`: the image entrypoint forwards the database host, user and password from `HOST`, `USER` and `PASSWORD`. Its default host is `db`, and it appends its own `--db_host` after your arguments, so a `--db_host=...` flag alone does not change where it connects.
+- `-d test`: the throwaway database, created inside the `odoo-test-pg` container.
+- `-i sunspot_shop`: the module to install; its dependencies (including `payment_btcpay`) are installed with it.
+- `--test-tags /sunspot_shop,/payment_btcpay`: run only the tests of those modules. `/name` means every test of a module; narrow it with the module, class and method, e.g. `/sunspot_shop:TestSunspotShop.test_key_is_required`.
+- `--without-demo=all`: no demo data (the tests expect a clean install).
+- `--stop-after-init`: exit when the tests are done instead of starting the server.
+
+Read the result: exit status 0 and, at the end of the log, one stats line per module and the summary:
+
+```console
+$ grep -E "tests.stats|tests.result|FAIL:|ERROR:" /tmp/odoo-test.log | tail -3
+... INFO test odoo.tests.stats: payment_btcpay: 14 tests 1.43s 2743 queries
+... INFO test odoo.tests.stats: sunspot_shop: 44 tests 9.32s 13229 queries
+... INFO test odoo.tests.result: 0 failed, 0 error(s) of 52 tests when loading database 'test'
+```
+
+A fresh run of the shop's tests took 73 s on the workstation, most of it installing modules. A failure prints the failing test and its traceback ahead of the summary, and the run exits non-zero.
+
+Iterating. The database `test` stays in `odoo-test-pg` between runs.
+
+- After an edit, update the module and re-run its tests without reinstalling (about 6 s): the same `docker run` with `-u sunspot_shop` instead of `-i sunspot_shop`; `--test-tags` can be narrowed as above. A `post_init_hook` and data records loaded as `noupdate` do not run again on update.
+- For a clean install (install hooks, data files), drop the database and rerun the `-i` command: `docker exec odoo-test-pg dropdb -U odoo test` (or use another `-d` name).
+- Another addon works the same way: `-i booking_public --test-tags /booking_public` (about 70 s) or `-i payment_btcpay --test-tags /payment_btcpay`.
+
+Clean up:
+
+```bash
+docker rm -f odoo-test odoo-test-pg
+docker network rm odoo-test
+rm -rf /tmp/odoo-test-addons /tmp/odoo-test.log
+```
+
+These tests do not touch the cluster. The end-to-end check through the storefront (a test-card payment, the webhook, the confirmation email) is the test copy, `shop-sunspot.john2143.com`, described in **Test copy** below and in **sunspot.pet shop**.
+
 ## Public booking page
 
 `https://book.aross.studio/book` is the in-repo addon `booking_public` (`workloads/odoo/image/addons/booking_public`, copied to `/opt/aross/addons` by the image and listed in `modules`). It is the public front door on top of OCA `resource_booking`. Both instances have a booking host (`book.aross.studio`, `book.2143.me`, the `bookingHost` value in their Application); each company publishes its own booking types. On those hosts `/` answers 302 to `/book`, because the root would otherwise render the empty default website.
@@ -174,7 +242,7 @@ With `turn` set for the instance, each call gets 6-hour TURN credentials for the
 - **Launch updates.** The sign-up form on the site posts to `/sunspot-shop/api/v1/updates/subscribe` (through the store's `/shop-api/updates`), which queues one confirmation email from `labs@2143.me` with a link to `<SITE_URL>/updates/confirm#t=<token>`; `SITE_URL` is `SUNSPOT_SITE_URL` and defaults to `https://sunspot.pet`. The link lasts seven days and confirming adds the address to the Emails > Mailing Lists list `Sunspot launch updates` and removes it from `mail.blacklist`; only then is the address on the list. A repeat sign-up for someone already on the list sends nothing, one address gets at most one email per ten minutes, and the API allows 60 sign-ups an hour. Sign-up requests are kept for seven days.
 - **Bans.** `/sunspot-shop` and `/payment/stripe/webhook` never IP-ban: all customers arrive from one cloud address, and a blocked webhook leaves paid orders unpaid.
 
-Tests, against a throwaway database: `odoo -d test -i sunspot_shop,website_sale_stock --without-demo=all --test-tags /sunspot_shop,/payment_btcpay --stop-after-init`.
+Tests: **Test an addon change locally** above; the shop's own tests are `--test-tags /sunspot_shop,/payment_btcpay`.
 
 ## Test copy
 
