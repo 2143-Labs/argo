@@ -10,7 +10,7 @@ spec:
   source:
     chart: loki
     repoURL: https://grafana-community.github.io/helm-charts
-    targetRevision: 21.6.7
+    targetRevision: 22.8.4
     helm:
       releaseName: loki
       values: |
