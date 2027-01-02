@@ -32,7 +32,7 @@ spec:
         # the directory. Bounded by oidcDiscovery.waitSeconds so an OIDC outage
         # never keeps mail itself from starting.
         - name: wait-for-oidc
-          image: docker.io/curlimages/curl:8.23.0
+          image: docker.io/curlimages/curl:8.24.0
           imagePullPolicy: IfNotPresent
           command:
             - sh
