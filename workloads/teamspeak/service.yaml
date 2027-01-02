@@ -18,6 +18,10 @@ spec:
       targetPort: 30033
       protocol: TCP
       name: file-transfer
+    - port: 10011
+      targetPort: 10011
+      protocol: TCP
+      name: query
 ---
 apiVersion: v1
 kind: Service
