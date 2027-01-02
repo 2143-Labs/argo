@@ -2,6 +2,8 @@ import json
 import os
 from unittest.mock import patch
 
+import requests
+
 from odoo.exceptions import ValidationError
 from odoo.fields import Command
 from odoo.tests import tagged
@@ -31,6 +33,7 @@ class FakeStripe:
 
     def __init__(self):
         self.intents = {}
+        self.next_id = 1
         self.down = False
 
     def request(self, provider, endpoint, payload=None, method="POST", **kwargs):
@@ -39,7 +42,8 @@ class FakeStripe:
         if endpoint == "customers":
             return {"id": "cus_1"}
         if endpoint == "payment_intents":
-            intent_id = "pi_%d" % (len(self.intents) + 1)
+            intent_id = "pi_%d" % self.next_id
+            self.next_id += 1
             self.intents[intent_id] = {
                 "id": intent_id,
                 "status": "requires_payment_method",
@@ -50,12 +54,34 @@ class FakeStripe:
             }
             return self.intents[intent_id]
         _, intent_id, *action = endpoint.split("/")
-        intent = self.intents[intent_id]
+        intent = self.intents.get(intent_id)
+        if not intent:
+            self._raise_missing_intent(intent_id)
         if action == ["cancel"]:
             if intent["status"] in ("succeeded", "canceled"):
                 raise ValidationError("Stripe: cannot cancel")
             intent["status"] = "canceled"
         return intent
+
+    @staticmethod
+    def _raise_missing_intent(intent_id):
+        """What Odoo's Stripe provider raises for a 404 resource_missing."""
+        response = requests.Response()
+        response.status_code = 404
+        response.encoding = "utf-8"
+        response._content = json.dumps(
+            {
+                "error": {
+                    "type": "invalid_request_error",
+                    "code": "resource_missing",
+                    "message": "No such payment_intent: '%s'" % intent_id,
+                }
+            }
+        ).encode()
+        try:
+            response.raise_for_status()
+        except requests.exceptions.HTTPError:
+            raise ValidationError("Stripe: No such payment_intent: '%s'" % intent_id)
 
     def payable(self):
         return [i for i in self.intents.values() if i["status"].startswith("requires_")]
@@ -426,6 +452,40 @@ class TestSunspotShop(HttpCase):
         self.call("/payment/intent", {"token": token})
         self.stripe.intents["pi_2"]["status"] = "processing"
         self.assertEqual(self.call("/order?token=" + token)["status"], "processing")
+
+    def test_missing_payment_intent_is_cancelled(self):
+        """A test-mode PaymentIntent is gone once the shop uses live keys."""
+        token = self.checked_out()
+        self.call("/payment/intent", {"token": token})
+        order = self.order(token)
+        tx = order.transaction_ids
+        self.assertEqual(tx.provider_reference, "pi_1")
+        del self.stripe.intents["pi_1"]
+
+        # A new PaymentIntent is made instead of answering 503.
+        self.call("/payment/intent", {"token": token})
+        tx.invalidate_recordset()
+        self.assertEqual((tx.state, tx.provider_reference), ("cancel", False))
+        self.assertEqual([i["id"] for i in self.stripe.payable()], ["pi_2"])
+
+        # Changing the cart, checking out, reading the order, or clearing it
+        # all forget the stale transaction rather than failing.
+        for path, body in (
+            (
+                "/cart/update",
+                {"token": token, "product_id": self.variant("SUN-SPOT-MESH-L"), "qty": 2},
+            ),
+            ("/checkout", {"token": token, **ADDRESS}),
+            ("/order?token=" + token, None),
+            ("/cart/clear", {"token": token}),
+        ):
+            self.call("/payment/intent", {"token": token})
+            stale = self.order(token).transaction_ids.sorted("id")[-1]
+            self.assertTrue(stale.provider_reference)
+            del self.stripe.intents[stale.provider_reference]
+            self.call(path, body)
+            stale.invalidate_recordset()
+            self.assertEqual((stale.state, stale.provider_reference), ("cancel", False))
 
     def test_stripe_is_down(self):
         token = self.checked_out()
