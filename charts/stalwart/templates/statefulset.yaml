@@ -125,7 +125,7 @@ spec:
               readOnly: true
             {{- if .Values.persistence.enabled }}
             - name: data
-              mountPath: /var/lib/stalwart
+              mountPath: {{ .Values.persistence.mountPath }}
             {{- end }}
             - name: tls
               mountPath: /etc/stalwart/tls
@@ -143,5 +143,5 @@ spec:
         {{- if .Values.persistence.enabled }}
         - name: data
           persistentVolumeClaim:
-            claimName: data-{{ include "stalwart.fullname" . }}-0
+            claimName: {{ .Values.persistence.claimName }}
         {{- end }}

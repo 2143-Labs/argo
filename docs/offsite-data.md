@@ -58,6 +58,7 @@ the same name in different namespaces are selected independently. Current set (1
 | `default` | `minecraft-data-lh` | `workloads/minecraft/pvc.yaml` |
 | `default` | `factorio-saves-lh` | `workloads/factorio/pvc.yaml` |
 | `stalwart` | `data-stalwart-stalwart-0` | `workloads/stalwart/pvc.yaml` |
+| `stalwart` | `stalwart-v1-data` | `workloads/stalwart/stalwart-v1.yaml` |
 | `matrix` | `tuwunel-conduwuit-data` | **live object only** (see `workloads/tuwunel/BACKUP.md`) |
 | `default` | `headscale-data-lh` | `workloads/headscale/pvc-lh.yaml` |
 | `default` | `matter-server-data-oct17` | `workloads/home-assistant/matter-server-data-oct17.yaml` |

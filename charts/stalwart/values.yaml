@@ -1,13 +1,12 @@
 # Stalwart Mail Server — values
 
-replicaCount: 0
+replicaCount: 1
 
 image:
   repository: stalwartlabs/stalwart
-  # Pinned: Application.oauthClientId (needed to send the Pocket ID client id
-  # during SSO) exists only from 0.16.19; the floating v0.16 tag had left the
-  # cluster on 0.16.17.
-  tag: "v0.16.27"
+  # Pinned exactly. 1.x stores cannot be opened by 0.16: going back means the old
+  # volume as well (docs/2027-01-02-stalwart-v1.md).
+  tag: "v1.4.0"
   pullPolicy: IfNotPresent
 
 # Web UI host, used only to build STALWART_PUBLIC_URL (templates/statefulset.yaml).
@@ -49,14 +48,15 @@ recoveryMode:
 # config.json — only the DataStore. Everything else is configured via web UI.
 config:
   "@type": RocksDb
-  path: /var/lib/stalwart
+  path: /var/lib/stalwart-v1/
 
-# Only `enabled` is read by the chart (templates/statefulset.yaml). accessMode,
-# storageClass and size are inert: the claim already exists, is bound to a
-# specific 20Gi longhorn-3 volume, and is declared in workloads/stalwart/pvc.yaml
-# so that a rebuilt namespace reproduces it instead of binding a fresh empty one.
+# The chart reads `enabled`, `claimName` and `mountPath` (templates/statefulset.yaml).
+# accessMode, storageClass and size are inert: the claim is declared in
+# workloads/stalwart/stalwart-v1.yaml. mountPath must hold config.path above.
 persistence:
   enabled: true
+  claimName: stalwart-v1-data
+  mountPath: /var/lib/stalwart-v1
   accessMode: ReadWriteOnce
   storageClass: longhorn-3
   size: 20Gi
