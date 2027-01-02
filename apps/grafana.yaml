@@ -10,7 +10,7 @@ spec:
   source:
     chart: grafana
     repoURL: https://grafana-community.github.io/helm-charts
-    targetRevision: 14.9.0
+    targetRevision: 15.9.0
     helm:
       releaseName: grafana
       values: |
