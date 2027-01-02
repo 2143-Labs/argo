@@ -529,16 +529,12 @@ alloy:
         forward_to = [prometheus.remote_write.mimir.receiver]
       }
 
-      // LGTM + Alloy self-metrics (static targets — services are stable)
+      // Static Service targets: tempo, grafana, crowdsec, lan-dns, headscale, penpot.
+      // Mimir, Loki read/write/backend and Alloy are per-pod scrapes below.
       prometheus.scrape "observability" {
         targets = [
-          { __address__ = "mimir.observability.svc:8080" },
-          { __address__ = "loki-read.observability.svc:3100" },
-          { __address__ = "loki-write.observability.svc:3100" },
-          { __address__ = "loki-backend.observability.svc:3100" },
           { __address__ = "tempo.observability.svc:3200" },
           { __address__ = "grafana.observability.svc:80" },
-          { __address__ = "alloy.observability.svc:12345" },
           { __address__ = "crowdsec-service.crowdsec.svc:6060" },
           { __address__ = "crowdsec-appsec-service.crowdsec.svc:6060" },
           { __address__ = "crowdsec-agent-service.crowdsec.svc:6060" },
@@ -552,6 +548,124 @@ alloy:
         clustering {
           enabled = true
         }
+      }
+
+      // Mimir, Loki and Alloy run several replicas each. Discover each pod and use
+      // the pod name as instance, so one replica dying is visible and counters are
+      // not mixed across replicas. The Service targets above remain for the
+      // single-replica services.
+      discovery.kubernetes "mimir_pods" {
+        role = "pod"
+        namespaces {
+          names = ["observability"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app=mimir"
+        }
+      }
+
+      discovery.relabel "mimir_pods" {
+        targets = discovery.kubernetes.mimir_pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_number"]
+          regex         = "8080"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "instance"
+        }
+      }
+
+      prometheus.scrape "mimir_pods" {
+        targets         = discovery.relabel.mimir_pods.output
+        job_name        = "observability"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.relabel.observability_pods_metrics.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      discovery.kubernetes "loki_pods" {
+        role = "pod"
+        namespaces {
+          names = ["observability"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app.kubernetes.io/name=loki"
+        }
+      }
+
+      discovery.relabel "loki_pods" {
+        targets = discovery.kubernetes.loki_pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_number"]
+          regex         = "3100"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "instance"
+        }
+      }
+
+      prometheus.scrape "loki_pods" {
+        targets         = discovery.relabel.loki_pods.output
+        job_name        = "observability"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.relabel.observability_pods_metrics.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      discovery.kubernetes "alloy_pods" {
+        role = "pod"
+        namespaces {
+          names = ["observability"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app.kubernetes.io/name=alloy"
+        }
+      }
+
+      discovery.relabel "alloy_pods" {
+        targets = discovery.kubernetes.alloy_pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_number"]
+          regex         = "12345"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "instance"
+        }
+      }
+
+      prometheus.scrape "alloy_pods" {
+        targets         = discovery.relabel.alloy_pods.output
+        job_name        = "observability"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.relabel.observability_pods_metrics.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+      // Histogram buckets are over 60% of these pods' series and no dashboard in
+      // this repository uses them. Keep _count and _sum, so request rate and
+      // average latency remain available.
+      prometheus.relabel "observability_pods_metrics" {
+        rule {
+          source_labels = ["__name__"]
+          regex         = ".*_bucket"
+          action        = "drop"
+        }
+        forward_to = [prometheus.remote_write.mimir.receiver]
       }
 
       // Vikunja's built-in metrics (config.yml metrics.enabled).
