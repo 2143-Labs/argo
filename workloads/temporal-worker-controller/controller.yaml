@@ -676,7 +676,7 @@ spec:
         runAsNonRoot: true
       containers:
       - name: manager
-        image: "temporalio/temporal-worker-controller:v1.13.0"
+        image: "temporalio/temporal-worker-controller:v1.16.0"
         imagePullPolicy: IfNotPresent
         env:
         - name: CONTROLLER_IDENTITY
