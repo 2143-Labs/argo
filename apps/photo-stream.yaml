@@ -20,7 +20,7 @@ spec:
       parameters:
         - { name: namespace, value: photo-stream }
         - { name: host, value: photo-stream.john2143.com }
-        - { name: image.tag, value: sha-fdc3fd76d666406821754c07440da4aa2fdea94e }
+        - { name: image.tag, value: sha-d92f154349abc4cab70ebde89682f7cef5b07bba }
         - { name: server.enabled, value: "true" }
         # Public client IDs, as in photo-stream-preview.yaml.
         - { name: server.pocketIdClientId, value: photo-streams }

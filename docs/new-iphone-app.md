@@ -6,6 +6,7 @@ command per app builds, signs, uploads and waits until Apple has accepted the bu
 ```fish
 fj actions dispatch testflight.yml master -r 2143-Labs/Slapp
 fj actions dispatch testflight.yml main -r 2143-Labs/sunspot
+fj actions dispatch testflight.yml main -r 2143-Labs/photo-streams
 ```
 
 | App | Repository | Bundle ID |
@@ -56,7 +57,7 @@ Then dispatch the workflow. Green means Apple has accepted the build. If the log
 - **External:** anyone, by email or link. The first build of a version needs Apple's Beta App Review by a person. The app must have a way in for the reviewer: a demo account under Test Information, and a note on what works without our hardware.
 - **Encryption question:** an app that uses only HTTPS and the system's encryption sets `ITSAppUsesNonExemptEncryption` to `false` in `Info.ios.plist`. An app with its own end-to-end encryption (Slapp, photo-streams) must not copy that line without checking: John answers the question in App Store Connect, per build, until it is settled.
 
-**A build stops working 90 days after its upload.** For Sunspot, set `testflight_expires_utc` in `workloads/sunspot-watch/values.yaml`; `sunspot-watch` warns 14 days before. The other apps have no warning yet.
+**A build stops working 90 days after its upload.** For Sunspot, set `testflight_expires_utc` in `workloads/sunspot-watch/values.yaml`; `sunspot-watch` warns 14 days before. Photo Streams has a board card that falls due 14 days before, and each upload moves it. Slapp has no warning yet.
 
 ## Renewing
 
