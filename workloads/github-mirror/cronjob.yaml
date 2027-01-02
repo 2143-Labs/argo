@@ -75,7 +75,7 @@ spec:
                   readOnly: true
           containers:
             - name: mirror
-              image: docker.io/alpine/k8s:1.37.4
+              image: docker.io/alpine/k8s:1.38.0
               command: ["bash", "/app/mirror.sh"]
               env:
                 # "1" lists what would be pushed and pushes nothing.

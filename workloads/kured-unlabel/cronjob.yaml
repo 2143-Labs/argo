@@ -32,7 +32,7 @@ spec:
             runAsUser: 65534
           containers:
             - name: unlabel
-              image: docker.io/alpine/k8s:1.37.4   # kubectl client already used by steam-lobby-preview; alpine base -> /bin/sh
+              image: docker.io/alpine/k8s:1.38.0   # kubectl client already used by steam-lobby-preview; alpine base -> /bin/sh
               env:
                 - name: HOME
                   value: /tmp
