@@ -52,7 +52,7 @@ spec:
             runAsUser: 100
           containers:
             - name: ddns
-              image: docker.io/curlimages/curl:8.23.0
+              image: docker.io/curlimages/curl:8.24.0
               command: ["/bin/sh", "-c"]
               args:
                 - |
