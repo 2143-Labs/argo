@@ -34,7 +34,7 @@ spec:
         - { name: db.size, value: 5Gi }
         - { name: db.walSize, value: 2Gi }
         # Production's image, or the next one while it is being tried here.
-        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-93416f62f91e1a9bdb7bb57e15fd5096190a3489 }
+        - { name: image, value: registry.ts.2143.me/2143-labs/odoo:sha-bb84b8b3435093a76229527f053a2ee47543410d }
   destination:
     server: https://kubernetes.default.svc
     namespace: odoo-labs-test
