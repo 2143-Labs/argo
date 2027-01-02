@@ -52,7 +52,9 @@ TITLE_RE = re.compile(
     r"^Days since browntown \((\d+), ([A-Z][a-z]{2}) (\d{1,2}) (\d{4})\)$"
 )
 TITLE_PREFIX = "Days since browntown"
-DEFAULT_TRACK_CHANNEL_NAME = "Days since browntown"
+DESCRIPTION_HISTORY_MARKER = "[B]Browntown joins[/B]"
+MAX_DESCRIPTION_ENTRIES = 20
+MAX_DESCRIPTION_LENGTH = 1000
 
 
 class TS3Error(Exception):
@@ -125,8 +127,21 @@ def _is_us_eastern_dst_utc(dt: datetime) -> bool:
     return start <= dt < end
 
 
+def eastern_datetime(dt: datetime) -> datetime:
+    """Convert to America/New_York, with a no-tzdata fallback."""
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    if ZoneInfo is not None:
+        try:
+            return dt.astimezone(ZoneInfo("America/New_York"))
+        except Exception:
+            pass
+    offset = -4 if _is_us_eastern_dst_utc(dt) else -5
+    return dt.astimezone(timezone(timedelta(hours=offset)))
+
+
 def eastern_date(dt: datetime) -> date:
-    """Calendar date in America/New_York, with a no-tzdata fallback."""
+    """Calendar date in America/New_York."""
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     if ZoneInfo is not None:
@@ -136,6 +151,43 @@ def eastern_date(dt: datetime) -> date:
             pass
     offset = timedelta(hours=4) if _is_us_eastern_dst_utc(dt) else timedelta(hours=5)
     return (dt - offset).date()
+
+
+def format_eastern_timestamp(dt: datetime) -> str:
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    if ZoneInfo is not None:
+        try:
+            return dt.astimezone(ZoneInfo("America/New_York")).strftime("%Y-%m-%d %H:%M %Z")
+        except Exception:
+            pass
+    dst = _is_us_eastern_dst_utc(dt)
+    offset = timedelta(hours=-4 if dst else -5)
+    return dt.astimezone(timezone(offset)).strftime("%Y-%m-%d %H:%M") + (
+        " EDT" if dst else " EST"
+    )
+
+
+def append_join_history(description: str, entry: str) -> str:
+    """Append an entry after the history marker, preserving the existing prefix."""
+    if DESCRIPTION_HISTORY_MARKER in description:
+        prefix, _, history = description.partition(DESCRIPTION_HISTORY_MARKER)
+        lines = [line.strip() for line in history.splitlines() if line.strip()]
+    else:
+        prefix = description.rstrip()
+        lines = []
+    lines.append(entry)
+    lines = lines[-MAX_DESCRIPTION_ENTRIES:]
+    while True:
+        block = "\n".join(lines)
+        clean_prefix = prefix.rstrip()
+        if clean_prefix:
+            text = f"{clean_prefix}\n\n{DESCRIPTION_HISTORY_MARKER}\n{block}"
+        else:
+            text = f"{DESCRIPTION_HISTORY_MARKER}\n{block}"
+        if len(text) <= MAX_DESCRIPTION_LENGTH or len(lines) <= 1:
+            return text
+        lines.pop(0)
 
 
 def now_rfc3339() -> str:
@@ -285,6 +337,7 @@ class Exporter:
 
         self.client: TS3Client | None = None
         self.prev_visible: dict[str, dict[str, str]] | None = None
+        self.prev_browntown_online: bool | None = None
         self.last_success_ts: int | None = None
         self.last_skipped_name: str | None = None
         self.last_title_attempt_ts = 0.0
@@ -472,6 +525,47 @@ class Exporter:
         )
         return desired
 
+    def record_browntown_join(self) -> None:
+        try:
+            if self.client is None:
+                raise TS3Error("not connected")
+            payload = self.client.command(
+                "channelinfo cid=" + ts3_escape(self.track_channel_id)
+            )
+            records = parse_records(payload)
+            current_description = (
+                str(records[0].get("channel_description", "")) if records else ""
+            )
+            entry = format_eastern_timestamp(datetime.now(timezone.utc))
+            new_description = append_join_history(current_description, entry)
+            if len(new_description) > MAX_DESCRIPTION_LENGTH:
+                self.log(
+                    "description_error",
+                    channel_id=to_id(self.track_channel_id),
+                    error="description exceeds maximum length",
+                )
+                return
+            self.client.command(
+                "channeledit cid="
+                + ts3_escape(self.track_channel_id)
+                + " channel_description="
+                + ts3_escape(new_description)
+            )
+            self.log(
+                "description_update",
+                channel_id=to_id(self.track_channel_id),
+                entry=entry,
+            )
+        except Exception as exc:
+            if isinstance(exc, OSError) and self.client is not None:
+                self.client.close()
+                self.client = None
+            self.log(
+                "description_error",
+                channel_id=to_id(self.track_channel_id),
+                error=str(exc),
+            )
+
     def build_metrics(
         self,
         visible: dict[str, dict[str, str]],
@@ -638,10 +732,15 @@ class Exporter:
         if updated_name is not None and current_channel is not None:
             channels[track_cid]["name"] = updated_name
 
+        join_detected = self.prev_browntown_online is False and online
+        if join_detected:
+            self.record_browntown_join()
+
         success_ts = int(time.time())
         metrics = self.build_metrics(visible, channels, excluded, tracker, success_ts)
         self.last_success_ts = success_ts
         self.set_metrics(metrics)
+        self.prev_browntown_online = online
 
     def handle_failure(self, exc: Exception) -> None:
         self.log("poll_error", error=f"{type(exc).__name__}: {exc}")
