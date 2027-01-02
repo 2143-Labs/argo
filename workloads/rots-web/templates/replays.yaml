@@ -7,7 +7,7 @@
 #
 # It is published only behind oauth2-proxy (apps/oauth2-proxy-rots-replays, namespace default),
 # which is what authenticates the operator: https://rots-replays.ts.2143.me, LAN and tailnet
-# only, Pocket ID group `admin`.
+# only, Pocket ID groups `admin` and `rots-admins` (the latter is the game's `gm` role).
 {{- $ns := required "namespace is required" .Values.namespace }}
 apiVersion: apps/v1
 kind: Deployment

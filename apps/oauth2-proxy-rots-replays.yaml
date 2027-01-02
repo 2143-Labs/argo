@@ -1,6 +1,6 @@
-# The replay reviewer's oauth2-proxy (workloads/oauth2-proxy-rots-replays): Pocket ID group
-# `admin`, reverse proxy to rots-replays.rots-prod:8200, published at
-# https://rots-replays.ts.2143.me (LAN and tailnet only).
+# The replay reviewer's oauth2-proxy (workloads/oauth2-proxy-rots-replays): Pocket ID groups
+# `admin` and `rots-admins` (the game's `gm` role), reverse proxy to rots-replays.rots-prod:8200,
+# published at https://rots-replays.ts.2143.me (LAN and tailnet only).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

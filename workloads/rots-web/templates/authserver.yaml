@@ -129,6 +129,13 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.db.clusterName }}-app
                   key: uri
+            {{- if $managed }}
+            # rots-sync's internal API: the admin recordings routes (`admin.rs`, the Demos page's
+            # stored replays) read stored recordings back through it with COORDINATOR_TOKEN.
+            # Static mode has no rots-sync, so those routes answer 503 recordings_unavailable.
+            - name: ROTS_SYNC_URL
+              value: http://rots-sync.{{ $ns }}.svc:8002
+            {{- end }}
             {{- if .Values.items.enabled }}
             # The item server (items.yaml): a new instance claims its lineage credential
             # through /internal/v1/instances/credential and every admitted character gets a
