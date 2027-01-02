@@ -1,6 +1,6 @@
 # Temporal server tripwires, on the server metrics Alloy already scrapes into
-# Mimir (job="temporal"): a task queue nobody drains, workflows failing, and the
-# server itself unscrapeable.
+# Mimir (job="temporal"): a task queue nobody drains, workflows failing, the
+# server itself unscrapeable, and the frontend refusing requests.
 #
 # Thresholds come from the 7-day baseline taken on 2026-12-20:
 #   - approximate_backlog_age_seconds peaked at 110 s (rots/rots_prod); idle
@@ -9,6 +9,8 @@
 #     temporal_system (the server's own internal queues).
 #   - workflow_failed + workflow_timeout reached at most ~4/h, in `default`.
 #   - all 4 targets (frontend, history, matching, worker) were up throughout.
+# Requests refused as Unavailable (2027-01-02): at most 1.7 per 5 min over ten healthy days, at
+# least 2013 per 5 min while the membership ring was split on 2027-01-01.
 # The server-down rule sums the down targets rather than comparing against a
 # replica count, so scaling the server needs no edit here.
 #
@@ -196,3 +198,59 @@ data:
                 (app.kubernetes.io/name=temporal) are not scrapeable. Five apps
                 depend on the one frontend. No data at all means the Alloy scrape
                 job lost its targets.
+          # Requests the frontend refuses because it cannot see the other services: a split ring
+          # (workloads/temporal-db/ring-heal.yaml) leaves every pod Running and every target up.
+          - uid: temporal-frontend-unavailable
+            title: Temporal refuses requests
+            condition: C
+            data:
+              - refId: A
+                relativeTimeRange:
+                  from: 600
+                  to: 0
+                datasourceUid: mimir
+                model:
+                  editorMode: code
+                  expr: sum(increase(service_error_with_type{job="temporal", error_type="serviceerror_Unavailable", service_name="frontend"}[5m]))
+                  instant: true
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: A
+              - refId: C
+                datasourceUid: __expr__
+                model:
+                  conditions:
+                    - evaluator:
+                        params:
+                          - 300
+                        type: gt
+                      operator:
+                        type: and
+                      query:
+                        params:
+                          - A
+                      reducer:
+                        params: []
+                        type: last
+                      type: query
+                  datasource:
+                    type: __expr__
+                    uid: __expr__
+                  expression: A
+                  intervalMs: 60000
+                  maxDataPoints: 43200
+                  refId: C
+                  type: threshold
+            noDataState: OK
+            execErrState: Error
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: 'Temporal frontend: {{ printf "%.0f" $values.A.Value }} requests refused as unavailable in 5m'
+              description: >-
+                The frontend most likely does not see one of the other Temporal
+                services. cronjob/temporal-ring-heal in namespace default checks
+                that every 3 minutes and restarts the service that is cut off:
+                read its latest job's logs. Five apps depend on the one
+                frontend.

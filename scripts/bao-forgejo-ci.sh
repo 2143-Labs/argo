@@ -22,6 +22,7 @@
 #                                users come from scripts/zot-ci-users.sh
 #   policy appstore-read         read appstore (App Store Connect key, distribution certificate)
 #   policy rots4-ci-steam-login  read rots4-ci-steam-login (cached SteamPipe login, rots4 steam/README.md)
+#   policy rots4-ci-steam-publisher  read rots4-ci-steam-publisher (Steamworks publisher key, Promote only)
 #   roles  see the table below
 #
 # Not managed here: the policies rots4-ci-registry, rots4-ci-releases,
@@ -60,6 +61,7 @@ read_policy github-nix-read github-nix-token
 read_policy fleet-deploy-read fleet-deploy
 read_policy appstore-read appstore
 read_policy rots4-ci-steam-login rots4-ci-steam-login
+read_policy rots4-ci-steam-publisher rots4-ci-steam-publisher
 
 # <name> <owner/repo>: app repos that push their image to zot as user <name>-ci.
 # Dino-Dash and Moss-And-Wool live on GitHub and are built by 2143-Labs/game-builds.
@@ -105,6 +107,9 @@ role rots4-ci-registry "{ $ROTS4 }" '["rots4-ci-registry"]'
 role rots4-ci-releases "{ $ROTS4_MAIN }" '["rots4-ci-releases"]'
 # Pushing a v* tag releases to Steam (rots4 .github/workflows/steam-release.yml).
 role rots4-ci-steam "{ $ROTS4_TAG }" '["rots4-ci-releases", "rots4-ci-steam-login"]' glob
+# The Promote button (rots4 .github/workflows/promote.yml): only John, only from main.
+role rots4-ci-steam-promote "{ $ROTS4, \"ref\": \"refs/heads/main\", \"event_name\": \"workflow_dispatch\", \"actor\": \"John2143\" }" \
+  '["rots4-ci-releases", "rots4-ci-steam-publisher"]'
 role ci-fleet-deploy "{ $DOTFILES, \"event_name\": [\"push\", \"schedule\", \"workflow_dispatch\"] }" \
   '["fleet-deploy-read", "github-nix-read"]'
 role dotfiles-ci-registry "{ $DOTFILES, \"event_name\": [\"push\", \"workflow_dispatch\"] }" \

@@ -199,9 +199,9 @@ address.
   `apps/<app>.yaml` (one `- { name: …, value: … }` line each) and pushes the
   commit to argo `main` through an Authorized Integration. The `main` ruleset
   only blocks force-push and deletion, so no review is needed to land the bump.
-  ROTS does this in rots4's `ci-argo-bump.sh` helper (job
-  `deploy`), which also refuses to move prod to a commit that is not ahead of
-  the deployed one. Roll back by reverting the bot commit.
+  Roll back by reverting the bot commit. ROTS differs: its prod must match the
+  build on Steam, so rots4's manual Promote workflow moves both, through the
+  `ci-argo-bump.sh` helper.
 - argo `main` is on Forgejo (`https://git.2143.me/2143-Labs/argo.git`). The
   repo is public, so the job clones it over HTTPS without credentials and pushes
   through an Authorized Integration owned by `argo-ci` ([Forgejo](forgejo.md),

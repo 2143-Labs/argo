@@ -6,7 +6,7 @@ routeName: ""   # unique in `default`: rots-web or rots-pr-<N>
 publicUrl: ""   # https://rots.john2143.com or https://rots-<N>.john2143.com; ticket audience
 image:
   repository: registry.ts.2143.me/2143-labs/rots4
-  tag: ""       # web client: webserver-wasm-<sha7> (prod, written by rots4 CI) or webserver-wasm-pr-<N>-<head sha>
+  tag: ""       # web client: webserver-wasm-release-<sha7> (prod: rots4 promote.yml; rots-qa: steam-release.yml) or webserver-wasm-pr-<N>-<head sha>
 
 # Pull credential for the private images under image.repository (templates/registry-pull.yaml).
 # key: OpenBao key (consumers mount) holding {username, token}; "" = public images, no pull
@@ -110,9 +110,9 @@ settings:
 # survives the prune and a re-enable.
 items:
   enabled: false   # prod true
-  # The tag of the rots4 image in image.repository: items-<sha7> (prod, rewritten by rots4 CI).
-  # `items.tag` must stay exactly one line in apps/rots-web.yaml - rots4 CI's bump() fails the
-  # deploy otherwise.
+  # The tag of the rots4 image in image.repository: items-release-<sha7> (prod, written by
+  # rots4 promote.yml). `items.tag` must stay exactly one line in apps/rots-web.yaml - Promote's
+  # bump() fails otherwise.
   tag: ""
   port: 8300      # ITEMS_PORT, the container port and the Service port
   # OpenBao path rendered into Secret rots-items-secret (externalsecret.yaml), carrying
@@ -134,8 +134,8 @@ items:
 replays:
   enabled: false   # prod true
   replicas: 2      # spread across nodes; a closet reboot must not take the only endpoint
-  # The tag of the rots4 image in image.repository: replays-<sha7> (prod, rewritten by rots4
-  # CI) or replays-pr-<N>-<head sha> for the first deploy. The repository comes from
+  # The tag of the rots4 image in image.repository: replays-release-<sha7> (prod, written
+  # by rots4 promote.yml) or replays-pr-<N>-<head sha> for the first deploy. The repository comes from
   # image.repository, like the web client and the game servers, so the registry host is not
   # repeated in an app parameter.
   tag: ""
@@ -175,7 +175,7 @@ db:
   maxSlotWalKeepSize: ""
 
 gameserver:
-  tag: ""          # gameserver-<sha7> (prod, written by rots4 CI) or gameserver-pr-<N>-<head sha>
+  tag: ""          # gameserver-release-<sha7> (prod: rots4 promote.yml; rots-qa: steam-release.yml) or gameserver-pr-<N>-<head sha>
   # static: this chart's own StatefulSet rots-gameserver with `replicas` pods -
   # today's prod, slot = pod ordinal. kubernetes: the authserver provisions one
   # one-replica StatefulSet per instance from PodTemplate rots-gameserver

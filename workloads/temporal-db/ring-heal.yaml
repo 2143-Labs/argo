@@ -1,0 +1,136 @@
+# Restarts the Temporal service that is cut off from the others.
+# Temporal's services find each other through heartbeats in the database, once, when they start.
+# One that starts while the others' heartbeats are over 20 s old forms a ring of itself and never
+# looks again: its pod is Running, and every request that crosses the split fails as Unavailable
+# (https://github.com/temporalio/temporal/issues/12792, no released fix). Restarting a service on
+# either side reunites them; restarting temporal-frontend did so here on 2027-01-01.
+# Each role has one replica, so the frontend's own view always shows a split. Two looks 45 s apart
+# must agree, and a service whose pod is under 10 minutes old is left alone (the job then fails).
+# Alert: temporal-frontend-unavailable
+# (workloads/observability/grafana-dashboards/temporal-alerts.yaml).
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: temporal-ring-heal
+  namespace: default
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: temporal-ring-heal
+  namespace: default
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["temporal-frontend", "temporal-history", "temporal-matching", "temporal-worker"]
+    verbs: ["get", "patch"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: temporal-ring-heal
+  namespace: default
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: temporal-ring-heal
+subjects:
+  - kind: ServiceAccount
+    name: temporal-ring-heal
+    namespace: default
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: temporal-ring-heal
+  namespace: default
+spec:
+  schedule: "*/3 * * * *"
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 120
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      activeDeadlineSeconds: 150
+      ttlSecondsAfterFinished: 3600
+      template:
+        spec:
+          serviceAccountName: temporal-ring-heal
+          restartPolicy: Never
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65534
+          initContainers:
+            - name: look
+              image: temporalio/admin-tools:1.32.4
+              env:
+                - name: HOME
+                  value: /tmp
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  look() { timeout 20 tdbg --address temporal-frontend:7233 membership list-gossip > "$1" || : > "$1"; }
+                  look /work/1.json; sleep 45; look /work/2.json
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: work
+                  mountPath: /work
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "32Mi"
+                limits:
+                  # A throttled tdbg would time out, which reads as "no answer".
+                  cpu: "500m"
+                  memory: "128Mi"
+          containers:
+            - name: heal
+              image: docker.io/alpine/k8s:1.37.4   # kubectl and jq
+              env:
+                - name: HOME
+                  value: /tmp
+              command: ["/bin/sh", "-c"]
+              args:
+                - |
+                  set -eu
+                  missing() { jq -r '["frontend","history","matching","worker"] - [.[] | select((.members // []) | length > 0) | .role] | .[]' "$1"; }
+                  # An empty file: the frontend did not answer. Alert temporal-server-down covers that.
+                  [ -s /work/1.json ] && [ -s /work/2.json ] || { echo "no answer from the frontend"; exit 0; }
+                  a=$(missing /work/1.json); b=$(missing /work/2.json)
+                  [ -n "$b" ] && [ "$a" = "$b" ] || { echo "ring is whole, or changing"; exit 0; }
+                  # Two or more roles missing: the frontend is the one that is alone.
+                  if [ "$(echo "$b" | wc -l)" -ge 2 ]; then role=frontend; else role=$b; fi
+                  age=$(kubectl -n default get pods -l "app.kubernetes.io/name=temporal,app.kubernetes.io/component=$role" -o json \
+                    | jq -r '[.items[].metadata.creationTimestamp | fromdateiso8601] | if length == 0 then 0 else (now - max | floor) end')
+                  echo "frontend does not see: $(echo $b); newest $role pod is ${age}s old"
+                  [ "$age" -ge 600 ] || { echo "restarted less than 10 minutes ago; not again yet" >&2; exit 1; }
+                  kubectl -n default rollout restart "deploy/temporal-$role"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+              volumeMounts:
+                - name: tmp
+                  mountPath: /tmp
+                - name: work
+                  mountPath: /work
+              resources:
+                requests:
+                  cpu: "10m"
+                  memory: "32Mi"
+                limits:
+                  cpu: "100m"
+                  memory: "64Mi"
+          volumes:
+            - name: tmp
+              emptyDir: {}
+            - name: work
+              emptyDir: {}
