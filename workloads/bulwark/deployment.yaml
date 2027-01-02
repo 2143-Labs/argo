@@ -51,7 +51,7 @@ spec:
                       - general
       containers:
         - name: bulwark
-          image: ghcr.io/bulwarkmail/webmail:1.22.5
+          image: ghcr.io/bulwarkmail/webmail:1.22.9
           env:
             - name: OTEL_EXPORTER_OTLP_ENDPOINT
               value: "http://alloy.observability.svc:4318"
