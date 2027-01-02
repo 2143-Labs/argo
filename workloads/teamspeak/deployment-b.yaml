@@ -41,6 +41,11 @@ spec:
           env:
           - name: TS3SERVER_LICENSE
             value: accept
+          - name: TS3SERVER_SERVERADMIN_PASSWORD
+            valueFrom:
+              secretKeyRef:
+                name: teamspeak-query
+                key: serveradmin_password
           ports:
             - containerPort: 9987
               protocol: UDP
