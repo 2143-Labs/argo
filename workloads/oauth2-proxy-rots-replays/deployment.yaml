@@ -1,8 +1,11 @@
 # The replay reviewer's front door: oauth2-proxy in reverse-proxy mode in namespace default,
-# one per published app (files-ui.ts.2143.me has the same shape). Pocket ID group `admin` is the
-# whole authentication; the upstream is the reviewer's ClusterIP Service in rots-prod, which the
-# .ts.2143.me listener's route reaches through the existing `ReferenceGrant allow-rots-services`
-# in that namespace.
+# one per published app (files-ui.ts.2143.me has the same shape). Pocket ID groups `admin` and
+# `rots-admins` are the whole authentication; the upstream is the reviewer's ClusterIP Service in
+# rots-prod, which the .ts.2143.me listener's route reaches through the existing
+# `ReferenceGrant allow-rots-services` in that namespace. `rots-admins` is the au.2143.me group
+# that grants the game's `gm` role (`ROTS_ROLE_GROUPS`), so a game admin can open the reviewer
+# with the same account; the Pocket ID client "ROTS Replay Viewer" lists both groups as its
+# allowed user groups (docs/2027-01-01-rots-replays-game-admins.md).
 # The OpenBao secret (client-id, client-secret, cookie-secret) is
 # workloads/secrets/default-oauth2-proxy-rots-replays.yaml; until it exists the pod sits in
 # CreateContainerConfigError, which is expected and harmless.
@@ -57,6 +60,9 @@ spec:
             - "--upstream=http://rots-replays.rots-prod.svc.cluster.local:8200"
             - "--scope=openid email profile groups"
             - "--allowed-group=admin"
+            # The group that grants the game's `gm` role (authserver ROTS_ROLE_GROUPS default
+            # gm=rots-admins), so the game admins are the reviewer's admins too.
+            - "--allowed-group=rots-admins"
             - "--email-domain=*"
             - "--reverse-proxy=true"
             - "--http-address=0.0.0.0:4180"
