@@ -81,6 +81,13 @@
         "\\n\\s+\\w+:\\s*(?<depName>[a-z0-9][\\w.-]*\\.[\\w.-]+/[\\w./-]+):(?<currentValue>v?\\d[\\w.-]*)@(?<currentDigest>sha256:[a-f0-9]{64})"
       ],
       "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Vendored Argo CD install manifest: argocd images",
+      "managerFilePatterns": ["/^bootstrap/argocd/install\\.yaml$/"],
+      "matchStrings": ["image:\\s*(?<depName>quay\\.io/argoproj/argocd):(?<currentValue>v[\\w.]+)"],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -123,6 +130,12 @@
       "description": "Tailscale: stable releases only (even minor); odd minors are unstable builds",
       "matchPackageNames": ["docker.io/tailscale/tailscale"],
       "allowedVersions": "/^v1\\.\\d*[02468]\\.\\d+$/"
+    },
+    {
+      "description": "Vendored Argo CD manifest: a reminder to re-vendor install.yaml, never merge the tag-only PR",
+      "matchFileNames": ["bootstrap/argocd/install.yaml"],
+      "groupName": "Argo CD vendored manifest (re-vendor, do not merge)",
+      "dependencyDashboardApproval": true
     }
   ]
 }
