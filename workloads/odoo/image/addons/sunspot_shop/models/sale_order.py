@@ -29,6 +29,31 @@ class PaymentUnavailable(Exception):
     """Stripe or BTCPay did not answer, or refused the request."""
 
 
+def _stripe_intent_missing(error):
+    """Whether Stripe's error says the PaymentIntent does not exist.
+
+    Odoo's Stripe provider raises a ValidationError holding only Stripe's
+    message; the HTTP response is on the exception it was raised from.
+    """
+    response = getattr(error, "response", None)
+    if response is None:
+        cause = error.__cause__ or error.__context__
+        response = getattr(cause, "response", None)
+    if response is None:
+        return False
+    try:
+        body = response.json()
+    except ValueError:
+        return False
+    stripe_error = body.get("error") if isinstance(body, dict) else None
+    return (
+        response.status_code == 404
+        and isinstance(stripe_error, dict)
+        and stripe_error.get("type") == "invalid_request_error"
+        and stripe_error.get("code") == "resource_missing"
+    )
+
+
 class SaleOrder(models.Model):
     _inherit = "sale.order"
 
@@ -65,9 +90,25 @@ class SaleOrder(models.Model):
         )
 
     def _sunspot_stripe(self, tx, endpoint, **kwargs):
+        """Stripe's answer, or None when it says the PaymentIntent is gone.
+
+        A PaymentIntent made with the test key disappears from Stripe when the
+        shop switches to live keys. Cancelling the transaction here and clearing
+        its reference lets the cart change, clear, or pay again with a new
+        intent, instead of answering 503 for ever.
+        """
         try:
             return tx.provider_id._stripe_make_request(endpoint, **kwargs)
         except (ValidationError, requests.RequestException) as error:
+            if _stripe_intent_missing(error):
+                _logger.warning(
+                    "sunspot_shop: Stripe no longer has %s for %s",
+                    tx.provider_reference,
+                    tx.reference,
+                )
+                tx._set_canceled(extra_allowed_states=("error",))
+                tx.provider_reference = False
+                return None
             _logger.warning("sunspot_shop: Stripe request for %s failed", tx.reference)
             raise PaymentUnavailable() from error
 
@@ -103,10 +144,16 @@ class SaleOrder(models.Model):
                 raise PaymentInProgress()
         for tx in self._sunspot_open_payments("stripe"):
             intent = self._sunspot_intent(tx)
+            if not intent:
+                continue  # the PaymentIntent is gone: already cancelled
             if intent["status"] in INTENT_COMMITTED:
                 raise PaymentInProgress()
             if intent["status"] != "canceled":
-                self._sunspot_stripe(tx, "payment_intents/%s/cancel" % intent["id"])
+                cancelled = self._sunspot_stripe(
+                    tx, "payment_intents/%s/cancel" % intent["id"]
+                )
+                if cancelled is None:
+                    continue
             tx._set_canceled(extra_allowed_states=("error",))
 
     def _sunspot_client_secret(self, create_transaction):
@@ -118,6 +165,8 @@ class SaleOrder(models.Model):
         """
         for tx in self._sunspot_open_payments("stripe"):
             intent = self._sunspot_intent(tx)
+            if not intent:
+                continue  # the PaymentIntent is gone: already cancelled
             if intent["status"] in INTENT_COMMITTED:
                 raise PaymentInProgress()
             amount = payment_utils.to_minor_currency_units(
@@ -237,6 +286,8 @@ class SaleOrder(models.Model):
                 intent = self._sunspot_intent(tx)
             except PaymentUnavailable:
                 continue  # the webhook will still deliver it
+            if not intent:
+                continue  # the PaymentIntent is gone: already cancelled
             if intent["status"] in INTENT_COMMITTED:
                 tx._handle_notification_data(
                     "stripe",

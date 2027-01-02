@@ -18,4 +18,9 @@
             </field>
         </record>
     </data>
+    <data>
+        <record id="sale.mail_template_sale_confirmation" model="mail.template">
+            <field name="reply_to">labs@2143.me</field>
+        </record>
+    </data>
 </odoo>
