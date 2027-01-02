@@ -13,6 +13,7 @@ End state: 91 more repos live on Forgejo with branches, tags, issues, PRs and re
 - The 5 moved repos were copied with a bare `git push`, so **939 PRs** exist only on GitHub. Those 97 repos hold 531 PRs, 65 issues and 381 releases.
 - `POST /api/v1/repos/migrate` with `service: github` imports branches, tags, issues, PRs, reviews, labels, milestones, releases and wiki, keeping numbers. It only creates new repos and carries on if the client disconnects. Authors appear under their GitHub names.
 - **Forgejo creates repos public by default** (`DEFAULT_PRIVATE = public`). 15 of the GitHub repos are private: always pass `private`.
+- **Public on Forgejo and private on GitHub is a valid state** (John, 2027-01-02): a GitHub copy may be private only because licenses are not respected there. `2143-Labs/sunspot` and `2143-Labs/rots4` are like this on purpose. Do not make them private to match GitHub, and do not make their GitHub copies public.
 - **Forgejo run numbers restart at 1.** Images tagged by run number are at 254 (john2143.com), 65 (steam-lobby), 37 (tor), 27 (big-oil), 20 (balabusta), 9 (site), 4 (listen-brick). Every such tag becomes `1000 + run number`.
 - Forgejo reads workflows from the first of `.forgejo/workflows`, `.gitea/workflows`, `.github/workflows` that exists. It ignores `permissions:` and has no environments. OIDC needs `enable-openid-connect: true` on the job. `GITHUB_TOKEN` is Forgejo's own job token: write on its own repo only, useless at github.com and ghcr.io.
 - Runners: `forgejo-5..8` (user John2143) and `forgejo-9..12` (org), labels `self-hosted` and `nixos` only; `forgejo-13..14` (org), label `validate` only, for argo's checks. All host mode, one job each, all on VM 101. PATH has bash, coreutils, git, nix, node 24, curl, jq, ssh, skopeo, grep, sed, awk, kubectl, `docker` (a Podman shim: no buildx, no `type=gha` cache). It has **no** python3, gcc, tofu, kustomize or sudo; get those with `nix shell nixpkgs#…`.
@@ -581,7 +582,7 @@ If either repo does move to Forgejo later, set `"source": "forgejo"` on its `GAM
 
 ## Verification
 - **Nothing lost:** `scripts/forgejo-import.sh import <all 91>` in verify mode prints `ok` for each right after its import: every GitHub branch and tag has the same sha on Forgejo, and issue, PR and release counts match. (Later runs may differ, because Forgejo moves on.)
-- **Nothing exposed:** for every repo private on GitHub, `curl -s -o /dev/null -w '%{http_code}' https://git.2143.me/api/v1/repos/<r>` prints 404.
+- **Nothing exposed:** for every repo marked private on Forgejo, `curl -s -o /dev/null -w '%{http_code}' https://git.2143.me/api/v1/repos/<r>` prints 404. Visibility on GitHub does not decide this.
 - **Mirror safety:** in a scratch repo pair, (a) a commit made only on GitHub's default branch makes the job report an error and is still there afterwards; (b) a branch deleted on Forgejo stays on GitHub; (c) a private Forgejo repo with a public GitHub twin is refused.
 - **Deploys:** every deploying repo has at least one bump on argo `main` by `argo-ci` (steam-lobby: at John's next promotion), and `kubectl get pods -A -o jsonpath='{..image}' | tr ' ' '\n' | sort -u` shows the new tags running.
 - **Refused:** a PR in john2143.com cannot deploy: its token gets `401` from `https://git.2143.me/2143-Labs/argo.git/info/refs?service=git-receive-pack`.
