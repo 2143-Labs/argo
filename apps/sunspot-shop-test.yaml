@@ -21,7 +21,7 @@ spec:
         # The two tags stay apart: two workflows bump them at the same time, and changes to
         # neighbouring lines would conflict when the second one rebases.
         - { name: name, value: main }
-        - { name: site.tag, value: site-main-e12000f }
+        - { name: site.tag, value: site-main-32692cb }
         - { name: host, value: shop-sunspot.john2143.com }
         - { name: base, value: "true" }
         - { name: api.tag, value: server-main-7404e03 }
