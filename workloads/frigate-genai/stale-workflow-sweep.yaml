@@ -16,7 +16,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: sweep
-              image: temporalio/admin-tools:1.32.4
+              image: temporalio/admin-tools:1.33.0
               command: ["/bin/sh", "-c"]
               args:
                 - |
