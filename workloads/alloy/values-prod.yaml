@@ -388,6 +388,42 @@ alloy:
       }
 
 
+      // TeamSpeak ServerQuery exporter (:9100). Channel 2 and its descendants
+      // are excluded from all presence and channel series; identity labels are
+      // client_dbid/channel_id, with mutable names in *_info series.
+      discovery.kubernetes "teamspeak_exporter" {
+        role = "pod"
+        namespaces {
+          names = ["default"]
+        }
+        selectors {
+          role  = "pod"
+          label = "app=teamspeak-exporter"
+        }
+      }
+
+      discovery.relabel "teamspeak_exporter" {
+        targets = discovery.kubernetes.teamspeak_exporter.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_ip"]
+          regex         = "(.+)"
+          replacement   = "$1:9100"
+          target_label  = "__address__"
+        }
+      }
+
+      prometheus.scrape "teamspeak_exporter" {
+        targets         = discovery.relabel.teamspeak_exporter.output
+        job_name        = "teamspeak"
+        metrics_path    = "/metrics"
+        scrape_interval = "30s"
+        forward_to      = [prometheus.remote_write.mimir.receiver]
+        clustering {
+          enabled = true
+        }
+      }
+
+
       // llm-proxy counters: token usage, provider prompt-cache read/creation and
       // spend, labelled api_provider / model_id / requested_model. Scraped PER POD,
       // never through the Service VIP: two replicas behind a ClusterIP means a VIP

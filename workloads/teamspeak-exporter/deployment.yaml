@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: teamspeak-exporter
+  labels:
+    app: teamspeak-exporter
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: teamspeak-exporter
+  template:
+    metadata:
+      labels:
+        app: teamspeak-exporter
+    spec:
+      automountServiceAccountToken: false
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 10.43.0.10
+        searches:
+          - default.svc.cluster.local
+          - svc.cluster.local
+          - cluster.local
+        options:
+          - name: ndots
+            value: "5"
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: exporter
+          image: docker.io/library/python:3.13.18-alpine3.24
+          command: ["python3", "-u", "/app/exporter.py"]
+          ports:
+            - name: metrics
+              containerPort: 9100
+          env:
+            - name: TS3_HOST
+              value: teamspeak.default.svc.cluster.local
+            - name: TS3_PORT
+              value: "10011"
+            - name: TS3_QUERY_USER
+              value: serveradmin
+            - name: TS3_QUERY_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: teamspeak-query
+                  key: serveradmin_password
+            - name: TS3_VIRTUALSERVER_ID
+              value: "1"
+            - name: TS3_EXCLUDE_CHANNEL_IDS
+              value: "2"
+            - name: TS3_TRACK_CHANNEL_ID
+              value: "169"
+            - name: TS3_TRACK_CLIENT_DBID
+              value: "2030"
+            - name: TS3_TRACK_PERSON
+              value: browntown
+            - name: TS3_POLL_INTERVAL_SECONDS
+              value: "10"
+            - name: TS3_LISTEN_PORT
+              value: "9100"
+            - name: PYTHONDONTWRITEBYTECODE
+              value: "1"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 64Mi
+            limits:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: script
+              mountPath: /app
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9100
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9100
+      volumes:
+        - name: script
+          configMap:
+            name: teamspeak-exporter
