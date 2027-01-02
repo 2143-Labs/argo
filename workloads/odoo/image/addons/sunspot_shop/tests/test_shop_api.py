@@ -335,6 +335,81 @@ class TestSunspotShop(HttpCase):
         self.assertEqual(order.state, "sale")
         self.assertEqual(self.call("/order?token=" + token)["status"], "paid")
 
+    def test_repeated_notification_writes_nothing(self):
+        """A second write would make the running confirmation job fail."""
+        token = self.checked_out()
+        self.call("/payment/intent", {"token": token})
+        intent = self.stripe.intents["pi_1"]
+        intent["status"] = "succeeded"
+        self.call("/order?token=" + token)
+        tx = self.order(token).transaction_ids
+        self.assertEqual(tx.state, "done")
+        self.env.flush_all()
+        tx._handle_notification_data(
+            "stripe", {"reference": tx.reference, "payment_intent": intent}
+        )
+        self.assertFalse(self.env.cache.has_dirty_fields(tx))
+
+    def test_same_price_with_and_without_maryland_tax(self):
+        us, md = self.env.ref("base.us"), self.env.ref("base.state_us_33")
+        company = self.env.company
+        group = self.env["account.tax.group"].create(
+            {"name": "Sales tax", "company_id": company.id, "country_id": us.id}
+        )
+        included, zero = self.env["account.tax"].create(
+            [
+                {
+                    "name": name,
+                    "amount": amount,
+                    "type_tax_use": "sale",
+                    "company_id": company.id,
+                    "country_id": us.id,
+                    "tax_group_id": group.id,
+                    "price_include_override": override,
+                }
+                for name, amount, override in (
+                    ("Maryland 6%", 6, "tax_included"),
+                    ("No tax", 0, "tax_excluded"),
+                )
+            ]
+        )
+        mapping = [Command.create({"tax_src_id": included.id, "tax_dest_id": zero.id})]
+        other_states = us.state_ids - md
+        self.env["account.fiscal.position"].create(
+            [
+                {
+                    "name": "US outside Maryland",
+                    "auto_apply": True,
+                    "country_id": us.id,
+                    "state_ids": [Command.set(other_states.ids)],
+                    "tax_ids": mapping,
+                },
+                {
+                    "name": "United Kingdom",
+                    "auto_apply": True,
+                    "country_id": self.env.ref("base.uk").id,
+                    "tax_ids": mapping,
+                },
+            ]
+        )
+        mesh = self.env["product.template"].search([("sunspot_shop_slug", "=", "spot-mesh")])
+        mesh.write({"list_price": 139, "taxes_id": [Command.set(included.ids)]})
+        token = self.add(qty=1)["token"]
+        new_york = {"region": "NY", "city": "New York", "postal_code": "10001"}
+        for place, untaxed, tax in (
+            ({}, "131.13", "7.87"),
+            (new_york, "139.00", "0.00"),
+            ({"country": "GB", "region": "Kent"}, "139.00", "0.00"),
+            ({}, "131.13", "7.87"),
+        ):
+            cart = self.call("/checkout", {"token": token, **ADDRESS, **place})
+            line = cart["lines"][0]
+            self.assertEqual(
+                (cart["amount_untaxed"], cart["amount_tax"], cart["amount_total"]),
+                (untaxed, tax, "139.00"),
+            )
+            self.assertEqual((line["unit_price"], line["line_total"]), ("139.00", "139.00"))
+
     def test_processing_and_declined(self):
         token = self.checked_out()
         self.call("/payment/intent", {"token": token})

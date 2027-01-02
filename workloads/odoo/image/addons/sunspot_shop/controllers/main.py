@@ -209,7 +209,7 @@ def _lines(order):
             "variant": _label(line.product_id),
             "qty": int(line.product_uom_qty),
             "unit_price": _money(line.price_unit),
-            "line_total": _money(line.price_subtotal),
+            "line_total": _money(line.price_total),
         }
         for line in _product_lines(order)
     ]
