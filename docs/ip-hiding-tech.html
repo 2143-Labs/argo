@@ -921,7 +921,7 @@ deployments/        one JSON record per deploy: slot, provider, config hash, dig
     <li>DERP map → <code>derp.edge.2143.me</code>; embedded DERP off; <code>derp-r</code> retired.</li>
     <li>DO ↔ home link (D14), before the DNS cutover: give DO a link address that survives node replacement (Reserved IP + reassign job, or edge rendezvous); <code>wireguard-doks</code> drops its endpoint and listens on fixed UDP 51820 (cloud firewall rule, any source); the router sets <code>endpoint-address</code> to DO's link address with a 25 s keepalive; the DO node filters <code>wg0</code> to Mongo only; handshake-age alert. Remove <code>home-endpoint</code>.</li>
     <li>DO node off the home tailnet (D18): remove <code>tailscale-exit</code> from <code>2143-k8s</code>, or, if the exit node is still wanted, run it outside any backend. <em>Done 2026-12-07.</em></li>
-    <li>Narrow the home subnet routes on <code>closet</code> and <code>arch</code> to what operators use.</li>
+    <li>Narrow the home subnet routes on the subnet routers to what operators use.</li>
   </ol>
   <p class="exit"><strong>Exit:</strong> a phone on LTE joins and reaches a home node; <code>tailscale netcheck</code> shows the edge region; DO apps still reach Temporal and S3 and home still reaches Mongo, with <code>john2143.com</code> no longer in the DO config; across the link only those ports answer.</p>
 </details>
