@@ -8471,6 +8471,22 @@ spec:
                 required:
                 - template
                 type: object
+              deploymentLabels:
+                additionalProperties:
+                  type: string
+                type: object
+                x-kubernetes-validations:
+                - message: temporal.io/build-id and temporal.io/deployment-name are
+                    managed by the controller
+                  rule: '!(''temporal.io/build-id'' in self) && !(''temporal.io/deployment-name''
+                    in self)'
+              drainingDeployment:
+                properties:
+                  replicas:
+                    format: int32
+                    minimum: 1
+                    type: integer
+                type: object
               minReadySeconds:
                 default: 0
                 format: int32
@@ -8482,6 +8498,14 @@ spec:
               replicas:
                 format: int32
                 type: integer
+              rollback:
+                properties:
+                  detectionWindowDuration:
+                    type: string
+                    x-kubernetes-validations:
+                    - message: detectionWindowDuration must not be negative
+                      rule: duration(self) >= duration('0s')
+                type: object
               rollout:
                 properties:
                   gate:
@@ -12761,6 +12785,18 @@ spec:
                 required:
                 - name
                 type: object
+              versionStatuses:
+                items:
+                  enum:
+                  - Inactive
+                  - Ramping
+                  - Current
+                  - Draining
+                  - Drained
+                  type: string
+                minItems: 1
+                type: array
+                x-kubernetes-list-type: set
               workerDeploymentRef:
                 properties:
                   name:

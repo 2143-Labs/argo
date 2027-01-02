@@ -9,7 +9,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 ---
 # Source: temporal-worker-controller/templates/auth_proxy.yaml
@@ -19,7 +19,7 @@ metadata:
   labels:
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-metrics-reader
 rules:
@@ -35,7 +35,7 @@ metadata:
   labels:
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-proxy-role
 rules:
@@ -60,11 +60,20 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-manager-role
 rules:
   # GENERATED RULES BEGIN - do not edit; run 'make manifests' to update
+  - apiGroups:
+      - ""
+    resources:
+      - configmaps
+      - secrets
+    verbs:
+      - get
+      - list
+      - watch
   - apiGroups:
       - ""
     resources:
@@ -78,14 +87,6 @@ rules:
       - namespaces
     verbs:
       - get
-  - apiGroups:
-      - ""
-    resources:
-      - secrets
-    verbs:
-      - get
-      - list
-      - watch
   - apiGroups:
       - apps
     resources:
@@ -191,7 +192,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-connection-editor-role
 rules:
@@ -223,7 +224,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-connection-viewer-role
 rules:
@@ -251,7 +252,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-workerdeployment-editor-role
 rules:
@@ -283,7 +284,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-workerdeployment-viewer-role
 rules:
@@ -312,7 +313,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-temporalconnection-editor-role
 rules:
@@ -344,7 +345,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-temporalconnection-viewer-role
 rules:
@@ -372,7 +373,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-temporalworkerdeployment-editor-role
 rules:
@@ -404,7 +405,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-temporalworkerdeployment-viewer-role
 rules:
@@ -432,7 +433,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-workerresourcetemplate-editor-role
 rules:
@@ -464,7 +465,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-workerresourcetemplate-viewer-role
 rules:
@@ -490,7 +491,7 @@ metadata:
   labels:
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-proxy-rolebinding
 roleRef:
@@ -510,7 +511,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-temporal-system-manager-rolebinding
 roleRef:
@@ -531,7 +532,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-leader-election-role
   namespace: temporal-system
@@ -576,7 +577,7 @@ metadata:
     app.kubernetes.io/component: rbac
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-leader-election-rolebinding
   namespace: temporal-system
@@ -594,9 +595,10 @@ apiVersion: v1
 kind: Service
 metadata:
   labels:
+    app.kubernetes.io/component: metrics
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   name: twc-metrics-service
   namespace: temporal-system
@@ -621,7 +623,7 @@ metadata:
     app.kubernetes.io/component: webhook
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   ports:
@@ -642,7 +644,7 @@ metadata:
     app.kubernetes.io/component: manager
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selector:
@@ -658,7 +660,7 @@ spec:
         app.kubernetes.io/component: manager
         app.kubernetes.io/name: temporal-worker-controller
         app.kubernetes.io/instance: twc
-        app.kubernetes.io/version: "1.12.0"
+        app.kubernetes.io/version: "1.16.0"
         app.kubernetes.io/managed-by: Helm
     spec:
       affinity:
@@ -676,13 +678,13 @@ spec:
         runAsNonRoot: true
       containers:
       - name: manager
-        image: "temporalio/temporal-worker-controller:v1.13.0"
+        image: "temporalio/temporal-worker-controller:v1.16.0"
         imagePullPolicy: IfNotPresent
         env:
         - name: CONTROLLER_IDENTITY
           value: "twc/temporal-system"
         - name: CONTROLLER_VERSION
-          value: "v1.13.0"
+          value: "v1.16.0"
         # POD_NAMESPACE and SERVICE_ACCOUNT_NAME are populated automatically by
         # Kubernetes from the pod's own metadata (namespace and service account name).
         # The validating webhook reads them to perform SubjectAccessReview checks
@@ -695,10 +697,8 @@ spec:
           valueFrom:
             fieldRef:
               fieldPath: spec.serviceAccountName
-        # ALLOWED_KINDS controls which resource kinds are accepted by the
-        # WorkerResourceTemplate validating webhook. Derived from
-        # workerResourceTemplate.allowedResources[*].kinds in values.yaml.
-        # An empty value rejects all kinds — at least one must be configured.
+        # ALLOWED_KINDS lists the WRT kinds allowed, from workerResourceTemplate.allowedResources[*].kinds;
+        # enforced by the webhook and at reconcile time; empty rejects all.
         - name: ALLOWED_KINDS
           value: "HorizontalPodAutoscaler,ScaledObject"
         - name: WRT_HPA_MATCH_LABELS_STRIP_TEMPORAL_PREFIX
@@ -706,6 +706,7 @@ spec:
         args:
         - --leader-elect
         - "--metrics-bind-address=127.0.0.1:8080"
+        - "--webhook-port=9443"
         - "--health-probe-bind-address=:8081"
         ports:
           - containerPort: 9443
@@ -744,7 +745,7 @@ spec:
           capabilities:
             drop:
               - "ALL"
-        image: "registry.k8s.io/kubebuilder/kube-rbac-proxy:v0.14.4"
+        image: "quay.io/brancz/kube-rbac-proxy:v0.23.1"
         imagePullPolicy: IfNotPresent
         args:
           - "--secure-listen-address=0.0.0.0:8443"
@@ -761,6 +762,7 @@ spec:
           requests:
             cpu: 5m
             memory: 64Mi
+      dnsPolicy: ClusterFirst
       volumes:
         - name: cert
           secret:
@@ -779,7 +781,7 @@ metadata:
     app.kubernetes.io/component: certificate
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   dnsNames:
@@ -802,7 +804,7 @@ metadata:
     app.kubernetes.io/component: certificate
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
 spec:
   selfSigned: {}
@@ -819,7 +821,7 @@ metadata:
     app.kubernetes.io/component: webhook
     app.kubernetes.io/name: temporal-worker-controller
     app.kubernetes.io/instance: twc
-    app.kubernetes.io/version: "1.12.0"
+    app.kubernetes.io/version: "1.16.0"
     app.kubernetes.io/managed-by: Helm
   annotations:
     # cert-manager injects the CA bundle from the named Certificate into this field automatically.
