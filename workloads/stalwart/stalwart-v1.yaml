@@ -1,0 +1,45 @@
+# Storage for the Stalwart 0.16 -> 1.x migration (docs/2027-01-02-stalwart-v1.md).
+# 1.x cannot open a 0.16 store, so stalwart-migrate copies the mail into this new volume and
+# data-stalwart-stalwart-0 stays untouched as the way back.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stalwart-v1-data
+  namespace: stalwart
+  labels:
+    # Joins RecurringJob/nightly-backup, same as the old volume (pvc.yaml).
+    recurring-job-group.longhorn.io/default: enabled
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    # Mirrored weekly to B2 by offsite-volumes on the NAS (docs/offsite-data.md).
+    offsite.backup/enabled: "true"
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-3
+  resources:
+    requests:
+      storage: 20Gi
+---
+# Working state and reports of stalwart-migrate. Delete once v1 has run for 30 days.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: stalwart-migrate-state
+  namespace: stalwart
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: longhorn-3
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: stalwart-v1-config
+  namespace: stalwart
+data:
+  config.json: |
+    {"@type": "RocksDb", "path": "/var/lib/stalwart-v1/"}
