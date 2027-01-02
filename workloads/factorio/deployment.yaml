@@ -19,6 +19,8 @@ spec:
       labels:
         app: factorio
     spec:
+      # OFSM 0.11 saves the game on SIGTERM, which can take up to 50 s.
+      terminationGracePeriodSeconds: 60
       volumes:
         - name: factorio-saves
           persistentVolumeClaim:
@@ -34,7 +36,7 @@ spec:
             claimName: factorio-mod-packs-lh
       containers:
         - name: factorio
-          image: ofsm/ofsm:0.10.1
+          image: ofsm/ofsm:0.11.1
           imagePullPolicy: IfNotPresent
           ports:
             - containerPort: 80
@@ -49,7 +51,7 @@ spec:
             # binary strings). Its real contract: the OFSM sqlite DB + conf
             # live at /opt/fsm-data (hardcoded), the game is installed from
             # FACTORIO_VERSION=latest (image default -> Factorio 2.1.x), and
-            # the binary's modpack dir defaults to /opt/fsm/mod_packs.
+            # its modpack dir is /opt/fsm-data/mod_packs.
             # FSM_AUTOSTART is a UI-managed setting; kept for intent.
             - name: FSM_AUTOSTART
               value: "true"
@@ -63,10 +65,10 @@ spec:
             # restarts. The old config mounted /mnt/db which nothing reads.
             - mountPath: /opt/fsm-data
               name: factorio-fsm-data
-            # The binary's default modpack dir (log: "/opt/fsm/mod_packs").
+            # OFSM 0.11's modpack dir (mod_pack_dir, set by /opt/entrypoint.sh).
             # Same PVC also mounted at the game's mods dir so active mods
             # (e.g. the K2+SE pack) persist across pod restarts.
-            - mountPath: /opt/fsm/mod_packs
+            - mountPath: /opt/fsm-data/mod_packs
               name: factorio-mod-packs
             - mountPath: /opt/factorio/mods
               name: factorio-mod-packs
