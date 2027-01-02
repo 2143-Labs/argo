@@ -31,7 +31,7 @@ spec:
           image:
             registry: quay.io
             repository: openbao/openbao
-            tag: "2.6.6"
+            tag: "2.7.4"
           updateStrategyType: RollingUpdate
           podManagementPolicy: Parallel
           dev:
