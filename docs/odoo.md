@@ -12,6 +12,27 @@ One Odoo Community 18.0 + OCA instance per company: `https://o.aross.studio` (ar
 - Pocket ID (`https://au.2143.me`): one OIDC client per Odoo, allowed groups `aross`, `labs` and `odoo-labs-test`.
 - Mail goes out through Scaleway TEM as `aross_odoo@m.2143.me` / `labs_odoo@m.2143.me` (`m.2143.me` is the only TEM-verified domain).
 
+## Rotating the TEM credential
+
+Odoo, Stalwart, asciinema, FreePBX (Postfix and AVA) and Pocket ID all send through one Scaleway TEM API key stored in OpenBao `consumers/shared/mail/scaleway-tem-smtp` (`TEM_SMTP_SERVER`, `TEM_USERNAME`, `API_ACCESS_KEY_ID`, `API_SECRET_KEY`). `TEM_USERNAME` is the Scaleway Project ID (the SMTP username) and `API_SECRET_KEY` is the API key's secret key (the SMTP password); a `535` at AUTH means the key lacks `TransactionalEmailEmailSmtpCreate`, not a wrong password. `scripts/tem-rotate.py` does the rotation; `docs/2026-09-20-stalwart-tem-outbound.md` and `docs/2026-09-21-pocket-id-smtp.md` have the details.
+
+**Automated by the script:** `audit` and `status` (OpenBao and Scaleway key metadata, cluster Secret/ConfigMap scan by value, per-namespace comparison, last verification); `issue` creates a new Scaleway API key via `POST /iam/v1alpha1/api-keys` for the same IAM principal when that key has `IAMAPIKeyCreate`, or accepts a supplied key (`--access-key` with `--prompt` or `--secret-key-file`); `propagate` writes the staged credential into OpenBao through a 0600 temp file, force-syncs and waits for every `ExternalSecret` (`default`, `stalwart`, the Odoo namespaces, `book-2143`/`book-aross` if deployed, `freepbx` `postfix-sasl` and `ava-smtp`), and restarts the consumers; `verify` sends one test message over `smtp.tem.scaleway.com:587` (STARTTLS + AUTH) and compares each namespace's Secret; `retire` deletes the old key via `DELETE /iam/v1alpha1/api-keys/{access_key}` and checks the old credential is rejected.
+
+**Manual:** Pocket ID stores its own copy in its SQLite database (Settings > Admin > Application configuration at `https://au.2143.me`: `SMTP Password`; `SMTP User` is the Project ID and does not change on a key rotation) — update it after `propagate` and before `retire`. If Scaleway refuses key creation or deletion (the TEM key has no IAM permission for it), create/delete the key in the console at `https://console.scaleway.com/iam/api-keys` and run the command the script prints. Changing `TEM_USERNAME` (Project ID) would also need Stalwart's `tem` MtaRoute `authUsername` updated via JMAP; a secret-key rotation leaves it alone.
+
+`propagate` restarts Stalwart (`stalwart/stalwart-stalwart`), costing about two minutes of mail, and restarts each Odoo once (`Recreate`, brief downtime). Everything else is a quick rollout:
+
+```bash
+bao login -method=oidc
+scripts/tem-rotate.py audit
+scripts/tem-rotate.py issue --apply        # or: issue --access-key <id> --prompt --apply
+scripts/tem-rotate.py propagate --apply
+scripts/tem-rotate.py verify               # sends one test message via smtp.tem.scaleway.com
+# change the SMTP Password in Pocket ID by hand
+scripts/tem-rotate.py retire --apply --pocket-id-updated
+scripts/tem-rotate.py status
+```
+
 ## How start-up works
 
 Every pod start runs the `odoo-init` initContainer (`workloads/odoo/files/init.sh`). It does nothing unless `INIT_HASH` changed: the image, the module list, the init scripts, the host or the `oidc` flag. The last applied hash is a marker file on the filestore.
